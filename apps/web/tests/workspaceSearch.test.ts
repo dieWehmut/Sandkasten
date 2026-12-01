@@ -109,7 +109,7 @@ describe('workspace search view', () => {
       },
     });
 
-    expect(wrapper.get('[data-testid="workspace-search"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="workspace-search"]').exists()).toBe(true);
     // One entry per matching file, one click target per matching line.
     expect(wrapper.findAll('[data-match-path]').length).toBe(2);
     expect(wrapper.findAll('.ide-search__line').length).toBe(3);
