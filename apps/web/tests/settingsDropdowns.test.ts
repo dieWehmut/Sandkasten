@@ -7,7 +7,6 @@ import type { AppearanceColors } from '../src/composables/useAppearance';
 
 const colors: AppearanceColors = {
   background: '#000000', foreground: '#f1f2f1', accent: '#f077af',
-  surface: '#161616', border: '#2a2a2a', muted: '#8a908b',
 };
 
 function mountSettings() {
