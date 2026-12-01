@@ -96,7 +96,7 @@ const props = withDefaults(defineProps<{
   panelMaxHeight?: number;
   files?: readonly WorkspaceFile[];
   activePath?: string;
-  tree?: WorkspaceTreeNode[];
+  tree?: readonly WorkspaceTreeNode[];
   workspaceRoot?: WorkspaceRoot;
   workspaceKind?: 'memory' | 'desktop';
   platform?: string;

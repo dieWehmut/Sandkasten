@@ -47,7 +47,9 @@ function parseStoredFiles(raw: string | null): FileMap {
     if (!files || typeof files !== 'object' || Array.isArray(files)) return scratchFiles();
     const entries = Object.entries(files as Record<string, unknown>)
       .filter(([path, value]) => typeof path === 'string' && path.trim() !== '' && typeof value === 'string');
-    return entries.length ? Object.fromEntries(entries) : scratchFiles();
+    // The filter above narrows the values to strings at runtime; the cast restores
+    // that fact for the object type `FileMap` the callers rely on.
+    return entries.length ? Object.fromEntries(entries as [string, string][]) : scratchFiles();
   } catch {
     return scratchFiles();
   }

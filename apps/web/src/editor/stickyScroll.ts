@@ -17,7 +17,7 @@
 // a scope for the lines indented under it, which is the same shape for the file
 // types this workbench edits.
 
-import { EditorState } from '@codemirror/state';
+import { EditorState, type Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { indentStep } from './indentGuides';
 
