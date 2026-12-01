@@ -4,7 +4,19 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { lockBodyScroll, unlockBodyScroll } from './edgeSheetState';
 import { useTranslation } from '../i18n/useTranslation';
 
-const props = withDefaults(defineProps<{ open: boolean; side?: 'left' | 'right'; title: string }>(), { side: 'right' });
+const props = withDefaults(defineProps<{
+  open: boolean;
+  side?: 'left' | 'right';
+  title: string;
+  /**
+   * Accessible names for the two dismiss controls. The history and inspector
+   * sheets name their own panel, which is what a screen reader should hear; a
+   * third sheet on the same edge has to say its own name instead of borrowing
+   * the history wording.
+   */
+  dismissLabel?: string;
+  closeLabel?: string;
+}>(), { side: 'right' });
 const emit = defineEmits<{ close: [] }>();
 const panel = ref<HTMLElement>();
 const titleId = `edge-sheet-title-${Math.random().toString(36).slice(2)}`;
@@ -91,7 +103,7 @@ onBeforeUnmount(() => {
 <template>
   <Transition name="edge-sheet">
     <div v-if="open" class="edge-sheet-layer" :class="`edge-sheet-layer--${side}`">
-      <button class="edge-sheet__backdrop" type="button" tabindex="-1" :aria-label="side === 'left' ? t('sheet.history.dismiss') : t('sheet.inspector.dismiss')" @click="close" />
+      <button class="edge-sheet__backdrop" type="button" tabindex="-1" :aria-label="dismissLabel ?? (side === 'left' ? t('sheet.history.dismiss') : t('sheet.inspector.dismiss'))" @click="close" />
       <section
         ref="panel"
         class="edge-sheet"
@@ -105,7 +117,7 @@ onBeforeUnmount(() => {
       >
         <header class="edge-sheet__header">
           <h2 :id="titleId">{{ title }}</h2>
-          <button type="button" :aria-label="side === 'left' ? t('sheet.history.close') : t('sheet.inspector.close')" :title="side === 'left' ? t('sheet.history.close') : t('sheet.inspector.close')" @click="close">
+          <button type="button" :aria-label="closeLabel ?? (side === 'left' ? t('sheet.history.close') : t('sheet.inspector.close'))" :title="closeLabel ?? (side === 'left' ? t('sheet.history.close') : t('sheet.inspector.close'))" @click="close">
             <X :size="18" aria-hidden="true" />
           </button>
         </header>
