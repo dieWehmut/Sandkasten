@@ -1,4 +1,4 @@
-import { computed, readonly, ref, type ComputedRef, type Ref } from 'vue';
+import { computed, readonly, ref, type ComputedRef, type DeepReadonly, type Ref } from 'vue';
 import type { WorkspaceRoot, WorkspaceTreeNode } from '../services/desktopBridge';
 import {
   SCRATCH_FILE_NAME,
@@ -23,8 +23,8 @@ export interface WorkspaceController {
   status: Readonly<Ref<WorkspaceStatus>>;
   error: Readonly<Ref<string | undefined>>;
   root: Readonly<Ref<WorkspaceRoot | undefined>>;
-  tree: Readonly<Ref<WorkspaceTreeNode[]>>;
-  files: Readonly<Ref<WorkspaceFile[]>>;
+  tree: Readonly<Ref<readonly DeepReadonly<WorkspaceTreeNode>[]>>;
+  files: Readonly<Ref<readonly DeepReadonly<WorkspaceFile>[]>>;
   activePath: Readonly<Ref<string>>;
   activeFile: ComputedRef<WorkspaceFile | undefined>;
   dirtyCount: ComputedRef<number>;
@@ -36,12 +36,14 @@ export interface WorkspaceController {
   createFile(name: string, language?: string, folder?: string): Promise<string>;
   createFolder(path: string): Promise<string>;
   closeFile(path: string): void;
+  moveFile(from: string, toIndex: number): void;
   removeFile(path: string): Promise<void>;
   setActive(path: string): void;
   updateSource(source: string): void;
   setLanguage(language: string): void;
   saveFile(path: string): Promise<boolean>;
   saveActive(): Promise<boolean>;
+  saveAll(): Promise<boolean>;
 }
 
 const STARTERS: Readonly<Record<string, (name: string) => string>> = {
