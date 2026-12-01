@@ -73,6 +73,13 @@ The runtime index page is server-rendered by the API and lists every enabled lan
 - Interactive one-shot deploy script: pick languages, build, systemd auto-start on boot, Nginx reverse proxy + Let's Encrypt HTTPS
 - Companion uninstaller with thorough cleanup and a residual self-check
 
+## Workspace search
+
+Press `Ctrl+Shift+F` to open workspace search. In the desktop app, it is
+available from the sidebar; in compact layouts, it slides in as a sheet.
+Workspace search requires the desktop app because it reads the opened folder.
+Selecting a result opens the file and closes the sheet.
+
 ## Architecture
 
 | Directory | Purpose |
