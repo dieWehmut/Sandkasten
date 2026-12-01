@@ -1,0 +1,117 @@
+name: Verify
+
+# Every merge to main lands unverified unless a pull request is gated. This
+# workflow runs the same suites as werkzeug/quality/test.sh on the same runner
+# image the Pages deploy uses, so a red result arrives before the merge rather
+# than after it.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Unit suites and contracts (WebUI, desktop, CLI)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      # `npm test` is the documented entry for each app: vitest plus the node
+      # test files for the WebUI, `node --test` for the desktop shell and the CLI.
+      # The build follows in the same step because the browser smoke below drives
+      # `apps/web/dist`, and nothing else in this job produces it.
+      - name: WebUI tests and build
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      # Neither vitest nor the Vite build looks at the types — both compile
+      # through esbuild, which strips them — so the WebUI gets its own step over
+      # the whole project: sources, tests and the Vite config.
+      - name: WebUI types
+        working-directory: apps/web
+        run: npm run typecheck
+
+      # The same command the Pages workflow runs on the same runner image: it
+      # drives the built distribution in a real Chrome at three viewports.
+      - name: WebUI browser smoke
+        working-directory: apps/web
+        run: npm run test:browser
+
+      # The committed distribution is what Pages and the server installer ship.
+      # This rebuilds it and checks the four-file contract, which the unit suite
+      # leaves out, so a WebUI source change cannot slip through without it. It
+      # stops short of comparing the rebuild against the committed bytes: that
+      # payload was produced on another platform, and nothing here can prove two
+      # platforms emit identical bytes.
+      - name: WebUI distribution contract
+        shell: bash
+        env:
+          SANDKASTEN_BUILD_ALREADY_RUN: '1'
+        run: bash scripts/webui-build-test.sh --test
+
+      # Repository contracts that need no toolchain beyond git and node: the
+      # apps layout, the shape of the Pages artifact, and the canonical URLs the
+      # installer and the manuals quote. All three are part of the quality gate.
+      - name: Repository contracts
+        shell: bash
+        run: |
+          bash scripts/apps-layout-test.sh
+          bash scripts/pages-artifact-test.sh --test
+          bash scripts/repository-path-test.sh
+
+      - name: Desktop unit tests
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          npm test
+
+      # The CLI has no dependencies, so `npm ci` would fail on the missing lock.
+      - name: CLI tests
+        working-directory: apps/cli
+        run: npm test
+
+  machine:
+    name: Machine checks (shells, local runtimes, isolated backend)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      # The check reports what this machine can actually do. A toolchain or a
+      # backend that is simply absent counts as unavailable; only an installed
+      # but broken one fails. The isolated backend needs WSL2, so on this runner
+      # it reports itself unavailable instead of failing.
+      - name: Desktop machine checks
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          npm run verify
