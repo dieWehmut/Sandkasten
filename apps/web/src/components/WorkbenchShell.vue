@@ -51,6 +51,12 @@ import { useTranslation } from '../i18n/useTranslation';
 const props = withDefaults(defineProps<{
   historyOpen: boolean;
   inspectorOpen: boolean;
+  /**
+   * The compact layouts have no activity bar and no sidebar, so workspace search
+   * needs its own surface there. It is a third edge sheet beside the history and
+   * inspector drawers, driven by the same controller the desktop sidebar uses.
+   */
+  searchOpen?: boolean;
   /** The settings page occupies the editor group, as it does in the reference. */
   settingsOpen?: boolean;
   layoutMode?: LayoutMode;
@@ -125,6 +131,7 @@ const props = withDefaults(defineProps<{
   theme?: Theme;
 }>(), {
   layoutMode: 'desktop',
+  searchOpen: false,
   activity: 'explorer',
   sidebarVisible: true,
   runsExpanded: true,
@@ -180,6 +187,7 @@ const emit = defineEmits<{
   resume: [];
   closeHistory: [];
   closeInspector: [];
+  closeSearch: [];
   selectActivity: [activity: IdeActivity];
   toggleSidebar: [];
   toggleRunsSection: [];
@@ -659,6 +667,37 @@ onBeforeUnmount(() => {
       </EdgeSheet>
       <EdgeSheet v-if="layoutMode !== 'desktop'" :open="inspectorOpen" side="right" :title="t('inspector.title')" @close="emit('closeInspector')">
         <InspectorPanel :runtime="runtime" :job="result" :error="error" />
+      </EdgeSheet>
+      <!-- Workspace search needs a surface of its own in the compact layouts: the
+           desktop shell hosts it in the sidebar, and there is no sidebar here. The
+           sheet carries the same view and the same controller, so both layouts
+           search through one code path. -->
+      <EdgeSheet
+        v-if="layoutMode !== 'desktop'"
+        :open="searchOpen"
+        side="left"
+        :title="t('ide.activity.search')"
+        :dismiss-label="t('sheet.search.dismiss')"
+        :close-label="t('sheet.search.close')"
+        @close="emit('closeSearch')"
+      >
+        <WorkspaceSearch
+          :state="search?.state.value ?? 'idle'"
+          :query="search?.query.value ?? ''"
+          :files="search?.results.value ?? []"
+          :case-sensitive="search?.caseSensitive.value ?? false"
+          :file-count="search?.fileCount.value ?? 0"
+          :match-count="search?.matchCount.value ?? 0"
+          :truncated="search?.truncated.value ?? false"
+          :error="search?.error.value"
+          :desktop="workspaceKind === 'desktop'"
+          :icon-theme="iconTheme"
+          @update:query="emit('update:searchQuery', $event)"
+          @update:case-sensitive="emit('update:searchCaseSensitive', $event)"
+          @search="emit('searchFiles', $event)"
+          @select="emit('selectSearchResult', $event)"
+          @clear="emit('clearSearch')"
+        />
       </EdgeSheet>
       <!-- The compact layouts have no editor group to open the page inside, so the
            settings page covers the whole shell there, as it always has. -->

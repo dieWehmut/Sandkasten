@@ -91,6 +91,9 @@ const setupWelcome = useSetupWelcome();
 const notifications = useNotifications();
 const compactHistoryOpen = ref(layout.isDesktop.value);
 const compactInspectorOpen = ref(layout.isDesktop.value);
+// The compact layouts have no activity bar, so workspace search lives in its own
+// edge sheet beside the history and inspector drawers.
+const compactSearchOpen = ref(false);
 const runnerLoaded = ref(false);
 const backend = ref<ExecutionBackend>('api');
 const cursor = ref({ line: 1, column: 1 });
@@ -252,13 +255,13 @@ function closeSettings(): void {
 function showSettingsHistory(): void {
   settingsOpen.value = false;
   if (ideMode.value) ide.showActivity('runs');
-  else { compactHistoryOpen.value = true; compactInspectorOpen.value = false; }
+  else { compactHistoryOpen.value = true; compactInspectorOpen.value = false; compactSearchOpen.value = false; }
 }
 
 function showSettingsInspector(): void {
   settingsOpen.value = false;
   if (ideMode.value) ide.showActivity('context');
-  else { compactInspectorOpen.value = true; compactHistoryOpen.value = false; }
+  else { compactInspectorOpen.value = true; compactHistoryOpen.value = false; compactSearchOpen.value = false; }
 }
 
 function openSetupFromSettings(): void {
@@ -305,7 +308,10 @@ function toggleHistory(): void {
   }
   const nextOpen = !compactHistoryOpen.value;
   compactHistoryOpen.value = nextOpen;
-  if (layout.isCompact.value && nextOpen) compactInspectorOpen.value = false;
+  if (layout.isCompact.value && nextOpen) {
+    compactInspectorOpen.value = false;
+    compactSearchOpen.value = false;
+  }
 }
 
 function toggleInspector(): void {
@@ -315,7 +321,23 @@ function toggleInspector(): void {
   }
   const nextOpen = !compactInspectorOpen.value;
   compactInspectorOpen.value = nextOpen;
-  if (layout.isCompact.value && nextOpen) compactHistoryOpen.value = false;
+  if (layout.isCompact.value && nextOpen) {
+    compactHistoryOpen.value = false;
+    compactSearchOpen.value = false;
+  }
+}
+
+// Workspace search has no sidebar in the compact layouts, so the same command
+// opens its sheet there. Rule 3 of the capability matrix: branch inside the
+// handler on `ideMode` instead of hiding the entry point from the palette.
+function showSearch(): void {
+  if (ideMode.value) {
+    ide.showActivity('search');
+    return;
+  }
+  compactSearchOpen.value = true;
+  compactInspectorOpen.value = false;
+  compactHistoryOpen.value = false;
 }
 
 function selectActivity(activity: Parameters<typeof ide.selectActivity>[0]): void {
@@ -548,6 +570,9 @@ function runSearch(query: string): void {
 
 function selectSearchResult(path: string): void {
   void workspace.openFile(path);
+  // The compact sheet covers the workbench, so a chosen match has to get out of
+  // the way for the file it just opened. The desktop sidebar stays as it is.
+  if (!ideMode.value) compactSearchOpen.value = false;
 }
 
 // The Remote Explorer never browses the remote machine itself: a chosen host or
@@ -615,7 +640,7 @@ const MENU_COMMANDS: Readonly<Record<string, () => void>> = {
   // Each sidebar view is a command, so both the keyboard shortcut and the
   // palette reach it the way VS Code's View menu does.
   'view.showExplorer': () => ide.showActivity('explorer'),
-  'view.showSearch': () => ide.showActivity('search'),
+  'view.showSearch': showSearch,
   'view.showSourceControl': () => ide.showActivity('source-control'),
   'view.showRuns': () => ide.showActivity('runs'),
   'view.showRemote': () => ide.showActivity('remote'),
@@ -694,7 +719,7 @@ const paletteCommands = computed<PaletteCommand[]>(() => {
     command('navigation.back', 'navigation.back', 'Alt+Left', editorHistory.canBack.value),
     command('navigation.forward', 'navigation.forward', 'Alt+Right', editorHistory.canForward.value),
     command('view.showExplorer', 'ide.activity.explorer', `${modifier}Shift+E`, ideMode.value),
-    command('view.showSearch', 'ide.activity.search', `${modifier}Shift+F`, ideMode.value),
+    command('view.showSearch', 'ide.activity.search', `${modifier}Shift+F`),
     command('view.showSourceControl', 'ide.activity.sourceControl', `${modifier}Shift+G`, ideMode.value),
     command('view.showRuns', 'ide.activity.runs', `${modifier}Shift+U`, ideMode.value),
     command('view.showRemote', 'ide.activity.remote', `${modifier}Shift+M`, ideMode.value),
@@ -821,7 +846,11 @@ function onKeydown(event: KeyboardEvent): void {
     const view = VIEW_SHORTCUTS[key];
     if (view) {
       event.preventDefault();
-      ide.showActivity(view);
+      // Every view but search has an activity bar entry and a sidebar; search's
+      // compact surface is the edge sheet, so the same key opens that instead of
+      // setting an activity the compact template never reads.
+      if (view === 'search') showSearch();
+      else ide.showActivity(view);
       return;
     }
   }
@@ -866,6 +895,9 @@ watch(layout.mode, (mode, previousMode) => {
     compactHistoryOpen.value = false;
     compactInspectorOpen.value = false;
   }
+  // The sheet only exists in the compact layouts, so leaving them closes it
+  // rather than leaving a hidden drawer marked as open.
+  if (mode === 'desktop') compactSearchOpen.value = false;
 });
 
 watch(source, (value) => { runner.setSource(value); });
@@ -966,6 +998,7 @@ onBeforeUnmount(() => {
       :settings-open="settingsOpen"
       :history-open="compactHistoryOpen"
       :inspector-open="compactInspectorOpen"
+      :search-open="compactSearchOpen"
       :layout-mode="layout.mode.value"
       :activity="ide.activity.value"
       :sidebar-visible="ide.sidebarVisible.value"
@@ -1077,6 +1110,7 @@ onBeforeUnmount(() => {
       @resume="resumeActive"
       @close-history="compactHistoryOpen = false"
       @close-inspector="compactInspectorOpen = false"
+      @close-search="compactSearchOpen = false"
     >
       <template #editor>
         <SettingsView
