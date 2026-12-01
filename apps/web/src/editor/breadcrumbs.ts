@@ -15,7 +15,9 @@ export interface BreadcrumbSegment {
   kind: BreadcrumbKind;
 }
 
-function normalize(path: string): string {
+// The bar receives whatever the workspace reported, which can be missing while
+// no file is open, so the normalizer accepts the absent forms and yields ''.
+function normalize(path: string | undefined | null): string {
   return String(path ?? '').trim().replace(/\\/g, '/').replace(/\/+$/, '');
 }
 
