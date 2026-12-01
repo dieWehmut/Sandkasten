@@ -23,7 +23,7 @@ does not exist in the other. Three defects in a row came from exactly this:
 | Tab strip | yes | no | One file at a time. |
 | Output panel | yes | yes | Both must honour `panelVisible`. |
 | New file | inline form | created directly | Compact has nowhere to render the form. |
-| Workspace search | yes | **no** | Not implemented; adding it is a feature, not a fix. |
+| Workspace search | sidebar | edge sheet | Same view and controller; the compact shell has no sidebar to host it. |
 | Recent runs / inspector | sidebar | edge sheet | Both layouts reach them. |
 | Settings | yes | yes | Same view, responsive. |
 
@@ -41,5 +41,8 @@ does not exist in the other. Three defects in a row came from exactly this:
   `matchMedia` stub and asserts the shortcuts that must work there.
 - `apps/web/tests/commandCenterApp.test.ts` asserts the palette lists the panel
   command in both layouts and omits the sidebar command in the compact one.
+- `apps/web/tests/compactSearch.test.ts` opens the compact search sheet from the
+  palette command and from `Ctrl+Shift+F`, submits through the mocked bridge,
+  and checks that a chosen match opens its file and closes the sheet.
 - `scripts/webui-browser-smoke.mjs` exercises all three viewports against the
   built distribution.
