@@ -18,6 +18,7 @@ const screenshotDirectory = path.resolve(
   process.env.SANDKASTEN_SMOKE_OUTPUT_DIR || path.join(repositoryRoot, 'tmp', 'webui-browser-smoke'),
 );
 const distributionFiles = ['app.js', 'config.js', 'index.html', 'styles.css'];
+const SETTINGS_CHECK_VIEWPORT_WIDTHS = new Set([1440, 390]);
 
 export const SETUP_FLOW_SELECTORS = Object.freeze({
   welcome: '[data-testid="setup-welcome"]',
@@ -388,6 +389,51 @@ async function openSettingsSection(page, section) {
   await page.locator(`[data-section="${section}"]`).click();
 }
 
+async function inspectSettingsSurface(page, viewport) {
+  const settingsEntry = viewport.width === 1440
+    ? page.locator('[data-testid="ide-activity-bar"] [data-action="open-settings"]')
+    : page.locator('.compact-entries [data-action="open-settings"]');
+  await settingsEntry.waitFor({ state: 'visible', timeout: 3000 });
+  await settingsEntry.click();
+
+  const settingsPage = page.locator('[data-testid="settings-view"]');
+  await settingsPage.waitFor({ state: 'visible', timeout: 3000 });
+  await settingsPage.getByRole('heading', { name: 'Appearance', exact: true }).waitFor({ state: 'visible', timeout: 3000 });
+  assert.equal(await settingsPage.locator('[data-section]').count(), 6, viewport.name + ' settings should expose all six sections');
+  await assertNoHorizontalOverflow(page, viewport.name + ' settings');
+  const screenshot = await assertScreenshot(page, viewport.name + '-settings', viewport.width, viewport.height);
+
+  const search = settingsPage.getByRole('searchbox', { name: 'Search settings...' });
+  await search.fill('minimap');
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="settings-view"] [data-section]').length === 1);
+  assert.equal(await settingsPage.locator('[data-section]').count(), 1, viewport.name + ' settings search did not filter sections');
+  assert.ok(await settingsPage.locator('[data-section="editor"]').isVisible(), viewport.name + ' settings search did not keep the editor section');
+  const minimapRow = settingsPage.locator('[data-setting-row="editor.minimap.enabled"]');
+  await minimapRow.waitFor({ state: 'visible', timeout: 3000 });
+  assert.match(await minimapRow.innerText(), /Minimap/, viewport.name + ' settings search did not find the minimap row');
+
+  await search.fill('');
+  await settingsPage.locator('[data-section="appearance"]').click();
+  const previousTheme = await page.locator('html').getAttribute('data-theme');
+  const nextTheme = previousTheme === 'dark' ? 'light' : 'dark';
+  const previousCanvas = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim());
+  await settingsPage.locator(`[data-theme-choice="${nextTheme}"]`).click();
+  await page.waitForFunction((theme) => document.documentElement.dataset.theme === theme, nextTheme);
+  const currentCanvas = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim());
+  assert.notEqual(currentCanvas, previousCanvas, viewport.name + ' settings theme choice did not change the page canvas');
+  assert.equal(
+    await page.evaluate(() => window.localStorage.getItem('sandkasten-theme')),
+    nextTheme,
+    viewport.name + ' settings theme choice was not persisted',
+  );
+
+  await page.locator('[data-action="settings-back"]').click();
+  await settingsPage.waitFor({ state: 'hidden', timeout: 3000 });
+  await page.locator('[data-testid="workbench-shell"]').waitFor({ state: 'visible', timeout: 3000 });
+  await page.locator('[aria-label="Editor"] .cm-content').waitFor({ state: 'visible', timeout: 3000 });
+  return { width: viewport.width, height: viewport.height, name: viewport.name, screenshotPath: screenshot.filePath, theme: nextTheme };
+}
+
 async function inspectViewport(browser, appUrl, viewport) {
   const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(appUrl).origin });
@@ -403,17 +449,22 @@ async function inspectViewport(browser, appUrl, viewport) {
   await runAndInspectOutput(page, viewport.name);
   if (viewport.name !== 'desktop') await inspectCompactSheets(page, viewport.name);
   const light = await assertScreenshot(page, viewport.name, viewport.width, viewport.height);
-  await openSettingsSection(page, 'appearance');
-  await page.locator('[data-theme-choice="dark"]').click();
-  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
-  await page.locator('[data-action="settings-back"]').click();
-  await page.locator('[data-testid="settings-view"]').waitFor({ state: 'hidden', timeout: 3000 });
+  const settingsCheck = SETTINGS_CHECK_VIEWPORT_WIDTHS.has(viewport.width)
+    ? await inspectSettingsSurface(page, viewport)
+    : undefined;
+  if (!settingsCheck) {
+    await openSettingsSection(page, 'appearance');
+    await page.locator('[data-theme-choice="dark"]').click();
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+    await page.locator('[data-action="settings-back"]').click();
+    await page.locator('[data-testid="settings-view"]').waitFor({ state: 'hidden', timeout: 3000 });
+  }
   await assertNoHorizontalOverflow(page, viewport.name + ' dark theme');
   const dark = await assertScreenshot(page, viewport.name + '-dark', viewport.width, viewport.height);
   const difference = measurePixelDifference(light.buffer, dark.buffer);
   assert.ok(difference.ratio > 0.01, viewport.name + ' theme toggle did not change screenshot pixels: ' + JSON.stringify(difference));
   await context.close();
-  return { light, dark, difference };
+  return { light, dark, difference, settingsCheck };
 }
 
 async function main() {
@@ -452,8 +503,12 @@ async function main() {
     } finally {
       await failing.close();
     }
+    const settingsChecks = results.map((result) => result.settingsCheck).filter(Boolean);
+    assert.deepEqual(settingsChecks.map((result) => result.width), [1440, 390], 'expected settings coverage at desktop and mobile widths');
+    log('checked settings at ' + settingsChecks.map((result) => `${result.width}x${result.height}`).join(' and ') + ' (open, render, search filter, theme change, back); screenshots: ' + settingsChecks.map((result) => path.basename(result.screenshotPath)).join(', '));
     const screenshots = await readdir(screenshotDirectory);
-    assert.ok(screenshots.length >= VIEWPORTS.length * 2, 'expected light and dark screenshots for each viewport');
+    const expectedScreenshotCount = VIEWPORTS.length * 2 + settingsChecks.length;
+    assert.ok(screenshots.length >= expectedScreenshotCount, 'expected light, dark, and settings screenshots for each checked viewport');
     log('passed ' + results.length + ' viewports; screenshots: ' + screenshotDirectory);
   } finally {
     await browser.close();
