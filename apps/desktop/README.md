@@ -161,8 +161,10 @@ is inert unless that variable is set, so a normal launch never exposes it.
 and compact sizes, drives the empty-editor welcome actions, and exercises a real
 Command Prompt session: state and directory retention across panel and setup
 changes, a split shell, an actual resize reaching the PTY, Ctrl+C on a running
-program, session close, and the rejection of a closed session. The same command
-runs against the packaged executable through `SANDKASTEN_E2E_EXECUTABLE`.
+program, session close, and the rejection of a closed session. A non-Windows host
+without a Command Prompt profile reports that portion as skipped and still runs
+the remaining refinement checks. The same command runs against the packaged
+executable through `SANDKASTEN_E2E_EXECUTABLE`.
 
 `package:dir` produces an unsigned unpacked build. The bundled WebUI is copied
 into `resources/web-dist`, which the main process resolves through
