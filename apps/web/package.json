@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "typecheck": "tsc --noEmit",
     "serve": "node scripts/serve.mjs",
     "test": "vitest run && node --test test.mjs tests/serve.test.mjs ../../scripts/tests/webui-browser-smoke.test.mjs",
     "test:browser": "node ../../scripts/webui-browser-smoke.mjs",
