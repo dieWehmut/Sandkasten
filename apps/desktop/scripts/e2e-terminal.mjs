@@ -3,13 +3,31 @@ import path from 'node:path';
 
 import { selectTheme } from './e2e-theme.mjs';
 
+const commandPromptLabel = /command prompt|\bcmd\b/i;
+
+// The refinement terminal checks drive a real Windows Command Prompt. On a
+// Windows host a missing profile means a broken installation and must fail; on
+// any other host the same absence only means this machine cannot run them.
+export function resolveTerminalProfile({ platform = process.platform, profiles }) {
+  assert.ok(profiles.length, 'at least one installed shell profile must be offered');
+  const profile = profiles.find((candidate) => commandPromptLabel.test(candidate.label));
+  if (profile) return { profile };
+  if (platform === 'win32') {
+    assert.fail('Windows validation needs the installed Command Prompt profile');
+  }
+  return {
+    unavailable: `The terminal refinement checks require the Windows Command Prompt profile; this ${platform} host does not offer one.`,
+  };
+}
+
 // This drives xterm through its real input element. Output assertions read its
 // accessibility tree, which represents the same screen painted on the canvas.
-export async function verifyTerminal({ page, app, outputRoot }) {
+export async function verifyTerminal({ page, app, outputRoot, platform = process.platform }) {
   const profiles = await page.evaluate(() => window.sandkastenDesktop.terminal.profiles());
-  assert.ok(profiles.length, 'at least one installed shell profile must be offered');
-  const cmd = profiles.find((profile) => /command prompt|\bcmd\b/i.test(profile.label));
-  assert.ok(cmd, 'Windows validation needs the installed Command Prompt profile');
+  const { profile: cmd, unavailable } = resolveTerminalProfile({ platform, profiles });
+  if (unavailable) {
+    return { status: 'skipped', reason: unavailable, profiles: profiles.map((profile) => profile.label) };
+  }
   await page.keyboard.press('Control+Shift+Backquote');
   await page.waitForSelector('[data-testid="terminal-pane"]');
   const before = await page.locator('[data-testid="terminal-session"]').count();
@@ -124,5 +142,5 @@ export async function verifyTerminal({ page, app, outputRoot }) {
     catch { return true; }
   }, secondId);
   assert.equal(rejected, true);
-  return { profiles: profiles.map((profile) => profile.label), persistentState: true, split: true, interrupt: true, resize: { before: sizeBefore, after: sizeAfter }, close: true, initialOutput: true };
+  return { status: 'passed', profiles: profiles.map((profile) => profile.label), persistentState: true, split: true, interrupt: true, resize: { before: sizeBefore, after: sizeAfter }, close: true, initialOutput: true };
 }
