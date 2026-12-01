@@ -1,7 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import WorkspaceSearch from '../src/components/ide/WorkspaceSearch.vue';
-import { useWorkspaceSearch, type WorkspaceSearchResult } from '../src/composables/useWorkspaceSearch';
+import { useWorkspaceSearch } from '../src/composables/useWorkspaceSearch';
+import type { WorkspaceSearchResult } from '../src/services/workspaceSearch';
 import type { DesktopBridge } from '../src/services/desktopBridge';
 
 const resources = vi.hoisted(() => ({ result: undefined as WorkspaceSearchResult | undefined }));
@@ -109,7 +110,7 @@ describe('workspace search view', () => {
       },
     });
 
-    expect(wrapper.get('[data-testid="workspace-search"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="workspace-search"]').exists()).toBe(true);
     // One entry per matching file, one click target per matching line.
     expect(wrapper.findAll('[data-match-path]').length).toBe(2);
     expect(wrapper.findAll('.ide-search__line').length).toBe(3);

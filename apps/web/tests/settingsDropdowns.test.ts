@@ -7,7 +7,6 @@ import type { AppearanceColors } from '../src/composables/useAppearance';
 
 const colors: AppearanceColors = {
   background: '#000000', foreground: '#f1f2f1', accent: '#f077af',
-  surface: '#161616', border: '#2a2a2a', muted: '#8a908b',
 };
 
 function mountSettings() {
@@ -48,7 +47,7 @@ describe('settings uses themed drop-downs', () => {
     await picker.get('[data-dropdown-trigger]').trigger('click');
     const rows = picker.findAll('[role="option"]');
     expect(rows.length).toBeGreaterThan(1);
-    expect(wrapper.get('[data-testid="settings-color-scheme"] [aria-selected="true"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="settings-color-scheme"] [aria-selected="true"]').exists()).toBe(true);
     const other = rows.find((row) => row.attributes('aria-selected') === 'false')!;
     const value = other.attributes('data-value');
     await other.trigger('click');

@@ -13,13 +13,27 @@ beforeEach(() => {
   localStorage.setItem(SETUP_WELCOME_STORAGE_KEY, 'true');
 });
 
+// The workbench reads two breakpoints. jsdom has no layout, so the stub answers
+// them from `innerWidth` and stands in for the rest of MediaQueryList.
+function stubMatchMedia(): typeof window.matchMedia {
+  return ((query: string) => ({
+    matches: query === '(min-width: 1200px)'
+      ? window.innerWidth >= 1200
+      : query === '(max-width: 767px)' ? window.innerWidth <= 767 : false,
+    media: query,
+    onchange: null,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
+
 test.each([1440, 390])('settings preserves the editor instance and applies persistent theme changes at width %i', async (width) => {
   const previousWidth = window.innerWidth;
   const previousMatchMedia = window.matchMedia;
-  window.matchMedia = ((query: string) => ({
-    matches: query === '(min-width: 1200px)' ? window.innerWidth >= 1200 : query === '(max-width: 767px)' ? window.innerWidth <= 767 : false,
-    media: query, addEventListener() {}, removeEventListener() {},
-  })) as typeof window.matchMedia;
+  window.matchMedia = stubMatchMedia();
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
   const wrapper = mount(App, { attachTo: document.body });
   try {
@@ -62,10 +76,7 @@ test.each([1440, 390])('settings preserves the editor instance and applies persi
 test.each([1440, 390])('persistent editor settings reach the mounted source editor at width %i', async (width) => {
   const previousWidth = window.innerWidth;
   const previousMatchMedia = window.matchMedia;
-  window.matchMedia = ((query: string) => ({
-    matches: query === '(min-width: 1200px)' ? window.innerWidth >= 1200 : query === '(max-width: 767px)' ? window.innerWidth <= 767 : false,
-    media: query, addEventListener() {}, removeEventListener() {},
-  })) as typeof window.matchMedia;
+  window.matchMedia = stubMatchMedia();
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
   const wrapper = mount(App, { attachTo: document.body });
   try {
@@ -90,10 +101,7 @@ test.each([1440, 390])('persistent editor settings reach the mounted source edit
 test('workbench visibility preferences change the actual layout and survive reopening', async () => {
   const previousWidth = window.innerWidth;
   const previousMatchMedia = window.matchMedia;
-  window.matchMedia = ((query: string) => ({
-    matches: query === '(min-width: 1200px)' ? window.innerWidth >= 1200 : query === '(max-width: 767px)' ? window.innerWidth <= 767 : false,
-    media: query, addEventListener() {}, removeEventListener() {},
-  })) as typeof window.matchMedia;
+  window.matchMedia = stubMatchMedia();
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 });
   let wrapper = mount(App, { attachTo: document.body });
   try {

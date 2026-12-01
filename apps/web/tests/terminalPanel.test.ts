@@ -33,7 +33,13 @@ function installDesktop() {
   } satisfies TerminalBridge;
   const bridge: DesktopBridge = {
     platform: 'win32', versions: {}, terminal,
-    workspace: { root: vi.fn(async () => null), list: vi.fn(async () => []), openFolder: vi.fn(async () => null), read: vi.fn(async () => ''), write: vi.fn(), create: vi.fn(), remove: vi.fn() },
+    // The terminal panel never touches the tree or Git, but the bridge type
+    // describes the whole workspace surface, so the stub spells it out.
+    workspace: {
+      root: vi.fn(async () => null), list: vi.fn(async () => []), openFolder: vi.fn(async () => null),
+      read: vi.fn(async () => ''), write: vi.fn(), create: vi.fn(), remove: vi.fn(), createFolder: vi.fn(),
+      search: vi.fn(), status: vi.fn(), stage: vi.fn(), commit: vi.fn(),
+    },
     remote: {
       list: vi.fn(async () => ({
         available: true,

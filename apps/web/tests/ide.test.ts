@@ -1,7 +1,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import type { EditorView } from '@codemirror/view';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi, type MockedFunction } from 'vitest';
 import App from '../src/App.vue';
 import SourceEditor from '../src/components/SourceEditor.vue';
 import EditorTabs from '../src/components/ide/EditorTabs.vue';
@@ -36,7 +36,23 @@ const runtimes: Runtime[] = [
   { language: 'javascript', version: '24' },
 ];
 
-function stubBridge(overrides: Partial<DesktopBridge> = {}): DesktopBridge & { workspace: Record<string, ReturnType<typeof vi.fn>>; runner: Record<string, ReturnType<typeof vi.fn>> } {
+// Every bridge member is a spy here, so the stub keeps the bridge's own
+// signatures and adds the spy surface on top. `Record<string, Mock>` is not
+// enough: its index signature replaces the method signatures, which loses the
+// call arguments and makes the stub unassignable to `DesktopBridge`.
+type DeepMocked<T> = T extends (...args: never[]) => unknown
+  ? MockedFunction<T>
+  : T extends object
+    ? { [K in keyof T]: DeepMocked<T[K]> }
+    : T;
+type StubBridge = DesktopBridge & {
+  workspace: DeepMocked<DesktopBridge['workspace']>;
+  runner: DeepMocked<DesktopBridge['runner']>;
+  isolated: DeepMocked<NonNullable<DesktopBridge['isolated']>>;
+  onMenuCommand: MockedFunction<DesktopBridge['onMenuCommand']>;
+};
+
+function stubBridge(overrides: Partial<DesktopBridge> = {}): StubBridge {
   const files: Record<string, string> = {
     'main.py': 'print("disk")\n',
     'pkg/util.py': 'print("util")\n',
@@ -95,7 +111,7 @@ function stubBridge(overrides: Partial<DesktopBridge> = {}): DesktopBridge & { w
     onMenuCommand: vi.fn(),
     ...overrides,
   };
-  return bridge as unknown as DesktopBridge & { workspace: Record<string, ReturnType<typeof vi.fn>>; runner: Record<string, ReturnType<typeof vi.fn>> };
+  return bridge as unknown as StubBridge;
 }
 
 function installBridge(bridge: DesktopBridge): void {
@@ -863,12 +879,12 @@ describe('desktop workbench', () => {
     await wrapper.get('[data-activity="context"]').trigger('click');
     await flushPromises();
     expect(wrapper.get('.ide-sidebar__title').text()).toBe('Inspector');
-    expect(wrapper.get('#inspector-panel').exists()).toBe(true);
+    expect(wrapper.find('#inspector-panel').exists()).toBe(true);
     expect(wrapper.find('.ide-sidebar').exists()).toBe(true);
 
     await wrapper.get('[data-activity="explorer"]').trigger('click');
     await flushPromises();
-    expect(wrapper.get('.ide-sidebar').exists()).toBe(true);
+    expect(wrapper.find('.ide-sidebar').exists()).toBe(true);
     expect(wrapper.get('[data-activity="explorer"]').attributes('aria-pressed')).toBe('true');
   });
 
@@ -931,14 +947,14 @@ describe('desktop workbench', () => {
     await wrapper.get('[data-activity="runs"]').trigger('click');
     await flushPromises();
     expect(wrapper.get('.ide-sidebar__title').text()).toBe('Recent runs');
-    expect(wrapper.get('[data-action="ide-collapse-sidebar"]').exists()).toBe(true);
+    expect(wrapper.find('[data-action="ide-collapse-sidebar"]').exists()).toBe(true);
     expect(wrapper.find('[data-action="ide-refresh-tree"]').exists()).toBe(false);
     expect(wrapper.find('.run-history .pane-heading').exists()).toBe(false);
 
     await wrapper.get('[data-activity="context"]').trigger('click');
     await flushPromises();
     expect(wrapper.get('.ide-sidebar__title').text()).toBe('Inspector');
-    expect(wrapper.get('#inspector-panel').exists()).toBe(true);
+    expect(wrapper.find('#inspector-panel').exists()).toBe(true);
     expect(wrapper.find('.inspector-panel .pane-heading').exists()).toBe(false);
   });
 
@@ -1215,7 +1231,7 @@ describe('desktop workbench', () => {
 
     await wrapper.get('[data-activity="search"]').trigger('click');
     await flushPromises();
-    expect(wrapper.get('[data-testid="workspace-search"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="workspace-search"]').exists()).toBe(true);
 
     await wrapper.get('[data-testid="workspace-search-input"]').setValue('disk');
     await wrapper.get('[data-testid="workspace-search-form"]').trigger('submit');
