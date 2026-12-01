@@ -106,6 +106,12 @@ describe('useLocale', () => {
     expect(storage.setItem).toHaveBeenCalledWith('sandkasten-locale', 'zh-CN');
   });
 
+  test('uses an English terminal startup message', () => {
+    const english = createTranslator('en');
+    expect(english('terminal.starting')).toBe('Starting the terminal…');
+    expect(english('terminal.starting')).not.toMatch(/[\u4e00-\u9fff]/);
+  });
+
   test('translates catalog keys and returns the key for missing translations', () => {
     const translator = createTranslator('zh-CN');
     const fallbackTranslator = createTranslator('zh-CN', {
