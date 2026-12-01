@@ -348,6 +348,34 @@ async function inspectCompactSheets(page, viewportName) {
   await inspectorDialog.waitFor({ state: 'hidden', timeout: 2000 });
 }
 
+async function inspectCompactWorkspaceSearch(page, viewportName) {
+  const pageErrors = [];
+  const recordPageError = (error) => pageErrors.push(error.message);
+  page.on('pageerror', recordPageError);
+  try {
+    await page.keyboard.press('Control+Shift+F');
+    const sheet = page.locator('[data-testid="edge-sheet-panel"]');
+    await sheet.waitFor({ state: 'visible', timeout: 2000 });
+
+    assert.equal(
+      await sheet.locator('[data-testid="workspace-search"]').count(),
+      1,
+      viewportName + ' search shortcut did not mount workspace search in the edge sheet',
+    );
+    const input = sheet.locator('[data-testid="workspace-search-input"]');
+    assert.equal(await input.count(), 1, viewportName + ' compact workspace search has no input');
+    await input.waitFor({ state: 'visible', timeout: 2000 });
+    await sheet.locator('[data-testid="workspace-search-unavailable"]').waitFor({ state: 'visible', timeout: 2000 });
+
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({ state: 'hidden', timeout: 2000 });
+    assert.equal(await sheet.count(), 0, viewportName + ' search sheet remained open after Escape');
+    assert.deepEqual(pageErrors, [], viewportName + ' compact workspace search threw during the smoke check');
+  } finally {
+    page.off('pageerror', recordPageError);
+  }
+}
+
 async function inspectColorScheme(page, viewportName) {
   await openSettingsSection(page, 'appearance');
   const picker = page.locator('[data-testid="settings-color-scheme"]');
@@ -463,6 +491,7 @@ async function inspectViewport(browser, appUrl, viewport) {
   const dark = await assertScreenshot(page, viewport.name + '-dark', viewport.width, viewport.height);
   const difference = measurePixelDifference(light.buffer, dark.buffer);
   assert.ok(difference.ratio > 0.01, viewport.name + ' theme toggle did not change screenshot pixels: ' + JSON.stringify(difference));
+  if (viewport.name !== 'desktop') await inspectCompactWorkspaceSearch(page, viewport.name);
   await context.close();
   return { light, dark, difference, settingsCheck };
 }
