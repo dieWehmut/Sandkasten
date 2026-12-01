@@ -1,7 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import WorkspaceSearch from '../src/components/ide/WorkspaceSearch.vue';
-import { useWorkspaceSearch, type WorkspaceSearchResult } from '../src/composables/useWorkspaceSearch';
+import { useWorkspaceSearch } from '../src/composables/useWorkspaceSearch';
+import type { WorkspaceSearchResult } from '../src/services/workspaceSearch';
 import type { DesktopBridge } from '../src/services/desktopBridge';
 
 const resources = vi.hoisted(() => ({ result: undefined as WorkspaceSearchResult | undefined }));
