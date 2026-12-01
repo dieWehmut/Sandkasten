@@ -65,7 +65,8 @@
 }
 
 .edge-sheet__body > .run-history,
-.edge-sheet__body > .inspector-panel {
+.edge-sheet__body > .inspector-panel,
+.edge-sheet__body > .ide-search {
   min-height: 100%;
   border: 0;
 }
