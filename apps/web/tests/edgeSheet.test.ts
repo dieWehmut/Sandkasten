@@ -98,3 +98,60 @@ describe('EdgeSheet focus containment', () => {
     expect(dialog.element.contains(document.activeElement)).toBe(true);
   });
 });
+
+describe('EdgeSheet dismiss labels', () => {
+  test('prefers explicit dismiss and close labels over the side defaults', async () => {
+    const wrapper = mountSheet({
+      open: true,
+      side: 'left',
+      title: 'Search',
+      dismissLabel: 'Dismiss Search',
+      closeLabel: 'Close Search',
+    });
+    await nextTick();
+
+    expect(wrapper.get('.edge-sheet__backdrop').attributes('aria-label')).toBe('Dismiss Search');
+    const close = wrapper.get('.edge-sheet__header button');
+    expect(close.attributes('aria-label')).toBe('Close Search');
+    expect(close.attributes('title')).toBe('Close Search');
+  });
+
+  test('falls back to the side-based labels when explicit labels are omitted', async () => {
+    const left = mountSheet({ open: true, side: 'left', title: 'Recent runs' });
+    await nextTick();
+    expect(left.get('.edge-sheet__backdrop').attributes('aria-label')).toBe('Dismiss Recent runs');
+    expect(left.get('.edge-sheet__header button').attributes('aria-label')).toBe('Close Recent runs');
+    unmountSheet(left);
+
+    const right = mountSheet({ open: true, side: 'right', title: 'Inspector' });
+    await nextTick();
+    expect(right.get('.edge-sheet__backdrop').attributes('aria-label')).toBe('Dismiss Inspector');
+    expect(right.get('.edge-sheet__header button').attributes('aria-label')).toBe('Close Inspector');
+  });
+});
+
+describe('EdgeSheet body scroll lock', () => {
+  test('restores the previous body overflow when a sheet unmounts', async () => {
+    document.body.style.overflow = 'scroll';
+    const wrapper = mountSheet({ open: true, side: 'right', title: 'Inspector' });
+    await nextTick();
+    expect(document.body.style.overflow).toBe('hidden');
+
+    unmountSheet(wrapper);
+    expect(document.body.style.overflow).toBe('scroll');
+  });
+
+  test('keeps the body locked until every overlapping sheet is unmounted', async () => {
+    document.body.style.overflow = 'auto';
+    const first = mountSheet({ open: true, side: 'left', title: 'Recent runs' });
+    const second = mountSheet({ open: true, side: 'right', title: 'Inspector' });
+    await nextTick();
+    expect(document.body.style.overflow).toBe('hidden');
+
+    unmountSheet(first);
+    expect(document.body.style.overflow).toBe('hidden');
+
+    unmountSheet(second);
+    expect(document.body.style.overflow).toBe('auto');
+  });
+});
