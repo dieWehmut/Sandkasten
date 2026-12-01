@@ -70,7 +70,7 @@ function compact(): void {
 async function openCommands(wrapper: ReturnType<typeof mount>): Promise<void> {
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'P', ctrlKey: true, shiftKey: true }));
   await flushPromises();
-  expect(wrapper.get('[role="combobox"]').exists()).toBe(true);
+  expect(wrapper.find('[role="combobox"]').exists()).toBe(true);
 }
 
 describe('workspace search in the compact layouts', () => {
@@ -152,7 +152,7 @@ describe('workspace search in the compact layouts', () => {
     // file the click opened.
     expect(bridge.workspace.read).toHaveBeenCalledWith('main.py');
     expect(wrapper.find('[data-testid="edge-sheet-panel"]').exists()).toBe(false);
-    expect(wrapper.get('[data-testid="source-editor"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="source-editor"]').exists()).toBe(true);
   });
 
   test('keeps one sheet open at a time', async () => {
@@ -184,6 +184,6 @@ describe('workspace search in the compact layouts', () => {
     await flushPromises();
 
     expect(wrapper.find('[data-testid="edge-sheet-panel"]').exists()).toBe(false);
-    expect(wrapper.get('.ide-sidebar [data-testid="workspace-search"]').exists()).toBe(true);
+    expect(wrapper.find('.ide-sidebar [data-testid="workspace-search"]').exists()).toBe(true);
   });
 });
