@@ -108,7 +108,7 @@ let revealToken = 0;
 const apiEndpointOpen = ref(false);
 const settingsOpen = ref(false);
 const keyboardShortcutsOpen = ref(false);
-const settingsView = ref<{ focusSearch: () => void } | null>(null);
+const settingsView = ref<{ clearSearch: () => boolean; focusSearch: () => void } | null>(null);
 let settingsTrigger: HTMLElement | null = null;
 const configuredApiBaseUrl = ref(readConfiguredApiBaseUrl());
 
@@ -819,6 +819,7 @@ function onKeydown(event: KeyboardEvent): void {
     // gets a chance to act on the same key.
     if (event.key === 'Escape') {
       event.preventDefault();
+      if (settingsView.value?.clearSearch()) return;
       closeSettings();
       return;
     }

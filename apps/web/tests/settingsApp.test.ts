@@ -161,3 +161,35 @@ test('settings search shortcuts focus the filter outside editable fields', async
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth });
   }
 });
+
+test('escape clears the settings search before closing the page', async () => {
+  const previousWidth = window.innerWidth;
+  const previousMatchMedia = window.matchMedia;
+  window.matchMedia = stubMatchMedia();
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 });
+  const wrapper = mount(App, { attachTo: document.body });
+  try {
+    await flushPromises();
+    await wrapper.get('[data-action="open-settings"]').trigger('click');
+    await flushPromises();
+
+    const search = wrapper.get('input[type="search"]');
+    await search.setValue('save');
+    const clear = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    search.element.dispatchEvent(clear);
+    await flushPromises();
+    expect(clear.defaultPrevented).toBe(true);
+    expect((search.element as HTMLInputElement).value).toBe('');
+    expect(wrapper.find('[data-testid="settings-view"]').exists()).toBe(true);
+
+    const close = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(close);
+    await flushPromises();
+    expect(close.defaultPrevented).toBe(true);
+    expect(wrapper.find('[data-testid="settings-view"]').exists()).toBe(false);
+  } finally {
+    wrapper.unmount();
+    window.matchMedia = previousMatchMedia;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth });
+  }
+});

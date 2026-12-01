@@ -168,7 +168,12 @@ function selectSection(id: Section): void {
 function focusSearch(): void {
   searchInput.value?.focus();
 }
-defineExpose({ focusSearch });
+function clearSearch(): boolean {
+  if (search.value === '') return false;
+  search.value = '';
+  return true;
+}
+defineExpose({ clearSearch, focusSearch });
 onMounted(() => heading.value?.focus());
 </script>
 
