@@ -348,6 +348,57 @@ async function inspectCompactSheets(page, viewportName) {
   await inspectorDialog.waitFor({ state: 'hidden', timeout: 2000 });
 }
 
+async function inspectWorkspaceSearch(page, viewportName) {
+  const pageErrors = [];
+  const recordPageError = (error) => pageErrors.push(error.message);
+  page.on('pageerror', recordPageError);
+  try {
+    if (viewportName === 'desktop') {
+      await page.locator('[data-activity="search"]').click();
+      const sidebar = page.locator('.ide-sidebar');
+      await sidebar.waitFor({ state: 'visible', timeout: 2000 });
+      assert.equal(
+        await sidebar.locator('[data-testid="workspace-search"]').count(),
+        1,
+        'desktop Search activity did not mount workspace search in the sidebar',
+      );
+      const input = sidebar.locator('[data-testid="workspace-search-input"]');
+      assert.equal(await input.count(), 1, 'desktop workspace search has no input');
+      await input.waitFor({ state: 'visible', timeout: 2000 });
+      await sidebar.locator('[data-testid="workspace-search-unavailable"]').waitFor({ state: 'visible', timeout: 2000 });
+      assert.equal(
+        await page.locator('[data-testid="edge-sheet-panel"]').count(),
+        0,
+        'desktop workspace search incorrectly opened an edge sheet',
+      );
+      assert.deepEqual(pageErrors, [], 'desktop workspace search threw during the smoke check');
+      return 'sidebar';
+    }
+
+    await page.keyboard.press('Control+Shift+F');
+    const sheet = page.locator('[data-testid="edge-sheet-panel"]');
+    await sheet.waitFor({ state: 'visible', timeout: 2000 });
+
+    assert.equal(
+      await sheet.locator('[data-testid="workspace-search"]').count(),
+      1,
+      viewportName + ' search shortcut did not mount workspace search in the edge sheet',
+    );
+    const input = sheet.locator('[data-testid="workspace-search-input"]');
+    assert.equal(await input.count(), 1, viewportName + ' compact workspace search has no input');
+    await input.waitFor({ state: 'visible', timeout: 2000 });
+    await sheet.locator('[data-testid="workspace-search-unavailable"]').waitFor({ state: 'visible', timeout: 2000 });
+
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({ state: 'hidden', timeout: 2000 });
+    assert.equal(await sheet.count(), 0, viewportName + ' search sheet remained open after Escape');
+    assert.deepEqual(pageErrors, [], viewportName + ' compact workspace search threw during the smoke check');
+    return 'edge-sheet';
+  } finally {
+    page.off('pageerror', recordPageError);
+  }
+}
+
 async function inspectColorScheme(page, viewportName) {
   await openSettingsSection(page, 'appearance');
   const picker = page.locator('[data-testid="settings-color-scheme"]');
@@ -463,8 +514,9 @@ async function inspectViewport(browser, appUrl, viewport) {
   const dark = await assertScreenshot(page, viewport.name + '-dark', viewport.width, viewport.height);
   const difference = measurePixelDifference(light.buffer, dark.buffer);
   assert.ok(difference.ratio > 0.01, viewport.name + ' theme toggle did not change screenshot pixels: ' + JSON.stringify(difference));
+  const workspaceSearchSurface = await inspectWorkspaceSearch(page, viewport.name);
   await context.close();
-  return { light, dark, difference, settingsCheck };
+  return { light, dark, difference, settingsCheck, viewportName: viewport.name, workspaceSearchSurface };
 }
 
 async function main() {
@@ -509,6 +561,10 @@ async function main() {
     const screenshots = await readdir(screenshotDirectory);
     const expectedScreenshotCount = VIEWPORTS.length * 2 + settingsChecks.length;
     assert.ok(screenshots.length >= expectedScreenshotCount, 'expected light, dark, and settings screenshots for each checked viewport');
+    const workspaceSearchSummary = results
+      .map((result) => result.viewportName + '=' + result.workspaceSearchSurface)
+      .join(', ');
+    log('workspace search surfaces: ' + workspaceSearchSummary + '; desktop-only fallback and Escape checks passed');
     log('passed ' + results.length + ' viewports; screenshots: ' + screenshotDirectory);
   } finally {
     await browser.close();
