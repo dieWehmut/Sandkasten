@@ -110,6 +110,10 @@ describe('workspace search in the compact layouts', () => {
 
     const sheet = wrapper.get('[data-testid="edge-sheet-panel"]');
     expect(sheet.text()).toContain('Search');
+    // This left-edge sheet must announce its own controls rather than borrow the
+    // history drawer's labels, which share the same edge.
+    expect(wrapper.get('.edge-sheet__backdrop').attributes('aria-label')).toBe('Dismiss Search');
+    expect(sheet.get('.edge-sheet__header button').attributes('aria-label')).toBe('Close Search');
     expect(sheet.find('[data-testid="workspace-search"]').exists()).toBe(true);
     // The compact surface has to be usable, so it is not rendered as the
     // desktop-only placeholder.
