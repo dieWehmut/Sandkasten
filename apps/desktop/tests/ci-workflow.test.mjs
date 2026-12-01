@@ -158,6 +158,35 @@ test('the workflow type-checks the WebUI sources and tests', () => {
   );
 });
 
+test('the quality gate runs the WebUI type check the workflow requires', () => {
+  // A green local gate must not hide a red workflow: whenever the workflow
+  // type-checks the WebUI, the gate has to run the same compiler pass.
+  const workflowChecksTypes = steps().some(
+    (step) => path.basename(step.directory) === 'web' && step.command === 'npm run typecheck',
+  );
+  const gate = gateText();
+  const typecheckStep = `run_or_fail "WebUI type diagnostics" bash -c 'cd "$1" && npm run typecheck' bash "$ROOT/apps/web"`;
+  const typecheck = gate.indexOf(typecheckStep);
+  assert.equal(
+    typecheck !== -1,
+    workflowChecksTypes,
+    'the quality gate must run the WebUI type check whenever the workflow does',
+  );
+
+  if (workflowChecksTypes) {
+    // The gate reports an absent npm instead of failing, and it keeps the type
+    // check with the rest of the WebUI npm steps: after the tests, before the build.
+    const unit = gate.indexOf('run_or_fail "WebUI unit tests"');
+    const build = gate.indexOf('run_or_fail "WebUI production build"');
+    assert.ok(unit !== -1 && build !== -1, 'the gate must still run the WebUI unit tests and build');
+    assert.ok(
+      unit < typecheck && typecheck < build,
+      'the type check must run after the WebUI unit tests and before the production build',
+    );
+    assert.match(gate, /missing npm "Install the pinned Node\.js major used by the Pages workflow\."/);
+  }
+});
+
 test('the workflow keeps the distribution contract and the quality gate in step', () => {
   // The gate and the workflow both ship the same four-file payload, so the step
   // that proves the payload is fresh has to be the same script in both.
