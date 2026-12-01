@@ -58,9 +58,10 @@ distribution:
 cd apps/web
 npm ci
 npm test
+npm run typecheck
 npm run build
-cd ..
-bash scripts/webui-build-test.sh
+cd ../..
+bash scripts/webui-build-test.sh --test
 ```
 
 The committed `apps/web/dist/` files must match a clean production build.

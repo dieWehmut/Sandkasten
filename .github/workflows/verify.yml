@@ -1,9 +1,10 @@
 name: Verify
 
-# Every merge to main lands unverified unless a pull request is gated. This
-# workflow runs the same suites as werkzeug/quality/test.sh on the same runner
-# image the Pages deploy uses, so a red result arrives before the merge rather
-# than after it.
+# This workflow gates pull requests on WebUI unit, typecheck, browser,
+# distribution and repository checks, desktop unit and machine checks, and the
+# CLI suite. The local quality script adds Go, Rust and mobile checks; browser
+# and desktop end-to-end checks remain separate local commands. It runs on the
+# same runner image as the Pages deploy, so a red result arrives before merge.
 on:
   push:
     branches:
