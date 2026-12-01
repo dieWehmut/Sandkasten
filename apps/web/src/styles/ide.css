@@ -681,6 +681,10 @@
   font-size: 11px;
 }
 
+.ide-search__live {
+  flex: 0 0 auto;
+}
+
 .ide-search__results {
   min-height: 0;
   margin: 6px 0 0;
