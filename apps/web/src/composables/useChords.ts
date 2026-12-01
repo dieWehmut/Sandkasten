@@ -15,8 +15,10 @@
 export const CHORD_TIMEOUT_MS = 1000;
 
 export interface ChordBinding {
-  /** The second key, lower-cased, with no modifiers of its own. */
+  /** The second key, lower-cased. */
   readonly key: string;
+  /** Whether the second key includes the platform's primary modifier. */
+  readonly primaryModifier?: boolean;
   /** What to run once the full chord is pressed. */
   readonly run: () => void;
 }
@@ -69,23 +71,22 @@ export function createChords(bindings: Record<string, readonly ChordBinding[]> =
     shiftKey: boolean;
   }): boolean => {
     if (pending === null) return false;
-    // The second key of a chord carries no modifiers in the reference's own bindings
-    // (`Ctrl+K Z` is Ctrl+K then a plain Z), so a modifier here means the user started
-    // a different command and the prefix is abandoned unreserved.
-    if (event.ctrlKey || event.metaKey || event.altKey) {
-      clear();
-      return false;
-    }
     const key = event.key.toLowerCase();
     const armedPrefix = pending;
     // Consume the prefix key itself so a repeated press re-arms rather than acts.
-    if (key === armedPrefix) {
+    if (key === armedPrefix && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
       arm(armedPrefix);
       return true;
     }
     clear();
-    const match = (bindings[armedPrefix] ?? []).find((binding) => binding.key === key);
+    const hasPrimaryModifier = event.ctrlKey || event.metaKey;
+    const match = (bindings[armedPrefix] ?? []).find((binding) => {
+      if (binding.key !== key || event.altKey || event.shiftKey) return false;
+      if (binding.primaryModifier) return hasPrimaryModifier;
+      return !hasPrimaryModifier;
+    });
     if (match) match.run();
+    if (!match && (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)) return false;
     // Consumed either way: an unmatched key after a prefix does nothing rather than
     // falling through to the single-key shortcut it would otherwise trigger.
     return true;
