@@ -7,6 +7,7 @@ import DiscardChangesDialog from './components/DiscardChangesDialog.vue';
 import SetupWelcome from './components/SetupWelcome.vue';
 import WorkbenchShell from './components/WorkbenchShell.vue';
 import SettingsView from './components/SettingsView.vue';
+import KeyboardShortcutsReference from './components/KeyboardShortcutsReference.vue';
 import NotificationToasts from './components/NotificationToasts.vue';
 import { Moon, Settings, Sun } from '@lucide/vue';
 import { useLocale } from './composables/useLocale';
@@ -105,6 +106,7 @@ const revealRequest = ref<{ path: string; token: number }>();
 let revealToken = 0;
 const apiEndpointOpen = ref(false);
 const settingsOpen = ref(false);
+const keyboardShortcutsOpen = ref(false);
 let settingsTrigger: HTMLElement | null = null;
 const configuredApiBaseUrl = ref(readConfiguredApiBaseUrl());
 
@@ -651,6 +653,7 @@ const MENU_COMMANDS: Readonly<Record<string, () => void>> = {
   'apiEndpoint.open': openApiEndpoint,
   'theme.toggle': theme.toggleTheme,
   'help.github': openGithub,
+  'help.keyboardShortcuts': () => { keyboardShortcutsOpen.value = true; },
   'terminal.new': () => { void openTerminal('new'); },
   'terminal.toggle': toggleTerminal,
   'terminal.split': () => { void openTerminal('split'); },
@@ -688,18 +691,19 @@ const VIEW_SHORTCUTS: Record<string, IdeActivity> = {
   i: 'context',
 };
 // Two-key bindings, in the reference's own terms. It packs both keys into one number
-// — `Do(2089, 56)` is Ctrl+K then Z — and has 76 chords starting with Ctrl+K. Only the
-// two whose subject matter the workbench actually has are bound here; the rest of that
-// family is editor navigation (peek, go to definition, join lines, unfold), which needs
-// a language server the shell does not have.
+// — `Do(2089, 56)` is Ctrl+K then Z — and has 76 chords starting with Ctrl+K. Only
+// the ones whose subject matter the workbench actually has are bound here; the rest
+// of that family is editor navigation (peek, go to definition, join lines, unfold),
+// which needs a language server the shell does not have.
 const chords = createChords({
   k: [
     // `workbench.action.toggleZenMode`, weight 200.
     { key: 'z', run: () => zen.toggle() },
-    // `workbench.action.files.saveAll`, which the reference remaps on Windows to
-    // Ctrl+K Ctrl+S. A chord's second key takes no modifier here, so both spellings
-    // are not expressible; the plain one is bound and the remap is noted instead.
+    // `workbench.action.files.saveAll` uses Ctrl+K S.
     { key: 's', run: () => { void workspace.saveAll(); } },
+    // VS Code's Keyboard Shortcuts editor, reached by the primary modifier on both
+    // keys. The plain `Ctrl+K S` binding above remains Save All.
+    { key: 's', primaryModifier: true, run: () => { keyboardShortcutsOpen.value = true; } },
   ],
 });
 const commandPaletteError = ref('');
@@ -739,6 +743,7 @@ const paletteCommands = computed<PaletteCommand[]>(() => {
     command('locale.en', 'view', 'locale.switchToEnglish', undefined, locale.locale.value !== 'en'),
     command('locale.zh-CN', 'view', 'locale.switchToChinese', undefined, locale.locale.value !== 'zh-CN'),
     command('help.github', 'help', 'header.github'),
+    command('help.keyboardShortcuts', 'help', 'help.keyboardShortcuts', `${modifier}K ${modifier}S`),
     command('history.clear', 'run', 'history.clear', undefined, runHistory.history.value.length > 0),
     command('workspace.refresh', 'file', 'ide.explorer.refresh', undefined, workspace.status.value !== 'loading'),
     command('explorer.collapseAll', 'file', 'ide.explorer.collapseFolders', undefined, hasDirectories.value),
@@ -968,6 +973,12 @@ onBeforeUnmount(() => {
       @update:query="commandCenter.query.value = $event"
       @select="selectPaletteItem"
       @close="commandCenter.close"
+    />
+    <KeyboardShortcutsReference
+      :open="keyboardShortcutsOpen"
+      :commands="paletteCommands"
+      :t="locale.t"
+      @close="keyboardShortcutsOpen = false"
     />
     <DiscardChangesDialog
       :open="Boolean(pendingClose) || Boolean(pendingDelete)"

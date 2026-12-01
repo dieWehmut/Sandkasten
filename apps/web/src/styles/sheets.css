@@ -40,6 +40,10 @@
   border-left: 1px solid var(--border);
 }
 
+.edge-sheet--wide {
+  width: min(38rem, 94vw);
+}
+
 .edge-sheet__header {
   display: flex;
   min-height: var(--header-height);

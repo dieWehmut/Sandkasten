@@ -7,6 +7,7 @@ import { useTranslation } from '../i18n/useTranslation';
 const props = withDefaults(defineProps<{
   open: boolean;
   side?: 'left' | 'right';
+  wide?: boolean;
   title: string;
   /**
    * Accessible names for the two dismiss controls. The history and inspector
@@ -107,7 +108,7 @@ onBeforeUnmount(() => {
       <section
         ref="panel"
         class="edge-sheet"
-        :class="`edge-sheet--${side}`"
+        :class="[`edge-sheet--${side}`, { 'edge-sheet--wide': wide }]"
         role="dialog"
         aria-modal="true"
         :aria-labelledby="titleId"
