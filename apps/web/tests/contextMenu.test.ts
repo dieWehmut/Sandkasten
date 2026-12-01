@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { describe, expect, test, vi } from 'vitest';
 import ContextMenu from '../src/components/ContextMenu.vue';
-import { menuSeparator, type ContextMenuEntry } from '../src/components/contextMenu';
+import { menuSeparator, type ContextMenuEntry, type ContextMenuItem } from '../src/components/contextMenu';
 import { editorMenuEntries } from '../src/editor/editorMenu';
 import { createTranslator } from '../src/i18n/locale';
 
@@ -167,7 +167,8 @@ describe('editor menu entries', () => {
     // expected history last, which is the order a hand-written menu drifts into.
     expect(entries.filter((entry) => entry.kind === 'item').map((entry) => entry.id))
       .toEqual(['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll', 'find']);
-    const byId = (id: string) => entries.find((entry) => entry.kind === 'item' && entry.id === id);
+    const byId = (id: string): ContextMenuItem | undefined =>
+      entries.find((entry): entry is ContextMenuItem => entry.kind === 'item' && entry.id === id);
     expect(byId('cut')).toMatchObject({ label: 'Cut', keybinding: 'Ctrl+X', disabled: true });
     expect(byId('copy')).toMatchObject({ disabled: true });
     expect(byId('paste')).toMatchObject({ disabled: false, keybinding: 'Ctrl+V' });
@@ -178,7 +179,8 @@ describe('editor menu entries', () => {
     expect(entries.filter((entry) => entry.kind === 'separator')).toHaveLength(3);
 
     const mac = editorMenuEntries(t, { hasSelection: true, canPaste: false, canUndo: true, canRedo: true, modifier: 'Cmd' });
-    const macById = (id: string) => mac.find((entry) => entry.kind === 'item' && entry.id === id);
+    const macById = (id: string): ContextMenuItem | undefined =>
+      mac.find((entry): entry is ContextMenuItem => entry.kind === 'item' && entry.id === id);
     expect(macById('cut')).toMatchObject({ disabled: false, keybinding: 'Cmd+X' });
     expect(macById('paste')).toMatchObject({ disabled: true });
     expect(macById('undo')).toMatchObject({ disabled: false });
