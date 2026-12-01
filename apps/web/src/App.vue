@@ -108,6 +108,7 @@ let revealToken = 0;
 const apiEndpointOpen = ref(false);
 const settingsOpen = ref(false);
 const keyboardShortcutsOpen = ref(false);
+const settingsView = ref<{ focusSearch: () => void } | null>(null);
 let settingsTrigger: HTMLElement | null = null;
 const configuredApiBaseUrl = ref(readConfiguredApiBaseUrl());
 
@@ -803,12 +804,24 @@ async function selectPaletteItem(id: string): Promise<void> {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  // The settings screen owns Escape while it is up, before any global handler
-  // gets a chance to act on the same key.
-  if (settingsOpen.value && event.key === 'Escape' && !apiEndpointOpen.value) {
-    event.preventDefault();
-    closeSettings();
-    return;
+  if (settingsOpen.value && !apiEndpointOpen.value) {
+    const key = event.key.toLowerCase();
+    const searchShortcut = event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey
+      || key === 'f' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
+    const editable = event.target instanceof HTMLElement
+      && (event.target.isContentEditable || event.target.closest('input, textarea, select') !== null);
+    if (searchShortcut && !editable) {
+      event.preventDefault();
+      settingsView.value?.focusSearch();
+      return;
+    }
+    // The settings screen owns Escape while it is up, before any global handler
+    // gets a chance to act on the same key.
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeSettings();
+      return;
+    }
   }
   if (event.defaultPrevented) return;
   // Chord shortcuts are checked before everything else that reads a bare key,
@@ -1148,6 +1161,7 @@ onBeforeUnmount(() => {
       <template #editor>
         <SettingsView
           v-if="settingsOpen"
+          ref="settingsView"
           :preference="theme.preference.value"
           :theme="theme.theme.value"
           :colors="appearance.colors.value"

@@ -74,6 +74,7 @@ const preferenceRows: PreferenceRow[] = [
   row('workbench', 'excludeGitIgnore', 'settings.excludeGitIgnore', 'boolean'),
 ];
 const search = ref('');
+const searchInput = ref<HTMLInputElement>();
 const selected = ref<Section>('appearance');
 const heading = ref<HTMLElement>();
 const sections: { id: Section; icon: typeof Settings; keys: MessageKey[] }[] = [
@@ -164,6 +165,10 @@ function selectSection(id: Section): void {
   if (searching.value) document.querySelector<HTMLElement>(`[data-settings-group="${id}"]`)?.scrollIntoView?.({ block: 'start' });
   else void nextTick(() => heading.value?.focus());
 }
+function focusSearch(): void {
+  searchInput.value?.focus();
+}
+defineExpose({ focusSearch });
 onMounted(() => heading.value?.focus());
 </script>
 
@@ -172,7 +177,7 @@ onMounted(() => heading.value?.focus());
     <div class="settings-page">
       <header class="settings-page__header">
         <button class="settings-back" type="button" data-action="settings-back" @click="emit('back')"><ArrowLeft :size="16" aria-hidden="true" />{{ t('settings.back') }}</button>
-        <label class="settings-search"><Search :size="16" aria-hidden="true" /><input v-model="search" type="search" :aria-label="t('settings.search')" :placeholder="t('settings.search')" /></label>
+        <label class="settings-search"><Search :size="16" aria-hidden="true" /><input ref="searchInput" v-model="search" type="search" :aria-label="t('settings.search')" :placeholder="t('settings.search')" /></label>
       </header>
 
       <aside class="settings-sidebar">

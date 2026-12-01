@@ -124,3 +124,40 @@ test('workbench visibility preferences change the actual layout and survive reop
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth });
   }
 });
+
+test('settings search shortcuts focus the filter outside editable fields', async () => {
+  const previousWidth = window.innerWidth;
+  const previousMatchMedia = window.matchMedia;
+  window.matchMedia = stubMatchMedia();
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 });
+  const wrapper = mount(App, { attachTo: document.body });
+  try {
+    await flushPromises();
+    await wrapper.get('[data-action="open-settings"]').trigger('click');
+    await flushPromises();
+
+    const search = wrapper.get('input[type="search"]');
+    const editable = wrapper.get('[data-color="accent"]');
+    (editable.element as HTMLInputElement).focus();
+    const editableSlash = new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true });
+    editable.element.dispatchEvent(editableSlash);
+    expect(editableSlash.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(editable.element);
+
+    for (const init of [
+      { key: '/' },
+      { key: 'f', ctrlKey: true },
+      { key: 'F', metaKey: true },
+    ]) {
+      const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+      document.body.dispatchEvent(event);
+      await flushPromises();
+      expect(event.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(search.element);
+    }
+  } finally {
+    wrapper.unmount();
+    window.matchMedia = previousMatchMedia;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth });
+  }
+});
