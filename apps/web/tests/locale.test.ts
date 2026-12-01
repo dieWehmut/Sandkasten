@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
 import {
   createTranslator,
@@ -6,7 +9,7 @@ import {
   LOCALE_STORAGE_KEY,
   type Locale,
 } from '../src/i18n/locale';
-import type { MessageKey } from '../src/i18n/messages';
+import { messages, type MessageKey } from '../src/i18n/messages';
 import { useLocale, type LocaleNavigator, type LocaleStorage } from '../src/composables/useLocale';
 
 function createStorage(saved?: string) {
@@ -113,5 +116,64 @@ describe('useLocale', () => {
     expect(translator('brand.name')).toBe('Sandkasten');
     expect(fallbackTranslator('fallback.only' as MessageKey)).toBe('English fallback');
     expect(fallbackTranslator('missing.translation' as MessageKey)).toBe('missing.translation');
+  });
+});
+
+const messagesSource = readFileSync(
+  resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'i18n', 'messages.ts'),
+  'utf8',
+);
+
+const SHEET_KEYS = [
+  'sheet.history.close',
+  'sheet.history.dismiss',
+  'sheet.inspector.close',
+  'sheet.inspector.dismiss',
+  'sheet.search.close',
+  'sheet.search.dismiss',
+] as const;
+
+function sheetKeys(catalog: Readonly<Record<string, string>>): string[] {
+  return Object.keys(catalog).filter((key) => key.startsWith('sheet.')).sort();
+}
+
+function catalogBlock(start: string, end: string): string {
+  const from = messagesSource.indexOf(start);
+  const to = messagesSource.indexOf(end, from + start.length);
+  expect(from, `missing ${start}`).toBeGreaterThan(-1);
+  expect(to, `missing ${end}`).toBeGreaterThan(from);
+  return messagesSource.slice(from, to);
+}
+
+describe('sheet.* labels', () => {
+  test('defines each sheet.* key exactly once in both catalogues', () => {
+    const blocks = {
+      en: catalogBlock('const en = {', 'type EnglishMessages'),
+      'zh-CN': catalogBlock('const zhCN:', 'export const messages'),
+    };
+
+    for (const [locale, block] of Object.entries(blocks)) {
+      const keys = Array.from(block.matchAll(/^\s*'(sheet\.[^']+)':/gm), (match) => match[1]);
+      const duplicates = keys.filter((key, index) => keys.indexOf(key) !== index);
+      expect(duplicates, `${locale} duplicates: ${duplicates.join(', ')}`).toEqual([]);
+      expect(keys.length, `${locale} defines no sheet.* keys`).toBeGreaterThan(0);
+    }
+  });
+
+  test('matches the complete sheet.* key set across locales', () => {
+    expect(sheetKeys(messages.en)).toEqual([...SHEET_KEYS]);
+    expect(sheetKeys(messages['zh-CN'])).toEqual([...SHEET_KEYS]);
+  });
+
+  test('translates every sheet.* key to a label distinct from the key', () => {
+    for (const locale of ['en', 'zh-CN'] as const) {
+      const catalog = messages[locale] as Readonly<Record<string, string>>;
+      for (const key of SHEET_KEYS) {
+        const value = catalog[key];
+        expect(value, `${locale} is missing ${key}`).toBeTypeOf('string');
+        expect(value.trim(), `${locale} leaves ${key} empty`).not.toBe('');
+        expect(value, `${locale} uses the key as the ${key} label`).not.toBe(key);
+      }
+    }
   });
 });

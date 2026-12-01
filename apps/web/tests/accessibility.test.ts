@@ -124,6 +124,28 @@ describe('EdgeSheet', () => {
     wrapper.unmount();
   });
 
+  test('falls back to the history and inspector labels for its side', async () => {
+    const cases = [
+      { side: 'left' as const, title: 'Recent runs', dismiss: 'Dismiss Recent runs', close: 'Close Recent runs' },
+      { side: 'right' as const, title: 'Inspector', dismiss: 'Dismiss Inspector', close: 'Close Inspector' },
+    ];
+
+    for (const expected of cases) {
+      const wrapper = mount(EdgeSheet, {
+        attachTo: document.body,
+        props: { open: true, side: expected.side, title: expected.title },
+      });
+      await nextTick();
+
+      expect(wrapper.get('.edge-sheet__backdrop').attributes('aria-label')).toBe(expected.dismiss);
+      const closeButton = wrapper.get('.edge-sheet__header button');
+      expect(closeButton.attributes('aria-label')).toBe(expected.close);
+      expect(closeButton.attributes('title')).toBe(expected.close);
+
+      wrapper.unmount();
+    }
+  });
+
   test('keeps the theme toggle reachable when the compact layout hides the activity bar', async () => {
     vi.stubGlobal('matchMedia', vi.fn((query: string) => mediaQuery(query.includes('max-width: 767px'))));
     const wrapper = mount(App, { attachTo: document.body });
