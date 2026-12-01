@@ -129,6 +129,48 @@ describe('workspace search view', () => {
     expect(wrapper.emitted('update:query')).toEqual([['beta']]);
   });
 
+  test('keeps busy, empty, and result summaries in one persistent polite live region', async () => {
+    const wrapper = mount(WorkspaceSearch, {
+      props: {
+        state: 'ready',
+        query: 'alpha',
+        desktop: true,
+        fileCount: 1,
+        matchCount: 2,
+        files: [{ path: 'main.py', name: 'main.py', matches: [{ line: 1, text: 'alpha' }] }],
+      },
+    });
+    const live = wrapper.get('[data-testid="workspace-search-live"]');
+
+    expect(live.attributes()).toMatchObject({
+      role: 'status',
+      'aria-live': 'polite',
+      'aria-atomic': 'true',
+    });
+    expect(wrapper.get('[data-testid="workspace-search-summary"]').element.parentElement).toBe(live.element);
+    const liveElement = live.element;
+
+    await wrapper.setProps({ state: 'searching' });
+    expect(wrapper.get('[data-testid="workspace-search-live"]').element).toBe(liveElement);
+    expect(wrapper.get('[data-testid="workspace-search-busy"]').element.parentElement).toBe(liveElement);
+    expect(wrapper.find('[data-match-path]').exists()).toBe(false);
+
+    await wrapper.setProps({ state: 'empty', query: 'missing' });
+    expect(wrapper.get('[data-testid="workspace-search-live"]').element).toBe(liveElement);
+    expect(wrapper.get('[data-testid="workspace-search-empty"]').element.parentElement).toBe(liveElement);
+
+    await wrapper.setProps({
+      state: 'ready',
+      query: 'alpha',
+      fileCount: 1,
+      matchCount: 3,
+      files: [{ path: 'main.py', name: 'main.py', matches: [{ line: 1, text: 'alpha' }] }],
+    });
+    expect(wrapper.get('[data-testid="workspace-search-live"]').element).toBe(liveElement);
+    expect(wrapper.get('[data-testid="workspace-search-summary"]').element.parentElement).toBe(liveElement);
+    expect(wrapper.get('[data-testid="workspace-search-summary"]').text()).toContain('3');
+  });
+
   test('explains what is missing in the browser and when nothing matches', async () => {
     const browser = mount(WorkspaceSearch, { props: { state: 'idle', query: '', desktop: false } });
     expect(browser.get('[data-testid="workspace-search-unavailable"]').text()).toMatch(/desktop/i);

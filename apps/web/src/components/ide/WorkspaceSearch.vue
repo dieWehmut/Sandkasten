@@ -110,18 +110,28 @@ function emptyLabel(): string {
       {{ t('ide.search.desktopOnly') }}
     </p>
     <p v-else-if="error" class="ide-explorer__error" role="alert">{{ error }}</p>
-    <p v-else-if="state === 'searching'" class="empty-state ide-search__hint" data-testid="workspace-search-busy">
-      {{ t('ide.search.searching') }}
-    </p>
-    <p v-else-if="state === 'empty'" class="empty-state ide-search__hint" data-testid="workspace-search-empty">
-      {{ emptyLabel() }}
-    </p>
-
-    <template v-else-if="files.length">
-      <p class="ide-search__summary" data-testid="workspace-search-summary">{{ resultsSummary() }}</p>
-      <p v-if="truncated" class="ide-search__truncated" data-testid="workspace-search-truncated" role="status">
-        {{ t('ide.search.truncated') }}
+    <div
+      class="ide-search__live"
+      data-testid="workspace-search-live"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      <p v-if="desktop && state === 'searching'" class="empty-state ide-search__hint" data-testid="workspace-search-busy">
+        {{ t('ide.search.searching') }}
       </p>
+      <p v-else-if="desktop && state === 'empty'" class="empty-state ide-search__hint" data-testid="workspace-search-empty">
+        {{ emptyLabel() }}
+      </p>
+      <template v-else-if="desktop && files.length">
+        <p class="ide-search__summary" data-testid="workspace-search-summary">{{ resultsSummary() }}</p>
+        <p v-if="truncated" class="ide-search__truncated" data-testid="workspace-search-truncated">
+          {{ t('ide.search.truncated') }}
+        </p>
+      </template>
+    </div>
+
+    <template v-if="desktop && !error && state !== 'searching' && state !== 'empty' && files.length">
       <ul class="ide-search__results" :aria-label="t('ide.search.resultsLabel')">
         <li v-for="file in files" :key="file.path" class="ide-search__file" :data-match-path="file.path">
           <span class="ide-search__file-head">
