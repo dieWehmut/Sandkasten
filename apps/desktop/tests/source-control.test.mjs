@@ -18,6 +18,11 @@ async function repository(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'sandkasten-git-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await git(root, ['init', '--initial-branch=main']);
+  // The helpers below commit through the module under test, which does not pass
+  // an identity like the fixture's own `git` wrapper does, and a CI runner has
+  // no machine-wide one. Pin it on the repository instead.
+  await git(root, ['config', 'user.email', 'test@example.com']);
+  await git(root, ['config', 'user.name', 'Sandkasten Test']);
   await writeFile(path.join(root, 'tracked.py'), 'print("first")\n');
   await git(root, ['add', '.']);
   await git(root, ['commit', '-m', 'first commit']);

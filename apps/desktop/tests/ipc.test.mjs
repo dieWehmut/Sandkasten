@@ -88,6 +88,10 @@ test('source control IPC reports the repository and refuses anything outside the
   const run = promisify(execFile);
   const git = (args) => run('git', ['-c', 'user.email=ipc@example.com', '-c', 'user.name=IPC Test', ...args], { cwd: root });
   await git(['init', '--initial-branch=main']);
+  // `workspaceCommit` commits through the app, which passes no identity, and a
+  // CI runner has no machine-wide one. Pin it on the fixture repository.
+  await git(['config', 'user.email', 'ipc@example.com']);
+  await git(['config', 'user.name', 'IPC Test']);
   await git(['add', '.']);
   await git(['commit', '-m', 'first commit']);
   await writeFile(path.join(root, 'main.py'), 'print("changed")\n');
