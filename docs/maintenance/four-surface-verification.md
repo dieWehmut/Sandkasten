@@ -26,8 +26,9 @@ not a CI workflow. It runs the Go and Rust suites, WebUI `npm ci` / `npm test` /
 `npm run build`, `scripts/webui-build-test.sh --test`,
 `scripts/pages-artifact-test.sh --test`, `scripts/apps-layout-test.sh`, CLI
 `node --test`, desktop `node --test`, and mobile `npm ci` / `npm test` /
-`npm run build`. It does **not** run the WebUI typecheck or browser smoke, the
-desktop `verify`/smoke/e2e suites, or any Gradle/Android test.
+`npm run build`, and the WebUI `npm run typecheck` gate. It does **not** run the
+WebUI browser smoke, the desktop `verify`/smoke/e2e suites, or any
+Gradle/Android test.
 
 ## GitHub Pages (web)
 
