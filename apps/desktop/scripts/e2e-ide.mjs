@@ -208,6 +208,15 @@ async function main() {
           accelerator: item.querySelector('kbd')?.textContent?.trim() ?? null,
         }));
       });
+      // Whether the app can run right now depends on the host: a machine with a
+      // local runtime offers `run.start`, a bare one does not. Read the toolbar's
+      // own state instead of assuming either answer, so the assertion below tests
+      // what the palette promises (offer exactly what the app can do) rather than
+      // what this particular machine happens to have installed.
+      checks.canRunSource = await page.evaluate(() => {
+        const button = document.querySelector('[data-action="run-source"]');
+        return button instanceof HTMLButtonElement ? !button.disabled : false;
+      });
       await page.keyboard.press('Escape');
       await page.waitForSelector('[data-testid="command-palette"]', { state: 'detached', timeout: 5_000 });
 
@@ -772,7 +781,7 @@ async function main() {
     assert.equal(checks.palette?.modeAccelerator, 'Ctrl+Shift+P');
     assert.ok(checks.paletteCommands?.length, 'the palette must list the real commands');
     const listed = new Map(checks.paletteCommands.map((entry) => [entry.command, entry.accelerator]));
-    assert.equal(listed.has('run.start'), false, 'a command the app cannot perform must not be listed');
+    assert.equal(listed.has('run.start'), checks.canRunSource, 'the palette must offer run.start exactly when the toolbar can run');
     assert.equal(listed.has('run.stop'), false, 'a command the app cannot perform must not be listed');
     for (const [id, accelerator] of [['file.new', 'Ctrl+N'], ['file.save', 'Ctrl+S'], ['view.toggleSidebar', 'Ctrl+B'], ['view.togglePanel', 'Ctrl+J'], ['terminal.toggle', 'Ctrl+`']]) {
       assert.equal(listed.get(id), accelerator, id + ' must keep its accelerator');
