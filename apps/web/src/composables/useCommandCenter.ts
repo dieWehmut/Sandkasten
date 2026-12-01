@@ -1,8 +1,12 @@
 import { computed, readonly, ref, type Ref } from 'vue';
 import type { Translator } from '../i18n/locale';
 
+export const PALETTE_COMMAND_AREAS = ['view', 'file', 'run', 'terminal', 'help'] as const;
+export type PaletteCommandArea = typeof PALETTE_COMMAND_AREAS[number];
+
 export interface PaletteCommand {
   id: string;
+  area: PaletteCommandArea;
   label: string;
   accelerator?: string;
   enabled?: boolean;

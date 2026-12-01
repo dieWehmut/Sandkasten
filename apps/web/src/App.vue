@@ -19,7 +19,7 @@ import { useEditorHistory } from './composables/useEditorHistory';
 import { useWorkspaceSearch } from './composables/useWorkspaceSearch';
 import { useRemoteHosts } from './composables/useRemoteHosts';
 import { useSourceControl } from './composables/useSourceControl';
-import { useCommandCenter, type PaletteCommand } from './composables/useCommandCenter';
+import { useCommandCenter, type PaletteCommand, type PaletteCommandArea } from './composables/useCommandCenter';
 import type { WorkspaceTreeNode } from './services/desktopBridge';
 import type { Runtime } from './services/sandkastenApi';
 import { useIdeLayout, type IdeActivity } from './composables/useIdeLayout';
@@ -705,48 +705,48 @@ const chords = createChords({
 const commandPaletteError = ref('');
 const paletteCommands = computed<PaletteCommand[]>(() => {
   const modifier = bridge?.platform === 'darwin' ? '⌘' : 'Ctrl+';
-  const command = (id: string, key: MessageKey, accelerator?: string, enabled = true): PaletteCommand => ({
-    id, label: locale.t(key), accelerator, enabled: enabled && Boolean(MENU_COMMANDS[id]), execute: MENU_COMMANDS[id],
+  const command = (id: string, area: PaletteCommandArea, key: MessageKey, accelerator?: string, enabled = true): PaletteCommand => ({
+    id, area, label: locale.t(key), accelerator, enabled: enabled && Boolean(MENU_COMMANDS[id]), execute: MENU_COMMANDS[id],
   });
   return [
-    command('settings.open', 'palette.settings', `${modifier},`),
-    command('workspace.open', 'ide.explorer.openFolder', `${modifier}O`, workspace.isDesktop.value),
-    command('file.new', 'ide.explorer.newFile', `${modifier}N`),
-    command('file.save', 'ide.workspace.save', `${modifier}S`, Boolean(activeFile.value)),
-    command('file.closeTab', 'palette.closeEditor', `${modifier}W`, Boolean(activeFile.value)),
-    command('run.start', 'palette.run', 'F5', canRun.value),
-    command('run.stop', 'palette.stop', 'Shift+F5', isExecutionBusy(executionPhase.value)),
-    command('navigation.back', 'navigation.back', 'Alt+Left', editorHistory.canBack.value),
-    command('navigation.forward', 'navigation.forward', 'Alt+Right', editorHistory.canForward.value),
-    command('view.showExplorer', 'ide.activity.explorer', `${modifier}Shift+E`, ideMode.value),
-    command('view.showSearch', 'ide.activity.search', `${modifier}Shift+F`),
-    command('view.showSourceControl', 'ide.activity.sourceControl', `${modifier}Shift+G`, ideMode.value),
-    command('view.showRuns', 'ide.activity.runs', `${modifier}Shift+U`, ideMode.value),
-    command('view.showRemote', 'ide.activity.remote', `${modifier}Shift+M`, ideMode.value),
-    command('view.showContext', 'ide.activity.context', `${modifier}Shift+I`, ideMode.value),
-    command('view.toggleSidebar', 'palette.sidebar', `${modifier}B`, ideMode.value),
-    command('view.togglePanel', 'palette.panel', `${modifier}J`),
-    command('view.toggleZenMode', 'palette.zenMode', `${modifier}K Z`, ideMode.value),
-    command('file.saveAll', 'palette.saveAll', `${modifier}K S`),
-    command('view.history', !ideMode.value && historyOpen.value ? 'header.history.hide' : 'header.history.show'),
-    command('view.inspector', !ideMode.value && inspectorOpen.value ? 'header.inspector.hide' : 'header.inspector.show'),
-    command('terminal.toggle', 'palette.terminal', 'Ctrl+`', Boolean(terminal)),
-    command('terminal.new', 'terminal.new', `${modifier}Shift+\``, Boolean(terminal?.profiles.value.length) && !terminal?.pending.value),
-    command('terminal.split', 'terminal.split', undefined, Boolean(terminal?.sessions.value.length) && !terminal?.pending.value),
-    command('view.toggleSetup', 'header.setup'),
-    command('apiEndpoint.open', 'apiEndpoint.open'),
-    command('theme.toggle', theme.theme.value === 'light' ? 'header.theme.useDark' : 'header.theme.useLight'),
-    command('locale.en', 'locale.switchToEnglish', undefined, locale.locale.value !== 'en'),
-    command('locale.zh-CN', 'locale.switchToChinese', undefined, locale.locale.value !== 'zh-CN'),
-    command('help.github', 'header.github'),
-    command('history.clear', 'history.clear', undefined, runHistory.history.value.length > 0),
-    command('workspace.refresh', 'ide.explorer.refresh', undefined, workspace.status.value !== 'loading'),
-    command('explorer.collapseAll', 'ide.explorer.collapseFolders', undefined, hasDirectories.value),
-    command('file.delete', 'ide.explorer.deleteFile', undefined, Boolean(activeFile.value)),
-    command(ide.panelMaximized.value ? 'view.restorePanel' : 'view.togglePanelMaximize', ide.panelMaximized.value ? 'ide.panel.restore' : 'ide.panel.maximize', undefined, ideMode.value && ide.panelVisible.value),
+    command('settings.open', 'help', 'palette.settings', `${modifier},`),
+    command('workspace.open', 'file', 'ide.explorer.openFolder', `${modifier}O`, workspace.isDesktop.value),
+    command('file.new', 'file', 'ide.explorer.newFile', `${modifier}N`),
+    command('file.save', 'file', 'ide.workspace.save', `${modifier}S`, Boolean(activeFile.value)),
+    command('file.closeTab', 'file', 'palette.closeEditor', `${modifier}W`, Boolean(activeFile.value)),
+    command('run.start', 'run', 'palette.run', 'F5', canRun.value),
+    command('run.stop', 'run', 'palette.stop', 'Shift+F5', isExecutionBusy(executionPhase.value)),
+    command('navigation.back', 'view', 'navigation.back', 'Alt+Left', editorHistory.canBack.value),
+    command('navigation.forward', 'view', 'navigation.forward', 'Alt+Right', editorHistory.canForward.value),
+    command('view.showExplorer', 'view', 'ide.activity.explorer', `${modifier}Shift+E`, ideMode.value),
+    command('view.showSearch', 'view', 'ide.activity.search', `${modifier}Shift+F`),
+    command('view.showSourceControl', 'view', 'ide.activity.sourceControl', `${modifier}Shift+G`, ideMode.value),
+    command('view.showRuns', 'view', 'ide.activity.runs', `${modifier}Shift+U`, ideMode.value),
+    command('view.showRemote', 'view', 'ide.activity.remote', `${modifier}Shift+M`, ideMode.value),
+    command('view.showContext', 'view', 'ide.activity.context', `${modifier}Shift+I`, ideMode.value),
+    command('view.toggleSidebar', 'view', 'palette.sidebar', `${modifier}B`, ideMode.value),
+    command('view.togglePanel', 'view', 'palette.panel', `${modifier}J`),
+    command('view.toggleZenMode', 'view', 'palette.zenMode', `${modifier}K Z`, ideMode.value),
+    command('file.saveAll', 'file', 'palette.saveAll', `${modifier}K S`),
+    command('view.history', 'view', !ideMode.value && historyOpen.value ? 'header.history.hide' : 'header.history.show'),
+    command('view.inspector', 'view', !ideMode.value && inspectorOpen.value ? 'header.inspector.hide' : 'header.inspector.show'),
+    command('terminal.toggle', 'terminal', 'palette.terminal', 'Ctrl+`', Boolean(terminal)),
+    command('terminal.new', 'terminal', 'terminal.new', `${modifier}Shift+\``, Boolean(terminal?.profiles.value.length) && !terminal?.pending.value),
+    command('terminal.split', 'terminal', 'terminal.split', undefined, Boolean(terminal?.sessions.value.length) && !terminal?.pending.value),
+    command('view.toggleSetup', 'help', 'header.setup'),
+    command('apiEndpoint.open', 'help', 'apiEndpoint.open'),
+    command('theme.toggle', 'view', theme.theme.value === 'light' ? 'header.theme.useDark' : 'header.theme.useLight'),
+    command('locale.en', 'view', 'locale.switchToEnglish', undefined, locale.locale.value !== 'en'),
+    command('locale.zh-CN', 'view', 'locale.switchToChinese', undefined, locale.locale.value !== 'zh-CN'),
+    command('help.github', 'help', 'header.github'),
+    command('history.clear', 'run', 'history.clear', undefined, runHistory.history.value.length > 0),
+    command('workspace.refresh', 'file', 'ide.explorer.refresh', undefined, workspace.status.value !== 'loading'),
+    command('explorer.collapseAll', 'file', 'ide.explorer.collapseFolders', undefined, hasDirectories.value),
+    command('file.delete', 'file', 'ide.explorer.deleteFile', undefined, Boolean(activeFile.value)),
+    command(ide.panelMaximized.value ? 'view.restorePanel' : 'view.togglePanelMaximize', 'view', ide.panelMaximized.value ? 'ide.panel.restore' : 'ide.panel.maximize', undefined, ideMode.value && ide.panelVisible.value),
     // The reference's splitters reset on double-click; the palette carries the
     // same action so a keyboard user can reach it too.
-    command('view.resetPaneSizes', 'ide.pane.reset', undefined, ideMode.value),
+    command('view.resetPaneSizes', 'view', 'ide.pane.reset', undefined, ideMode.value),
   ];
 });
 const commandCenter = useCommandCenter({
