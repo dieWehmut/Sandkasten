@@ -119,7 +119,9 @@ describe('workspace search in the compact layouts', () => {
     // The compact surface has to be usable, so it is not rendered as the
     // desktop-only placeholder.
     expect(sheet.find('[data-testid="workspace-search-unavailable"]').exists()).toBe(false);
-    expect(sheet.get<HTMLInputElement>('[data-testid="workspace-search-input"]').element.disabled).toBe(false);
+    const input = sheet.get<HTMLInputElement>('[data-testid="workspace-search-input"]');
+    expect(input.element.disabled).toBe(false);
+    expect(document.activeElement).toBe(input.element);
   });
 
   test('opens the same sheet from Ctrl+Shift+F', async () => {
@@ -131,7 +133,14 @@ describe('workspace search in the compact layouts', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F', ctrlKey: true, shiftKey: true, cancelable: true }));
     await flushPromises();
 
-    expect(wrapper.get('[data-testid="edge-sheet-panel"]').find('[data-testid="workspace-search"]').exists()).toBe(true);
+    const sheet = wrapper.get('[data-testid="edge-sheet-panel"]');
+    const input = sheet.get<HTMLInputElement>('[data-testid="workspace-search-input"]');
+    expect(sheet.find('[data-testid="workspace-search"]').exists()).toBe(true);
+    expect(document.activeElement).toBe(input.element);
+
+    await input.trigger('keydown', { key: 'Escape' });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="edge-sheet-panel"]').exists()).toBe(false);
   });
 
   test('submits through the bridge and opens a chosen match, closing the sheet', async () => {

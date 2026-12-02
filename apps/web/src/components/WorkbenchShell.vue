@@ -680,6 +680,7 @@ onBeforeUnmount(() => {
         :title="t('ide.activity.search')"
         :dismiss-label="t('sheet.search.dismiss')"
         :close-label="t('sheet.search.close')"
+        initial-focus="[data-testid='workspace-search-input']"
         @close="emit('closeSearch')"
       >
         <WorkspaceSearch

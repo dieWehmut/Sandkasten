@@ -18,6 +18,8 @@ const props = withDefaults(defineProps<{
    */
   dismissLabel?: string;
   closeLabel?: string;
+  /** Selector for the control that should receive focus instead of the close button. */
+  initialFocus?: string;
 }>(), { side: 'right' });
 const emit = defineEmits<{ close: [] }>();
 const { containKeydown } = useModalSurface(() => props.open, 'edge-sheet');
@@ -53,7 +55,12 @@ function activate(): void {
     ? retainSheetReturnFocus(activePanel, focused)
     : focused?.isConnected ? focused : null;
   lockBody();
-  const firstFocusable = focusableElements()[0];
+  const focusable = focusableElements();
+  const selector = props.initialFocus;
+  const preferred = selector
+    ? focusable.find((element) => element.matches(selector))
+    : undefined;
+  const firstFocusable = preferred ?? focusable[0];
   if (firstFocusable) firstFocusable.focus();
   else panel.value?.focus();
 }
