@@ -7,6 +7,7 @@ import DiscardChangesDialog from './components/DiscardChangesDialog.vue';
 import SetupWelcome from './components/SetupWelcome.vue';
 import WorkbenchShell from './components/WorkbenchShell.vue';
 import SettingsView from './components/SettingsView.vue';
+import KeyboardShortcutsReference from './components/KeyboardShortcutsReference.vue';
 import NotificationToasts from './components/NotificationToasts.vue';
 import { Moon, Settings, Sun } from '@lucide/vue';
 import { useLocale } from './composables/useLocale';
@@ -19,7 +20,7 @@ import { useEditorHistory } from './composables/useEditorHistory';
 import { useWorkspaceSearch } from './composables/useWorkspaceSearch';
 import { useRemoteHosts } from './composables/useRemoteHosts';
 import { useSourceControl } from './composables/useSourceControl';
-import { useCommandCenter, type PaletteCommand } from './composables/useCommandCenter';
+import { useCommandCenter, type PaletteCommand, type PaletteCommandArea } from './composables/useCommandCenter';
 import type { WorkspaceTreeNode } from './services/desktopBridge';
 import type { Runtime } from './services/sandkastenApi';
 import { useIdeLayout, type IdeActivity } from './composables/useIdeLayout';
@@ -105,6 +106,7 @@ const revealRequest = ref<{ path: string; token: number }>();
 let revealToken = 0;
 const apiEndpointOpen = ref(false);
 const settingsOpen = ref(false);
+const keyboardShortcutsOpen = ref(false);
 let settingsTrigger: HTMLElement | null = null;
 const configuredApiBaseUrl = ref(readConfiguredApiBaseUrl());
 
@@ -651,6 +653,7 @@ const MENU_COMMANDS: Readonly<Record<string, () => void>> = {
   'apiEndpoint.open': openApiEndpoint,
   'theme.toggle': theme.toggleTheme,
   'help.github': openGithub,
+  'help.keyboardShortcuts': () => { keyboardShortcutsOpen.value = true; },
   'terminal.new': () => { void openTerminal('new'); },
   'terminal.toggle': toggleTerminal,
   'terminal.split': () => { void openTerminal('split'); },
@@ -688,65 +691,67 @@ const VIEW_SHORTCUTS: Record<string, IdeActivity> = {
   i: 'context',
 };
 // Two-key bindings, in the reference's own terms. It packs both keys into one number
-// — `Do(2089, 56)` is Ctrl+K then Z — and has 76 chords starting with Ctrl+K. Only the
-// two whose subject matter the workbench actually has are bound here; the rest of that
-// family is editor navigation (peek, go to definition, join lines, unfold), which needs
-// a language server the shell does not have.
+// — `Do(2089, 56)` is Ctrl+K then Z — and has 76 chords starting with Ctrl+K. Only
+// the ones whose subject matter the workbench actually has are bound here; the rest
+// of that family is editor navigation (peek, go to definition, join lines, unfold),
+// which needs a language server the shell does not have.
 const chords = createChords({
   k: [
     // `workbench.action.toggleZenMode`, weight 200.
     { key: 'z', run: () => zen.toggle() },
-    // `workbench.action.files.saveAll`, which the reference remaps on Windows to
-    // Ctrl+K Ctrl+S. A chord's second key takes no modifier here, so both spellings
-    // are not expressible; the plain one is bound and the remap is noted instead.
+    // `workbench.action.files.saveAll` uses Ctrl+K S.
     { key: 's', run: () => { void workspace.saveAll(); } },
+    // VS Code's Keyboard Shortcuts editor, reached by the primary modifier on both
+    // keys. The plain `Ctrl+K S` binding above remains Save All.
+    { key: 's', primaryModifier: true, run: () => { keyboardShortcutsOpen.value = true; } },
   ],
 });
 const commandPaletteError = ref('');
 const paletteCommands = computed<PaletteCommand[]>(() => {
   const modifier = bridge?.platform === 'darwin' ? '⌘' : 'Ctrl+';
-  const command = (id: string, key: MessageKey, accelerator?: string, enabled = true): PaletteCommand => ({
-    id, label: locale.t(key), accelerator, enabled: enabled && Boolean(MENU_COMMANDS[id]), execute: MENU_COMMANDS[id],
+  const command = (id: string, area: PaletteCommandArea, key: MessageKey, accelerator?: string, enabled = true): PaletteCommand => ({
+    id, area, label: locale.t(key), accelerator, enabled: enabled && Boolean(MENU_COMMANDS[id]), execute: MENU_COMMANDS[id],
   });
   return [
-    command('settings.open', 'palette.settings', `${modifier},`),
-    command('workspace.open', 'ide.explorer.openFolder', `${modifier}O`, workspace.isDesktop.value),
-    command('file.new', 'ide.explorer.newFile', `${modifier}N`),
-    command('file.save', 'ide.workspace.save', `${modifier}S`, Boolean(activeFile.value)),
-    command('file.closeTab', 'palette.closeEditor', `${modifier}W`, Boolean(activeFile.value)),
-    command('run.start', 'palette.run', 'F5', canRun.value),
-    command('run.stop', 'palette.stop', 'Shift+F5', isExecutionBusy(executionPhase.value)),
-    command('navigation.back', 'navigation.back', 'Alt+Left', editorHistory.canBack.value),
-    command('navigation.forward', 'navigation.forward', 'Alt+Right', editorHistory.canForward.value),
-    command('view.showExplorer', 'ide.activity.explorer', `${modifier}Shift+E`, ideMode.value),
-    command('view.showSearch', 'ide.activity.search', `${modifier}Shift+F`),
-    command('view.showSourceControl', 'ide.activity.sourceControl', `${modifier}Shift+G`, ideMode.value),
-    command('view.showRuns', 'ide.activity.runs', `${modifier}Shift+U`, ideMode.value),
-    command('view.showRemote', 'ide.activity.remote', `${modifier}Shift+M`, ideMode.value),
-    command('view.showContext', 'ide.activity.context', `${modifier}Shift+I`, ideMode.value),
-    command('view.toggleSidebar', 'palette.sidebar', `${modifier}B`, ideMode.value),
-    command('view.togglePanel', 'palette.panel', `${modifier}J`),
-    command('view.toggleZenMode', 'palette.zenMode', `${modifier}K Z`, ideMode.value),
-    command('file.saveAll', 'palette.saveAll', `${modifier}K S`),
-    command('view.history', !ideMode.value && historyOpen.value ? 'header.history.hide' : 'header.history.show'),
-    command('view.inspector', !ideMode.value && inspectorOpen.value ? 'header.inspector.hide' : 'header.inspector.show'),
-    command('terminal.toggle', 'palette.terminal', 'Ctrl+`', Boolean(terminal)),
-    command('terminal.new', 'terminal.new', `${modifier}Shift+\``, Boolean(terminal?.profiles.value.length) && !terminal?.pending.value),
-    command('terminal.split', 'terminal.split', undefined, Boolean(terminal?.sessions.value.length) && !terminal?.pending.value),
-    command('view.toggleSetup', 'header.setup'),
-    command('apiEndpoint.open', 'apiEndpoint.open'),
-    command('theme.toggle', theme.theme.value === 'light' ? 'header.theme.useDark' : 'header.theme.useLight'),
-    command('locale.en', 'locale.switchToEnglish', undefined, locale.locale.value !== 'en'),
-    command('locale.zh-CN', 'locale.switchToChinese', undefined, locale.locale.value !== 'zh-CN'),
-    command('help.github', 'header.github'),
-    command('history.clear', 'history.clear', undefined, runHistory.history.value.length > 0),
-    command('workspace.refresh', 'ide.explorer.refresh', undefined, workspace.status.value !== 'loading'),
-    command('explorer.collapseAll', 'ide.explorer.collapseFolders', undefined, hasDirectories.value),
-    command('file.delete', 'ide.explorer.deleteFile', undefined, Boolean(activeFile.value)),
-    command(ide.panelMaximized.value ? 'view.restorePanel' : 'view.togglePanelMaximize', ide.panelMaximized.value ? 'ide.panel.restore' : 'ide.panel.maximize', undefined, ideMode.value && ide.panelVisible.value),
+    command('settings.open', 'help', 'palette.settings', `${modifier},`),
+    command('workspace.open', 'file', 'ide.explorer.openFolder', `${modifier}O`, workspace.isDesktop.value),
+    command('file.new', 'file', 'ide.explorer.newFile', `${modifier}N`),
+    command('file.save', 'file', 'ide.workspace.save', `${modifier}S`, Boolean(activeFile.value)),
+    command('file.closeTab', 'file', 'palette.closeEditor', `${modifier}W`, Boolean(activeFile.value)),
+    command('run.start', 'run', 'palette.run', 'F5', canRun.value),
+    command('run.stop', 'run', 'palette.stop', 'Shift+F5', isExecutionBusy(executionPhase.value)),
+    command('navigation.back', 'view', 'navigation.back', 'Alt+Left', editorHistory.canBack.value),
+    command('navigation.forward', 'view', 'navigation.forward', 'Alt+Right', editorHistory.canForward.value),
+    command('view.showExplorer', 'view', 'ide.activity.explorer', `${modifier}Shift+E`, ideMode.value),
+    command('view.showSearch', 'view', 'ide.activity.search', `${modifier}Shift+F`),
+    command('view.showSourceControl', 'view', 'ide.activity.sourceControl', `${modifier}Shift+G`, ideMode.value),
+    command('view.showRuns', 'view', 'ide.activity.runs', `${modifier}Shift+U`, ideMode.value),
+    command('view.showRemote', 'view', 'ide.activity.remote', `${modifier}Shift+M`, ideMode.value),
+    command('view.showContext', 'view', 'ide.activity.context', `${modifier}Shift+I`, ideMode.value),
+    command('view.toggleSidebar', 'view', 'palette.sidebar', `${modifier}B`, ideMode.value),
+    command('view.togglePanel', 'view', 'palette.panel', `${modifier}J`),
+    command('view.toggleZenMode', 'view', 'palette.zenMode', `${modifier}K Z`, ideMode.value),
+    command('file.saveAll', 'file', 'palette.saveAll', `${modifier}K S`),
+    command('view.history', 'view', !ideMode.value && historyOpen.value ? 'header.history.hide' : 'header.history.show'),
+    command('view.inspector', 'view', !ideMode.value && inspectorOpen.value ? 'header.inspector.hide' : 'header.inspector.show'),
+    command('terminal.toggle', 'terminal', 'palette.terminal', 'Ctrl+`', Boolean(terminal)),
+    command('terminal.new', 'terminal', 'terminal.new', `${modifier}Shift+\``, Boolean(terminal?.profiles.value.length) && !terminal?.pending.value),
+    command('terminal.split', 'terminal', 'terminal.split', undefined, Boolean(terminal?.sessions.value.length) && !terminal?.pending.value),
+    command('view.toggleSetup', 'help', 'header.setup'),
+    command('apiEndpoint.open', 'help', 'apiEndpoint.open'),
+    command('theme.toggle', 'view', theme.theme.value === 'light' ? 'header.theme.useDark' : 'header.theme.useLight'),
+    command('locale.en', 'view', 'locale.switchToEnglish', undefined, locale.locale.value !== 'en'),
+    command('locale.zh-CN', 'view', 'locale.switchToChinese', undefined, locale.locale.value !== 'zh-CN'),
+    command('help.github', 'help', 'header.github'),
+    command('help.keyboardShortcuts', 'help', 'help.keyboardShortcuts', `${modifier}K ${modifier}S`),
+    command('history.clear', 'run', 'history.clear', undefined, runHistory.history.value.length > 0),
+    command('workspace.refresh', 'file', 'ide.explorer.refresh', undefined, workspace.status.value !== 'loading'),
+    command('explorer.collapseAll', 'file', 'ide.explorer.collapseFolders', undefined, hasDirectories.value),
+    command('file.delete', 'file', 'ide.explorer.deleteFile', undefined, Boolean(activeFile.value)),
+    command(ide.panelMaximized.value ? 'view.restorePanel' : 'view.togglePanelMaximize', 'view', ide.panelMaximized.value ? 'ide.panel.restore' : 'ide.panel.maximize', undefined, ideMode.value && ide.panelVisible.value),
     // The reference's splitters reset on double-click; the palette carries the
     // same action so a keyboard user can reach it too.
-    command('view.resetPaneSizes', 'ide.pane.reset', undefined, ideMode.value),
+    command('view.resetPaneSizes', 'view', 'ide.pane.reset', undefined, ideMode.value),
   ];
 });
 const commandCenter = useCommandCenter({
@@ -968,6 +973,12 @@ onBeforeUnmount(() => {
       @update:query="commandCenter.query.value = $event"
       @select="selectPaletteItem"
       @close="commandCenter.close"
+    />
+    <KeyboardShortcutsReference
+      :open="keyboardShortcutsOpen"
+      :commands="paletteCommands"
+      :t="locale.t"
+      @close="keyboardShortcutsOpen = false"
     />
     <DiscardChangesDialog
       :open="Boolean(pendingClose) || Boolean(pendingDelete)"

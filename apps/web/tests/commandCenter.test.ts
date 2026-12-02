@@ -24,8 +24,8 @@ describe('command center results', () => {
     const center = useCommandCenter({
       paths: computed(() => ['main.py']), recentPaths: computed(() => []), t: createTranslator('en'),
       commands: computed(() => [
-        { id: 'file.save', label: 'Save File', accelerator: 'Ctrl+S', execute: () => {} },
-        { id: 'run.start', label: 'Run Active File', accelerator: 'F5', enabled: runnable.value, execute: () => {} },
+        { id: 'file.save', area: 'file', label: 'Save File', accelerator: 'Ctrl+S', execute: () => {} },
+        { id: 'run.start', area: 'run', label: 'Run Active File', accelerator: 'F5', enabled: runnable.value, execute: () => {} },
       ]),
     });
     center.openPalette('commands');

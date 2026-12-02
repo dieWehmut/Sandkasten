@@ -77,6 +77,15 @@ describe('chord shortcuts', () => {
     expect(chords.armed()).toBe('k');
   });
 
+  test('matches a second key that repeats the platform primary modifier', () => {
+    const run = vi.fn();
+    const chords = createChords({ k: [{ key: 's', primaryModifier: true, run }] });
+    chords.arm('k');
+
+    expect(chords.handle(event('s', { ctrlKey: true }))).toBe(true);
+    expect(run).toHaveBeenCalledOnce();
+  });
+
   test('drops an armed prefix after the timeout', () => {
     // Without this a Ctrl+K typed minutes ago would still swallow the next keystroke.
     const run = vi.fn();
