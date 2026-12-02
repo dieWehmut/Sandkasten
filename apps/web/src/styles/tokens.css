@@ -33,7 +33,7 @@
   --info: #37699f;
   --info-soft: #e4edf7;
   --overlay: rgb(26 28 31 / 42%);
-  --focus-ring: rgb(0 95 184 / 45%);
+  --focus-ring: rgb(0 95 184 / 80%);
   --selection: rgb(0 95 184 / 22%);
   --grid-line: rgb(26 28 31 / 3%);
   --shadow-sheet: 0 16px 44px rgb(26 28 31 / 12%);
@@ -196,7 +196,7 @@
   --info: #79a9dd;
   --info-soft: #202e3d;
   --overlay: rgb(0 0 0 / 60%);
-  --focus-ring: rgb(0 120 212 / 45%);
+  --focus-ring: rgb(0 120 212 / 80%);
   --selection: rgb(38 79 120 / 75%);
   --grid-line: rgb(241 242 241 / 3%);
   --shadow-sheet: 0 18px 54px rgb(0 0 0 / 38%);

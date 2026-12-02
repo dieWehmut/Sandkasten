@@ -140,9 +140,10 @@
 }
 
 /* Selection and focus ring follow the accent so the active scheme reads as one
-   system rather than a recolored button. The fallbacks above stay in place for
-   engines without `color-mix()`. */
+   system rather than a recolored button. The 80% focus ring keeps some
+   translucency while compositing to at least 3:1 on both neutral surfaces; the
+   token fallbacks above provide the same floor without `color-mix()`. */
 :root[data-color-scheme] {
   --selection: color-mix(in srgb, var(--accent) 22%, transparent);
-  --focus-ring: color-mix(in srgb, var(--accent) 45%, transparent);
+  --focus-ring: color-mix(in srgb, var(--accent) 80%, transparent);
 }
