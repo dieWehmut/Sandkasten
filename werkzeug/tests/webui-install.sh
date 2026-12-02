@@ -126,6 +126,7 @@ quality_events="$TMP_DIR/quality-events.log"
 mkdir -p \
   "$quality_root/apps/web" \
   "$quality_root/scripts" \
+  "$quality_root/scripts/tests" \
   "$quality_root/bin" \
   "$quality_root/werkzeug/tests"
 printf '{}\n' > "$quality_root/apps/web/package.json"
@@ -133,6 +134,10 @@ cat > "$quality_root/bin/npm" <<'NPM'
 #!/usr/bin/env bash
 printf 'npm:%s:%s\n' "$PWD" "$*" >> "$QUALITY_EVENTS"
 NPM
+cat > "$quality_root/bin/node" <<'NODE'
+#!/usr/bin/env bash
+printf 'node:%s\n' "$*" >> "$QUALITY_EVENTS"
+NODE
 cat > "$quality_root/scripts/webui-build-test.sh" <<'BUILD_TEST'
 #!/usr/bin/env bash
 printf 'webui-build:%s\n' "$*" >> "$QUALITY_EVENTS"
@@ -145,12 +150,25 @@ cat > "$quality_root/scripts/apps-layout-test.sh" <<'LAYOUT_TEST'
 #!/usr/bin/env bash
 printf 'apps-layout:%s\n' "$*" >> "$QUALITY_EVENTS"
 LAYOUT_TEST
+cat > "$quality_root/scripts/dependency-audit-gate.mjs" <<'AUDIT_GATE'
+import { appendFileSync } from 'node:fs';
+appendFileSync(process.env.QUALITY_EVENTS, 'dependency-audit-gate\n');
+AUDIT_GATE
+cat > "$quality_root/scripts/tests/dependency-audit-gate.test.mjs" <<'AUDIT_TEST'
+import { appendFileSync } from 'node:fs';
+import test from 'node:test';
+
+test('fixture audit tests are wired into quality', () => {
+  appendFileSync(process.env.QUALITY_EVENTS, 'dependency-audit-test\n');
+});
+AUDIT_TEST
 cat > "$quality_root/werkzeug/tests/run-installer-suites.sh" <<'INSTALLER_SUITES'
 #!/usr/bin/env bash
 printf 'installer-suites\n' >> "$QUALITY_EVENTS"
 INSTALLER_SUITES
 chmod +x \
   "$quality_root/bin/npm" \
+  "$quality_root/bin/node" \
   "$quality_root/scripts/webui-build-test.sh" \
   "$quality_root/scripts/pages-artifact-test.sh" \
   "$quality_root/scripts/apps-layout-test.sh" \
@@ -166,5 +184,7 @@ assert_contains "$quality_events" 'installer-suites'
 assert_contains "$quality_events" 'webui-build:'
 assert_contains "$quality_events" 'pages-artifact:--test'
 assert_contains "$quality_events" 'apps-layout:'
+assert_contains "$quality_events" "node:--test $quality_root/scripts/tests/dependency-audit-gate.test.mjs"
+assert_contains "$quality_events" "node:$quality_root/scripts/dependency-audit-gate.mjs"
 
 printf 'webui deployment tests: ok\n'
