@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import DiscardChangesDialog from '../src/components/DiscardChangesDialog.vue';
 import { createTranslator } from '../src/i18n/locale';
 
@@ -34,6 +34,32 @@ describe('discard changes dialog', () => {
     expect(wrapper.emitted('cancel')).toHaveLength(1);
     await wrapper.get('[data-testid="discard-dialog"]').trigger('keydown', { key: 'Escape' });
     expect(wrapper.emitted('cancel')).toHaveLength(2);
+  });
+
+  test('contains unhandled shortcuts but keeps Escape as a local dialog action', () => {
+    const wrapper = mount(DiscardChangesDialog, {
+      props: { open: true, file: 'main.py', t: createTranslator('en') },
+    });
+    const dialog = wrapper.get('[data-testid="discard-dialog"]');
+    const onWindowKeydown = vi.fn();
+    window.addEventListener('keydown', onWindowKeydown);
+    try {
+      const shortcut = new KeyboardEvent('keydown', {
+        key: 's', ctrlKey: true, bubbles: true, cancelable: true,
+      });
+      dialog.element.dispatchEvent(shortcut);
+      expect(onWindowKeydown).not.toHaveBeenCalled();
+      expect(shortcut.defaultPrevented).toBe(false);
+
+      const escape = new KeyboardEvent('keydown', {
+        key: 'Escape', bubbles: true, cancelable: true,
+      });
+      dialog.element.dispatchEvent(escape);
+      expect(escape.defaultPrevented).toBe(true);
+      expect(wrapper.emitted('cancel')).toHaveLength(1);
+    } finally {
+      window.removeEventListener('keydown', onWindowKeydown);
+    }
   });
 
   test('translates its copy into Chinese', () => {

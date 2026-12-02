@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Translator } from '../i18n/locale';
+import { useModalSurface } from '../composables/useModalSurface';
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   open: boolean;
   file: string;
   t: Translator;
@@ -9,6 +10,14 @@ withDefaults(defineProps<{
   intent?: 'close' | 'delete';
 }>(), { intent: 'close' });
 const emit = defineEmits<{ discard: []; cancel: [] }>();
+const { containKeydown } = useModalSurface(() => props.open, 'discard-changes');
+
+function onKeydown(event: KeyboardEvent): void {
+  containKeydown(event);
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  emit('cancel');
+}
 </script>
 
 <template>
@@ -28,7 +37,7 @@ const emit = defineEmits<{ discard: []; cancel: [] }>();
       aria-describedby="discard-body"
       tabindex="-1"
       data-testid="discard-dialog"
-      @keydown.escape.prevent="emit('cancel')"
+      @keydown="onKeydown"
     >
       <h2 id="discard-title">{{ t(intent === 'delete' ? 'discard.deleteTitle' : 'discard.title') }}</h2>
       <p id="discard-body" class="discard-dialog__body">{{ t(intent === 'delete' ? 'discard.deleteBody' : 'discard.body') }}</p>

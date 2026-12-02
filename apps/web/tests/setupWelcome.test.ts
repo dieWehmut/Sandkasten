@@ -116,6 +116,22 @@ describe('SetupWelcome', () => {
     expect(wrapper.text()).toContain('Nginx');
   });
 
+  test('contains shell shortcuts while the setup surface owns the page', () => {
+    const wrapper = mount(SetupWelcome, { props: { t: createTranslator('en') } });
+    const onWindowKeydown = vi.fn();
+    window.addEventListener('keydown', onWindowKeydown);
+    try {
+      const shortcut = new KeyboardEvent('keydown', {
+        key: 'w', ctrlKey: true, bubbles: true, cancelable: true,
+      });
+      wrapper.get('[data-testid="setup-welcome"]').element.dispatchEvent(shortcut);
+      expect(onWindowKeydown).not.toHaveBeenCalled();
+      expect(shortcut.defaultPrevented).toBe(false);
+    } finally {
+      window.removeEventListener('keydown', onWindowKeydown);
+    }
+  });
+
   test('uses the supplied translator for visible labels and emits dismissal', async () => {
     const t = createTranslator('zh-CN');
     const wrapper = mount(SetupWelcome, { props: { t } });

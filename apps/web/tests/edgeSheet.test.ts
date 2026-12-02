@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import EdgeSheet from '../src/components/EdgeSheet.vue';
 
 type MountedSheet = { unmount(): void };
@@ -59,6 +59,24 @@ describe('EdgeSheet dialog semantics', () => {
 });
 
 describe('EdgeSheet focus containment', () => {
+  test('keeps unhandled shell shortcuts inside the modal sheet', async () => {
+    const wrapper = mountSheet({ open: true, side: 'right', title: 'Inspector' });
+    await nextTick();
+    const dialog = wrapper.get('[role="dialog"]');
+    const onWindowKeydown = vi.fn();
+    window.addEventListener('keydown', onWindowKeydown);
+    try {
+      const shortcut = new KeyboardEvent('keydown', {
+        key: 'w', ctrlKey: true, bubbles: true, cancelable: true,
+      });
+      dialog.element.dispatchEvent(shortcut);
+      expect(onWindowKeydown).not.toHaveBeenCalled();
+      expect(shortcut.defaultPrevented).toBe(false);
+    } finally {
+      window.removeEventListener('keydown', onWindowKeydown);
+    }
+  });
+
   test('cycles Tab inside the sheet and wraps at both ends', async () => {
     const wrapper = mountSheet({ open: true, side: 'right', title: 'Inspector' });
     await nextTick();

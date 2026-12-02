@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import ApiEndpointDialog from "../src/components/ApiEndpointDialog.vue";
 import { createTranslator } from "../src/i18n/locale";
 
@@ -71,5 +71,29 @@ describe("ApiEndpointDialog", () => {
 
     await wrapper.get("[data-testid='api-endpoint-dialog']").trigger("keydown", { key: "Escape" });
     expect(wrapper.emitted("close")).toHaveLength(2);
+  });
+
+  test("keeps unhandled shell shortcuts inside the dialog while Escape still closes it", async () => {
+    const wrapper = mountDialog();
+    const dialog = wrapper.get("[data-testid='api-endpoint-dialog']");
+    const onWindowKeydown = vi.fn();
+    window.addEventListener("keydown", onWindowKeydown);
+    try {
+      const shortcut = new KeyboardEvent("keydown", {
+        key: "w", ctrlKey: true, bubbles: true, cancelable: true,
+      });
+      dialog.element.dispatchEvent(shortcut);
+      expect(onWindowKeydown).not.toHaveBeenCalled();
+      expect(shortcut.defaultPrevented).toBe(false);
+
+      const escape = new KeyboardEvent("keydown", {
+        key: "Escape", bubbles: true, cancelable: true,
+      });
+      dialog.element.dispatchEvent(escape);
+      expect(escape.defaultPrevented).toBe(true);
+      expect(wrapper.emitted("close")).toHaveLength(1);
+    } finally {
+      window.removeEventListener("keydown", onWindowKeydown);
+    }
   });
 });
