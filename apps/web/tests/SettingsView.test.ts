@@ -102,6 +102,34 @@ describe('settings view', () => {
     expect(wrapper.get('[data-search-value="files.autoSave"] mark').text()).toBe('失去焦点');
   });
 
+  test('clear search is keyboard reachable, labelled and restores focus to the input', async () => {
+    const wrapper = mount(SettingsView, { props, attachTo: document.body });
+    try {
+      const search = wrapper.get('input[type="search"]');
+      expect(wrapper.find('[data-action="settings-search-clear"]').exists()).toBe(false);
+      await search.setValue('minimap');
+
+      const clear = wrapper.get('[data-action="settings-search-clear"]');
+      expect(clear.attributes('type')).toBe('button');
+      expect(clear.attributes('aria-label')).toBe('Clear settings search');
+      expect(clear.attributes('title')).toBe('Clear settings search');
+      expect(clear.find('svg').attributes('aria-hidden')).toBe('true');
+      expect(clear.find('svg').element.hasAttribute('focusable')).toBe(false);
+
+      (clear.element as HTMLElement).focus();
+      await clear.trigger('click');
+      expect((search.element as HTMLInputElement).value).toBe('');
+      expect(document.activeElement).toBe(search.element);
+      expect(wrapper.find('[data-action="settings-search-clear"]').exists()).toBe(false);
+      expect(wrapper.find('[data-section="appearance"]').exists()).toBe(true);
+
+      await wrapper.setProps({ locale: 'zh-CN', t: createTranslator('zh-CN') });
+      await search.setValue('@modified');
+      expect(wrapper.get('[data-action="settings-search-clear"]').attributes('aria-label')).toBe('清空设置搜索');
+    } finally {
+      wrapper.unmount();
+    }
+  });
   test('marks the settings the user changed from their default', async () => {
     const plain = mount(SettingsView, { props });
     // Nothing is overridden yet, so no row carries the modified marker.

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import { ArrowLeft, BookOpen, Clock, Code, ExternalLink, Files, Info, Palette, RotateCcw, Search, Server, Settings } from '@lucide/vue';
+import { ArrowLeft, BookOpen, Clock, Code, ExternalLink, Files, Info, Palette, RotateCcw, Search, Server, Settings, X } from '@lucide/vue';
 import type { AppearanceColor, AppearanceColors } from '../composables/useAppearance';
 import type { Theme, ThemePreference } from '../composables/useTheme';
 import type { ConnectionState } from '../composables/useRunner';
@@ -189,6 +189,7 @@ function focusSearch(): void {
 function clearSearch(): boolean {
   if (search.value === '') return false;
   search.value = '';
+  searchInput.value?.focus();
   return true;
 }
 defineExpose({ clearSearch, focusSearch });
@@ -200,7 +201,11 @@ onMounted(() => heading.value?.focus());
     <div class="settings-page">
       <header class="settings-page__header">
         <button class="settings-back" type="button" data-action="settings-back" @click="emit('back')"><ArrowLeft :size="16" aria-hidden="true" />{{ t('settings.back') }}</button>
-        <label class="settings-search"><Search :size="16" aria-hidden="true" /><input ref="searchInput" v-model="search" type="search" :aria-label="t('settings.search')" :placeholder="t('settings.search')" /></label>
+        <div class="settings-search">
+          <Search :size="16" aria-hidden="true" />
+          <input ref="searchInput" v-model="search" type="search" :aria-label="t('settings.search')" :placeholder="t('settings.search')" />
+          <button v-if="search" class="settings-search__clear" type="button" data-action="settings-search-clear" :aria-label="t('settings.clearSearch')" :title="t('settings.clearSearch')" @click="clearSearch"><X :size="15" aria-hidden="true" /></button>
+        </div>
       </header>
 
       <aside class="settings-sidebar">

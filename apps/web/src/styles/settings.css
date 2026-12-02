@@ -59,11 +59,40 @@
   border-color: var(--accent-strong);
 }
 
+.settings-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
 .settings-search-match {
   padding: 0 1px;
   border-radius: 2px;
   background: var(--selection);
   color: inherit;
+}
+
+.settings-search__clear {
+  display: flex;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  margin-right: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.settings-search__clear:hover {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.settings-search__clear:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 
 .settings-back {
