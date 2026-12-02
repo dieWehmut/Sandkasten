@@ -5,7 +5,7 @@
 ## 使用
 
 1. 启动电脑上的 Sandkasten API、Postgres 和 Rust 运行器。API 监听地址需允许手机访问，例如 `SANDKASTEN_API_HTTP_ADDR=0.0.0.0:8080`；访问令牌为电脑配置的 `SANDKASTEN_API_TOKEN`。
-2. 手机在“控制台 → 连接电脑”输入电脑 IP、名称和访问令牌。仅输入 IP 时默认端口 8080，完整 HTTP(S) 地址可包含反向代理路径。服务没有设置令牌时可以留空。HTTP 连接用于可信局域网或 VPN；其他网络使用 HTTPS。
+2. 手机在“控制台 → 连接电脑”输入电脑 IP、名称和访问令牌。未写协议的地址默认使用 HTTPS 和端口 8080，完整地址可包含反向代理路径。服务没有设置令牌时可以留空。对外连接应通过 HTTPS 反向代理提供；只有 debug APK 为模拟器与设备本机测试 fixture 保留受限的 HTTP 例外。
 3. 在“项目”页选择运行设备，打开默认 Go/Python 示例或新建项目，从电脑返回的运行时目录中选择语言，编辑源码后保存。
 4. 在“任务”工作栏点击“运行”。“输入、参数与文件”可设置入口文件、标准输入、JSON 字符串数组参数、运行超时及最多 32 个文本文件。Go 单文件项目使用默认入口或自定义 `.go` 文件路径。超时为 0 时使用电脑默认值。
 5. “输出”显示编译/运行标准输出和错误输出、任务状态、退出码、信号、耗时和截断提示。运行中可停止；停止后继续补取运行器最后的输出。二进制输出不能转成 UTF-8 时保留 Base64 原文，HTML/SVG 作为文本显示。
@@ -54,7 +54,7 @@ cd apps/mobile
 npm run build
 npm run sync
 cd android
-./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell am instrument -w dev.sandkasten.mobile.test/androidx.test.runner.AndroidJUnitRunner
@@ -70,4 +70,4 @@ MOBILE_E2E_DEVICE=emulator-5554 \
   npm run test:android-e2e
 ```
 
-应用 ID 为 `dev.sandkasten.mobile`，debug APK 由 [Android CI](../../.github/workflows/mobile.yml) 构建并保留为工作流安装产物。本轮本机结果和截图见 [验收记录](../../docs/mobile/acceptance.md)。debug 包用于开发验收；这里没有声称完成商店发布、release 签名或物理手机验证。
+应用 ID 为 `dev.sandkasten.mobile`，debug APK 由 [Android CI](../../.github/workflows/mobile.yml) 构建并保留为工作流安装产物；release 构建拒绝 cleartext 和 mixed content。本轮本机结果和截图见 [验收记录](../../docs/mobile/acceptance.md)。debug 包用于开发验收；这里没有声称完成商店发布、release 签名或物理手机验证。

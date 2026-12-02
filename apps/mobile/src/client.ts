@@ -72,14 +72,14 @@ export function normalizeAddress(input: string): string {
   if (!value || /\s/.test(value)) throw new Error('请输入电脑 IP 或 HTTP(S) 地址')
   const explicitScheme = value.includes('://')
   let url: URL
-  try { url = new URL(explicitScheme ? value : `http://${value}`) }
+  try { url = new URL(explicitScheme ? value : `https://${value}`) }
   catch { throw new Error('电脑地址无效，请检查 IP、主机名和端口') }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
     throw new Error('请输入 HTTP(S) 地址，不要包含账号、查询参数或片段')
   }
   const authority = value.split('/')[0] ?? ''
   // URL.port removes an explicit :80. Inspect the supplied authority so that
-  // :80 is not silently replaced by Sandkasten's default HTTP API port.
+  // :80 is not silently replaced by Sandkasten's default API port.
   const explicitPort = /^(?:\[[^\]]+\]|[^:]+):\d+$/.test(authority)
   if (!explicitScheme && !explicitPort && !url.port) url.port = '8080'
   return `${url.origin}${url.pathname.replace(/\/+$/, '')}`
