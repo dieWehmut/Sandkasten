@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { DEFAULT_COLOR_SCHEME } from '../src/theme/colorScheme';
 import SettingsView from '../src/components/SettingsView.vue';
 import { createTranslator } from '../src/i18n/locale';
+import { normalizeUserSettings } from '../src/state/editorSettings';
 
 const props = { preference: 'system' as const, theme: 'light' as const, colors: { accent: '#f077af', background: '#ffffff', foreground: '#1a1c1f' }, colorScheme: DEFAULT_COLOR_SCHEME, locale: 'en' as const, t: createTranslator('en'), connectionState: 'connected' as const, apiEndpoint: '' };
 
@@ -40,6 +41,94 @@ describe('settings view', () => {
     expect(wrapper.emitted('changeLocale')).toEqual([['zh-CN']]);
     await wrapper.get('[data-action="settings-back"]').trigger('click');
     expect(wrapper.emitted('back')).toHaveLength(1);
+  });
+
+  test('search matches setting IDs, raw values, translated choices and controls', async () => {
+    const wrapper = mount(SettingsView, {
+      props: {
+        ...props,
+        userSettings: normalizeUserSettings({
+          editor: { fontSize: 20, wordWrap: false, renderWhitespace: 'all' },
+          files: { autoSave: 'afterDelay', autoSaveDelay: 250 },
+        }),
+      },
+    });
+    const search = wrapper.get('input[type="search"]');
+
+    await search.setValue('EDITOR.FONTSIZE');
+    expect(wrapper.find('[data-setting-row="editor.fontSize"]').exists()).toBe(true);
+    expect(wrapper.find('[data-section="files"]').exists()).toBe(false);
+
+    await search.setValue('font size 20');
+    expect(wrapper.find('[data-setting-row="editor.fontSize"]').exists()).toBe(true);
+    expect(wrapper.find('[data-section="files"]').exists()).toBe(false);
+
+    await search.setValue('afterDelay');
+    expect(wrapper.find('[data-setting-row="files.autoSave"]').exists()).toBe(true);
+    expect(wrapper.find('[data-section="editor"]').exists()).toBe(false);
+    expect(wrapper.get('[data-search-value="files.autoSave"]').text()).toContain('Current value');
+    expect(wrapper.get('[data-search-value="files.autoSave"] mark').text()).toBe('afterDelay');
+
+    await search.setValue('false');
+    expect(wrapper.find('[data-setting-row="editor.wordWrap"]').exists()).toBe(true);
+    expect(wrapper.find('[data-setting-row="editor.fontSize"]').exists()).toBe(false);
+    expect(wrapper.get('[data-search-value="editor.wordWrap"] mark').text()).toBe('false');
+
+    await search.setValue('all');
+    expect(wrapper.find('[data-setting-row="editor.renderWhitespace"]').exists()).toBe(true);
+
+    await search.setValue('blue');
+    expect(wrapper.find('[data-testid="settings-color-scheme"]').exists()).toBe(true);
+    expect(wrapper.find('[data-section="files"]').exists()).toBe(false);
+
+    await search.setValue('#f077af');
+    expect(wrapper.find('[data-color="accent"]').exists()).toBe(true);
+    expect(wrapper.find('[data-section="editor"]').exists()).toBe(false);
+  });
+
+  test('search matches a configured API endpoint and localized setting values', async () => {
+    const wrapper = mount(SettingsView, { props: { ...props, apiEndpoint: 'https://run.example.test' } });
+    const search = wrapper.get('input[type="search"]');
+    await search.setValue('run.example.test');
+    expect(wrapper.find('[data-action="open-api-endpoint"]').exists()).toBe(true);
+    expect(wrapper.find('[data-section="appearance"]').exists()).toBe(false);
+
+    await wrapper.setProps({ userSettings: normalizeUserSettings({ files: { autoSave: 'onFocusChange' } }) });
+    await wrapper.setProps({ locale: 'zh-CN', t: createTranslator('zh-CN') });
+    await search.setValue('失去焦点');
+    expect(wrapper.find('[data-setting-row="files.autoSave"]').exists()).toBe(true);
+    expect(wrapper.find('[data-section="appearance"]').exists()).toBe(false);
+    expect(wrapper.get('[data-search-value="files.autoSave"]').text()).toContain('当前值');
+    expect(wrapper.get('[data-search-value="files.autoSave"] mark').text()).toBe('失去焦点');
+  });
+
+  test('clear search is keyboard reachable, labelled and restores focus to the input', async () => {
+    const wrapper = mount(SettingsView, { props, attachTo: document.body });
+    try {
+      const search = wrapper.get('input[type="search"]');
+      expect(wrapper.find('[data-action="settings-search-clear"]').exists()).toBe(false);
+      await search.setValue('minimap');
+
+      const clear = wrapper.get('[data-action="settings-search-clear"]');
+      expect(clear.attributes('type')).toBe('button');
+      expect(clear.attributes('aria-label')).toBe('Clear settings search');
+      expect(clear.attributes('title')).toBe('Clear settings search');
+      expect(clear.find('svg').attributes('aria-hidden')).toBe('true');
+      expect(clear.find('svg').element.hasAttribute('focusable')).toBe(false);
+
+      (clear.element as HTMLElement).focus();
+      await clear.trigger('click');
+      expect((search.element as HTMLInputElement).value).toBe('');
+      expect(document.activeElement).toBe(search.element);
+      expect(wrapper.find('[data-action="settings-search-clear"]').exists()).toBe(false);
+      expect(wrapper.find('[data-section="appearance"]').exists()).toBe(true);
+
+      await wrapper.setProps({ locale: 'zh-CN', t: createTranslator('zh-CN') });
+      await search.setValue('@modified');
+      expect(wrapper.get('[data-action="settings-search-clear"]').attributes('aria-label')).toBe('清空设置搜索');
+    } finally {
+      wrapper.unmount();
+    }
   });
   test('marks the settings the user changed from their default', async () => {
     const plain = mount(SettingsView, { props });
@@ -82,6 +171,8 @@ test('search renders only the matching setting rows across groups and supports m
   await wrapper.get('input[type="search"]').setValue('editor.fontSize');
   expect(wrapper.findAll('[data-setting-row]')).toHaveLength(1);
   expect(wrapper.get('[data-setting-row]').text()).toContain('Font Size');
+  await wrapper.get('input[type="search"]').setValue('@modified 20');
+  expect(wrapper.findAll('[data-setting-row]').map((row) => row.attributes('data-setting-row'))).toEqual(['editor.fontSize']);
   wrapper.unmount();
 });
 
