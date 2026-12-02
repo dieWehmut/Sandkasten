@@ -3,7 +3,6 @@ import { nextTick } from 'vue';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { selectNextOccurrence } from '@codemirror/search';
 import SourceEditor from '../src/components/SourceEditor.vue';
 import { languageExtensionForRuntime, languageForPath } from '../src/editor/language';
 
@@ -20,13 +19,15 @@ describe('SourceEditor', () => {
     return { wrapper, view };
   }
 
-  function press(view: EditorView, key: string, modifiers: { ctrlKey?: boolean; altKey?: boolean } = {}) {
-    view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {
+  function press(view: EditorView, key: string, modifiers: KeyboardEventInit = {}) {
+    const event = new KeyboardEvent('keydown', {
       key, code: key === 'ArrowDown' ? 'ArrowDown' : key, ...modifiers, bubbles: true, cancelable: true,
-    }));
+    });
+    view.contentDOM.dispatchEvent(event);
+    return event;
   }
 
-  test('adds cursors and edits every range through the normal keymaps', async () => {
+  test('uses keyboard shortcuts to add, edit, and collapse multiple selections', async () => {
     const { wrapper, view } = mountEditor('name = 1\nname = 2\nname = 3');
     // jsdom has no line layout. Preserve the command's real line movement while
     // supplying the geometry that a browser would have measured.
@@ -37,8 +38,8 @@ describe('SourceEditor', () => {
     });
     view.dispatch({ selection: { anchor: 0 } });
 
-    press(view, 'ArrowDown', { ctrlKey: true, altKey: true });
-    press(view, 'ArrowDown', { ctrlKey: true, altKey: true });
+    expect(press(view, 'ArrowDown', { ctrlKey: true, altKey: true }).defaultPrevented).toBe(true);
+    expect(press(view, 'ArrowDown', { ctrlKey: true, altKey: true }).defaultPrevented).toBe(true);
 
     expect(view.state.selection.ranges.map((range) => range.head)).toEqual([0, 9, 18]);
 
@@ -50,33 +51,48 @@ describe('SourceEditor', () => {
     const second = view.state.doc.line(2).from;
     const third = view.state.doc.line(3).from;
     view.dispatch({ selection: { anchor: 5, head: 0 } });
-    press(view, 'd', { ctrlKey: true });
+    expect(press(view, 'd', { ctrlKey: true }).defaultPrevented).toBe(true);
     expect(view.state.selection.ranges.map((range) => [range.from, range.to])).toEqual([[0, 5], [second, second + 5]]);
 
-    selectNextOccurrence(view);
+    expect(press(view, 'd', { ctrlKey: true }).defaultPrevented).toBe(true);
     expect(view.state.selection.ranges.map((range) => [range.from, range.to])).toEqual([[0, 5], [second, second + 5], [third, third + 5]]);
 
-    press(view, 'Escape');
+    expect(press(view, 'Escape').defaultPrevented).toBe(true);
     expect(view.state.selection.ranges).toHaveLength(1);
     wrapper.unmount();
   });
 
-  test('keeps and edits multiple ranges with the selection drawing layer mounted', () => {
-    const { wrapper, view } = mountEditor('alpha = 1\nbeta = 2\ngamma = 3');
-    const secondLine = view.state.doc.line(2);
+  test('builds multiple ranges for an Alt drag and keeps decorative layers out of the accessibility tree', () => {
+    const { wrapper, view } = mountEditor('abc\nabcd\nabcde');
     const thirdLine = view.state.doc.line(3);
-    view.dispatch({ selection: EditorSelection.create([
-      EditorSelection.range(0, 5),
-      EditorSelection.range(secondLine.from, secondLine.from + 4),
-      EditorSelection.range(thirdLine.from, thirdLine.from + 5),
-    ]) });
+    const start = new MouseEvent('mousedown', { button: 0, altKey: true, clientX: 0, clientY: 0 });
+    const end = new MouseEvent('mousemove', { buttons: 1, altKey: true, clientX: 14, clientY: 20 });
+    const positions = new Map<number, number>([[0, 0], [20, thirdLine.from + 2]]);
+    vi.spyOn(view, 'posAtCoords').mockImplementation(({ x, y }) => positions.get(y) ?? x / 7);
 
-    expect(view.state.selection.ranges.map((range) => view.state.sliceDoc(range.from, range.to))).toEqual(['alpha', 'beta', 'gamma']);
-    expect(view.dom.querySelectorAll('.cm-selectionLayer')).toHaveLength(1);
-    expect(view.dom.querySelectorAll('.cm-cursorLayer')).toHaveLength(1);
+    const style = view.state.facet(EditorView.mouseSelectionStyle)
+      .map((makeStyle) => makeStyle(view, start))
+      .find((candidate) => candidate != null);
+    if (!style) throw new Error('Alt-left-drag should use the rectangular selection style');
+    expect(style.get(end, false, false).ranges.map((range) => view.state.sliceDoc(range.from, range.to))).toEqual(['ab', 'ab', 'ab']);
 
-    view.dispatch(view.state.replaceSelection('token'));
-    expect(view.state.doc.toString()).toBe('token = 1\ntoken = 2\ntoken = 3');
+    expect(view.contentDOM.getAttribute('role')).toBe('textbox');
+    expect(view.contentDOM.getAttribute('aria-multiline')).toBe('true');
+    expect(view.dom.querySelector('.cm-selectionLayer')?.getAttribute('aria-hidden')).toBe('true');
+    expect(view.dom.querySelector('.cm-cursorLayer')?.getAttribute('aria-hidden')).toBe('true');
+    expect(view.dom.querySelector('.cm-announced')?.getAttribute('aria-live')).toBe('polite');
+    wrapper.unmount();
+  });
+
+  test('shows a crosshair only while Alt enables rectangular selection', () => {
+    const { wrapper, view } = mountEditor('x = 1');
+    expect(view.contentDOM.style.cursor).toBe('');
+
+    view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', altKey: true, bubbles: true }));
+    expect(view.contentDOM.style.cursor).toBe('crosshair');
+
+    view.contentDOM.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt', bubbles: true }));
+    expect(view.contentDOM.style.cursor).toBe('');
     wrapper.unmount();
   });
 
