@@ -39,7 +39,7 @@ import { desktopBridge } from './services/desktopBridge';
 import { readConfiguredApiBaseUrl, saveConfiguredApiBaseUrl, effectiveApiBaseUrl } from './services/apiEndpoint';
 import { windowTitle } from './editor/windowTitle';
 import { statusLabel, isTerminalStatus, statusCategory } from './state/status';
-import { activityFromKeyboardEvent, matchesShortcut } from './state/keyboardShortcuts';
+import { activityFromKeyboardEvent, matchesAnyShortcut, matchesShortcut, SETTINGS_SEARCH_SHORTCUTS } from './state/keyboardShortcuts';
 import type { MessageKey } from './i18n/messages';
 import { TRANSLATOR_KEY } from './i18n/useTranslation';
 
@@ -805,9 +805,7 @@ async function selectPaletteItem(id: string): Promise<void> {
 
 function onKeydown(event: KeyboardEvent): void {
   if (settingsOpen.value && !apiEndpointOpen.value) {
-    const key = event.key.toLowerCase();
-    const searchShortcut = event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey
-      || key === 'f' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
+    const searchShortcut = matchesAnyShortcut(event, SETTINGS_SEARCH_SHORTCUTS, bridge?.platform);
     const editable = event.target instanceof HTMLElement
       && (event.target.isContentEditable || event.target.closest('input, textarea, select') !== null);
     if (searchShortcut && !editable) {
@@ -1171,6 +1169,7 @@ onBeforeUnmount(() => {
           :t="locale.t"
           :connection-state="runner.connectionState.value"
           :api-endpoint="configuredApiBaseUrl"
+          :platform="bridge?.platform"
           :user-settings="userSettings.settings.value"
           @back="closeSettings"
           @change-theme="theme.setTheme"

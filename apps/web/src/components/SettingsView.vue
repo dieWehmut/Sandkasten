@@ -8,6 +8,7 @@ import { DEFAULT_LOCALE, type Locale, type Translator } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
 import { DEFAULT_EDITOR_SETTINGS, DEFAULT_FILE_SETTINGS, DEFAULT_WORKBENCH_SETTINGS, normalizeUserSettings, type EditorSettings, type FileSettings, type UserSettings, type WorkbenchSettings } from '../state/editorSettings';
 import { DEFAULT_COLOR_SCHEME, colorSchemeOptions, type ColorScheme } from '../theme/colorScheme';
+import { ariaKeyshortcuts, SETTINGS_SEARCH_SHORTCUTS, shortcutLabel } from '../state/keyboardShortcuts';
 import LocaleSwitcher from './LocaleSwitcher.vue';
 import SearchMatch from './SearchMatch.vue';
 import DropdownSelect from './DropdownSelect.vue';
@@ -15,6 +16,7 @@ import type { DropdownOption } from './dropdownOptions';
 const props = defineProps<{
   preference: ThemePreference; theme: Theme; colors: AppearanceColors; colorScheme: ColorScheme;
   locale: Locale; t: Translator; connectionState: ConnectionState; apiEndpoint: string;
+  platform?: string;
   customized?: Partial<Record<AppearanceColor, boolean>>;
   userSettings?: UserSettings;
 }>();
@@ -76,6 +78,8 @@ const preferenceRows: PreferenceRow[] = [
 ];
 const search = ref('');
 const searchInput = ref<HTMLInputElement>();
+const searchShortcutAria = computed(() => ariaKeyshortcuts(SETTINGS_SEARCH_SHORTCUTS, props.platform));
+const searchPrimaryLabel = computed(() => shortcutLabel('focusSettingsSearch', props.platform));
 const selected = ref<Section>('appearance');
 const heading = ref<HTMLElement>();
 const sections: { id: Section; icon: typeof Settings; keys: MessageKey[] }[] = [
@@ -203,7 +207,8 @@ onMounted(() => heading.value?.focus());
         <button class="settings-back" type="button" data-action="settings-back" @click="emit('back')"><ArrowLeft :size="16" aria-hidden="true" />{{ t('settings.back') }}</button>
         <div class="settings-search">
           <Search :size="16" aria-hidden="true" />
-          <input ref="searchInput" v-model="search" type="search" :aria-label="t('settings.search')" :placeholder="t('settings.search')" />
+          <input ref="searchInput" v-model="search" type="search" :aria-label="t('settings.search')" :aria-keyshortcuts="searchShortcutAria" :placeholder="t('settings.search')" />
+          <span class="settings-search__shortcuts" data-testid="settings-search-shortcuts" aria-hidden="true"><kbd>{{ searchPrimaryLabel }}</kbd><kbd>/</kbd></span>
           <button v-if="search" class="settings-search__clear" type="button" data-action="settings-search-clear" :aria-label="t('settings.clearSearch')" :title="t('settings.clearSearch')" @click="clearSearch"><X :size="15" aria-hidden="true" /></button>
         </div>
       </header>

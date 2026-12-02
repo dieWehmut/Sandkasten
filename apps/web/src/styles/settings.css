@@ -44,8 +44,9 @@
 }
 
 .settings-search input {
+  flex: 1;
   min-width: 0;
-  width: 100%;
+  width: 0;
   height: 28px;
   padding: 0;
   border: 0;
@@ -53,6 +54,23 @@
   background: transparent;
   color: var(--text);
   font: inherit;
+}
+
+.settings-search__shortcuts {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.settings-search__shortcuts kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.5;
 }
 
 .settings-search:focus-within {
