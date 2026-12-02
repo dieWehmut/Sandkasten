@@ -82,6 +82,30 @@ describe('EdgeSheet focus containment', () => {
     expect(document.activeElement).toBe(close.element);
   });
 
+  test('restores the original opener after one sheet replaces another', async () => {
+    const trigger = document.createElement('button');
+    trigger.textContent = 'Open history';
+    document.body.append(trigger);
+    trigger.focus();
+
+    const history = mountSheet({ open: true, side: 'left', title: 'Recent runs' });
+    await nextTick();
+    const inspector = mountSheet({ open: true, side: 'right', title: 'Inspector' });
+    await nextTick();
+
+    // Opening the second sheet while the first is mounted mirrors the compact
+    // command hand-off: the inspector initially sees the history sheet's close
+    // button as its opener, then the history sheet is removed.
+    await history.setProps({ open: false });
+    await nextTick();
+    const inspectorClose = inspector.get('.edge-sheet__header button');
+    expect(document.activeElement).toBe(inspectorClose.element);
+
+    await inspector.setProps({ open: false });
+    await nextTick();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   test('keeps the backdrop button out of the tab order', async () => {
     const wrapper = mountSheet({ open: true, side: 'left', title: 'Recent runs' });
     await nextTick();
