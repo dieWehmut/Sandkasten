@@ -106,13 +106,13 @@ test('defines and scopes the keyboard shortcut browser smoke to desktop and mobi
     { area: 'terminal', label: 'Terminal' },
     { area: 'help', label: 'Help' },
   ]);
-  assert.deepEqual(KEYBOARD_SHORTCUTS_SMOKE.coreCommands.map(({ id, area, accelerator }) => ({ id, area, accelerator })), [
-    { id: 'file.new', area: 'file', accelerator: 'Ctrl+N' },
-    { id: 'file.save', area: 'file', accelerator: 'Ctrl+S' },
-    { id: 'run.start', area: 'run', accelerator: 'F5' },
-    { id: 'view.togglePanel', area: 'view', accelerator: 'Ctrl+J' },
-    { id: 'terminal.toggle', area: 'terminal', accelerator: 'Ctrl+`' },
-    { id: 'help.keyboardShortcuts', area: 'help', accelerator: 'Ctrl+K Ctrl+S' },
+  assert.deepEqual(KEYBOARD_SHORTCUTS_SMOKE.coreCommands, [
+    { id: 'file.new', area: 'file', label: 'New file', accelerator: 'Ctrl+N' },
+    { id: 'file.save', area: 'file', label: 'Save', accelerator: 'Ctrl+S' },
+    { id: 'run.start', area: 'run', label: 'Run Active File', accelerator: 'F5' },
+    { id: 'view.togglePanel', area: 'view', label: 'Toggle Output Panel', accelerator: 'Ctrl+J' },
+    { id: 'settings.open', area: 'help', label: 'Open Settings', accelerator: 'Ctrl+,' },
+    { id: 'help.keyboardShortcuts', area: 'help', label: 'Keyboard Shortcuts', accelerator: 'Ctrl+K Ctrl+S' },
   ]);
   assert.equal(keyboardShortcutViewportIsChecked(1440), true);
   assert.equal(keyboardShortcutViewportIsChecked(390), true);
