@@ -1,0 +1,50 @@
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const testDirectory = dirname(fileURLToPath(import.meta.url))
+const repositoryRoot = resolve(testDirectory, '..', '..', '..')
+const workflow = readFileSync(resolve(repositoryRoot, '.github/workflows/mobile.yml'), 'utf8')
+const nativeAcceptance = readFileSync(resolve(repositoryRoot, '.github/scripts/mobile-native-acceptance.sh'), 'utf8')
+
+function triggerPaths(event: 'push' | 'pull_request') {
+  const marker = `\n  ${event}:\n`
+  const markerIndex = workflow.indexOf(marker)
+  expect(markerIndex, `mobile workflow must define ${event}`).toBeGreaterThanOrEqual(0)
+
+  const remaining = workflow.slice(markerIndex + marker.length)
+  const nextTrigger = remaining.search(/\n  [a-z_]+:\n/)
+  const block = nextTrigger === -1 ? remaining : remaining.slice(0, nextTrigger)
+  const pathList = block.match(/^    paths: \[(.+)\]$/m)?.[1]
+  expect(pathList, `${event} must define an inline paths list`).toBeDefined()
+
+  return pathList!.split(',').map((entry) => entry.trim().replace(/^['"]|['"]$/g, ''))
+}
+
+const expectedPaths = [
+  'apps/mobile/**',
+  'schnittstelle/**',
+  'laeufer/**',
+  'speicher/**',
+  'vertrag/**',
+  '.github/workflows/mobile.yml',
+  '.github/scripts/mobile-native-acceptance.sh',
+]
+
+describe('mobile workflow path contract', () => {
+  it('keeps push and pull_request triggers synchronized', () => {
+    expect(triggerPaths('pull_request')).toEqual(triggerPaths('push'))
+  })
+
+  it('triggers all mobile, API, runner, schema, and protocol contract sources', () => {
+    expect(triggerPaths('push')).toEqual(expectedPaths)
+  })
+
+  it('keeps the current host-built native acceptance separate from container inputs', () => {
+    expect(nativeAcceptance).toContain('"$task_root/speicher/schema.sql"')
+    expect(workflow).toContain('(cd schnittstelle && go build')
+    expect(workflow).toContain('rustup run stable cargo build')
+    expect(triggerPaths('push').some((path) => path.startsWith('einsatz/'))).toBe(false)
+  })
+})
