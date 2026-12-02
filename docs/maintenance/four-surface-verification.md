@@ -16,7 +16,7 @@ Source of truth: `.github/workflows/pages.yml`, `.github/workflows/verify.yml`,
 
 | Surface | Automated checks | Where they run | Host requirements |
 | --- | --- | --- | --- |
-| **GitHub Pages (web)** | `npm test`, `npm run build`, `npm run test:browser`, `SANDKASTEN_BUILD_ALREADY_RUN=1 bash scripts/webui-build-test.sh --test`, `bash scripts/pages-artifact-test.sh --check _site` | `.github/workflows/pages.yml` on every push to `main` and on `workflow_dispatch`; deploy job on `ubuntu-latest` | GitHub-hosted `ubuntu-latest`, Node.js 22.18.0 and npm, an installed Chrome/Edge for the smoke (the script never downloads a browser); Pages source set to **GitHub Actions**; optional repository variable `SANDKASTEN_API_BASE_URL`; API CORS for the Pages origin when the API is cross-origin |
+| **GitHub Pages (web)** | `npm test`, `npm run build`, `npm run test:browser`, `SANDKASTEN_BUILD_ALREADY_RUN=1 bash scripts/webui-build-test.sh --test`, `bash scripts/pages-artifact-test.sh --check _site`, then `node scripts/pages-postdeploy-smoke.mjs` against the public deployment URL | `.github/workflows/pages.yml` on every push to `main` and on `workflow_dispatch`; deploy job on `ubuntu-latest` | GitHub-hosted `ubuntu-latest`, Node.js 22.18.0 and npm, an installed Chrome/Edge for the smoke (the script never downloads a browser); Pages source set to **GitHub Actions**; optional repository variable `SANDKASTEN_API_BASE_URL`; API CORS for the Pages origin when the API is cross-origin |
 | **Local browser build** (`apps/web/dist`) | `npm test`, `npm run typecheck`, `npm run build`, `npm run test:browser`, `bash scripts/webui-build-test.sh --test`, `bash scripts/pages-artifact-test.sh --test` | `.github/workflows/verify.yml` `unit` job on every pull request, push to `main`, and manual dispatch; otherwise a developer machine | Node.js 22.18.0 and npm; Chrome or Edge for `npm run test:browser`; bash with GNU `find` for the distribution scripts (Linux/WSL or Git Bash) |
 | **Desktop app (Electron)** | `npm test`, `npm run verify`, `npm run smoke`, `npm run e2e`, `npm run e2e:refinement`; release-only: `npm run package:dir` / `npm run package:win` + `npm run verify:installer` | `.github/workflows/verify.yml`: `unit` job runs `npm test`; `machine` job runs `npm run verify`, both on `ubuntu-latest`. `smoke`, `e2e`, `e2e:refinement`, packaging and installer verification are local only | Node.js 22.18.0; a desktop session with a display for Electron smoke/e2e; Python 3 on `PATH` and `git` for `npm run e2e`; `playwright-core` installed under `apps/web/node_modules` (or `apps/desktop/node_modules`); Windows with `cmd.exe` for the refinement terminal checks; WSL2 for the isolated backend; Windows for `package:win` |
 | **Android app** | `npm test`, `npm run build`, `npm run sync`; Gradle `:app:assembleDebug`, `:app:assembleDebugAndroidTest`, `:app:lintDebug`; AndroidJUnitRunner instrumented tests (5 expected); `npm run test:android-e2e` against a real API and runner | `.github/workflows/mobile.yml`: `android` job on `ubuntu-latest` and `native-acceptance` job on `ubuntu-24.04`; triggered by pull requests and pushes to `main` / `feat/android-mobile-remote` when the mobile path filter matches, and by `workflow_dispatch`. Otherwise local Android Studio or emulator | Node.js 22.18+, JDK 21, Android SDK 36 and Build Tools 36.0.0, `adb`; an emulator with hardware acceleration (KVM on Linux); native acceptance additionally needs Go, Rust, PostgreSQL and cgroup privileges |
@@ -81,6 +81,15 @@ What the steps cover:
   exactly four regular files, no directories or symlinks, a single JSON-escaped
   `apiBaseUrl` assignment in `config.js`, and relative `config.js` → `app.js` /
   `styles.css` ordering for the `/Sandkasten/` project path.
+
+After `actions/deploy-pages` succeeds, the same job runs
+`scripts/pages-postdeploy-smoke.mjs` against the emitted `page_url`. The public
+CDN can briefly retain the previous payload, so the check requests all four
+runtime files with a deployment-specific cache-busting query and retries a
+complete snapshot up to 12 times. Every attempt requires HTTP 200, non-empty
+content, the HTML references above, a valid `config.js`, and byte equality with
+the staged `_site` files. The final error names the asset, URL, and failure
+instead of reporting a skip.
 
 Host requirements: the GitHub-hosted `ubuntu-latest` image with Node.js
 22.18.0, npm, and a preinstalled Chrome/Edge; GitHub Pages configured with
@@ -348,8 +357,10 @@ These are real gaps, not aspirations:
   `npm run typecheck`, the desktop, CLI, or machine checks; because Vite/esbuild
   strips types, the Pages job alone can deploy a bundle with type errors. A
   repository rule requiring Verify before merge closes that for normal pull
-  requests, but the deploy job itself has no dependency on it. There is also no
-  post-deploy smoke against the public Pages URL.
+  requests, but the deploy job itself has no dependency on it. The post-deploy
+  smoke verifies the deployed HTML and four runtime files, including cache
+  convergence with the staged payload. It does not issue live API requests or
+  prove the configured API/CORS behavior.
 - **The mobile workflow is path-filtered.** A pull request that does not touch
   the paths listed above gets no Android checks at all.
 - **Android native acceptance covers one emulator profile.** API 36,
