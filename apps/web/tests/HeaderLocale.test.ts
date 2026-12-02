@@ -54,7 +54,7 @@ describe('localized header controls', () => {
     expect(search.attributes('aria-label')).toBe(t('palette.title'));
     expect(search.attributes('aria-expanded')).toBe('false');
     expect(search.text()).toBe('main.py');
-    expect(search.attributes('aria-keyshortcuts')).toBe('Control+p Control+e');
+    expect(search.attributes('aria-keyshortcuts')).toBe('Control+Shift+P Control+P Control+E');
 
     await search.trigger('click');
 

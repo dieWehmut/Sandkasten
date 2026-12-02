@@ -4,6 +4,7 @@ import { computed, type Component } from 'vue';
 import type { IdeActivity } from '../../composables/useIdeLayout';
 import type { Theme } from '../../composables/useTheme';
 import { useTranslation } from '../../i18n/useTranslation';
+import { activityAriaKeyshortcuts } from '../../state/keyboardShortcuts';
 
 // The bar follows the measured VS Code lane, including the count bubble the
 // reference shows on an activity: a 9 px/600 count in a 16 px pill, 24 px down
@@ -15,6 +16,8 @@ const props = withDefaults(defineProps<{
   badges?: Partial<Record<IdeActivity, number>>;
   /** The theme the page currently paints, so the toggle shows the way out of it. */
   theme?: Theme;
+  /** The host platform, used for platform-correct shortcut metadata. */
+  platform?: string;
 }>(), { theme: 'dark' });
 const emit = defineEmits<{ select: [activity: IdeActivity]; openSettings: []; toggleTheme: [] }>();
 const t = useTranslation();
@@ -49,6 +52,7 @@ const themeLabel = computed(() => t(props.theme === 'light' ? 'header.theme.useD
       :data-activity="item.id"
       :aria-label="labelFor(item)"
       :title="labelFor(item)"
+      :aria-keyshortcuts="activityAriaKeyshortcuts(item.id, props.platform)"
       :aria-pressed="active === item.id && sidebarVisible"
       @click="emit('select', item.id)"
     >

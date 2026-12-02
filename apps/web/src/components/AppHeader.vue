@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Search } from '@lucide/vue';
 import type { Theme } from '../composables/useTheme';
 import { createTranslator, type Locale, type Translator } from '../i18n/locale';
 import type { WindowChromeBridge } from '../services/desktopBridge';
+import { ariaKeyshortcuts, isMacPlatform, shortcutLabel } from '../state/keyboardShortcuts';
 import DesktopMenu from './DesktopMenu.vue';
 
 const props = withDefaults(defineProps<{
@@ -34,7 +35,12 @@ watch(() => props.theme, (theme) => {
   });
 }, { immediate: true });
 
-const isMac = computed(() => props.platform === 'darwin');
+const isMac = computed(() => isMacPlatform(props.platform));
+const commandCenterShortcuts = computed(() => ariaKeyshortcuts(
+  ['commandCenter', 'quickOpen', 'filePalette'],
+  props.platform,
+));
+const commandCenterLabel = computed(() => shortcutLabel('commandCenter', props.platform));
 </script>
 
 <template>
@@ -62,8 +68,8 @@ const isMac = computed(() => props.platform === 'darwin');
       :t="translate"
     />
     <button class="command-center" type="button" data-action="quick-open"
-      :aria-label="translate('palette.title')" :title="`${translate('palette.title')} (${isMac ? '⌘P' : 'Ctrl+P'})`"
-      aria-haspopup="dialog" :aria-expanded="Boolean(paletteOpen)" :aria-keyshortcuts="isMac ? 'Meta+p Meta+e' : 'Control+p Control+e'"
+      :aria-label="translate('palette.title')" :title="`${translate('palette.title')} (${commandCenterLabel})`"
+      aria-haspopup="dialog" :aria-expanded="Boolean(paletteOpen)" :aria-keyshortcuts="commandCenterShortcuts"
       @click="emit('quickOpen')">
       <Search :size="14" aria-hidden="true" />
       <span class="app-header__title" data-testid="window-title">{{ windowTitle || translate('brand.name') }}</span>

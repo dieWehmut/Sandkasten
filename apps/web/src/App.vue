@@ -39,6 +39,7 @@ import { desktopBridge } from './services/desktopBridge';
 import { readConfiguredApiBaseUrl, saveConfiguredApiBaseUrl, effectiveApiBaseUrl } from './services/apiEndpoint';
 import { windowTitle } from './editor/windowTitle';
 import { statusLabel, isTerminalStatus, statusCategory } from './state/status';
+import { activityFromKeyboardEvent, matchesShortcut } from './state/keyboardShortcuts';
 import type { MessageKey } from './i18n/messages';
 import { TRANSLATOR_KEY } from './i18n/useTranslation';
 
@@ -680,16 +681,6 @@ const MENU_COMMANDS: Readonly<Record<string, () => void>> = {
   'view.exitZenMode': zen.exit,
 };
 
-// The letter after Ctrl+Shift that opens each sidebar view. These are the
-// reference's own bindings, so a user who knows them can reach every view.
-const VIEW_SHORTCUTS: Record<string, IdeActivity> = {
-  e: 'explorer',
-  f: 'search',
-  g: 'source-control',
-  u: 'runs',
-  m: 'remote',
-  i: 'context',
-};
 // Two-key bindings, in the reference's own terms. It packs both keys into one number
 // — `Do(2089, 56)` is Ctrl+K then Z — and has 76 chords starting with Ctrl+K. Only
 // the ones whose subject matter the workbench actually has are bound here; the rest
@@ -809,10 +800,13 @@ function onKeydown(event: KeyboardEvent): void {
     return;
   }
   const key = event.key.toLowerCase();
-  if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === 'p' || (key === 'e' && !event.shiftKey))) {
+  const opensCommandCenter = matchesShortcut(event, 'commandCenter', bridge?.platform);
+  const opensFilePalette = matchesShortcut(event, 'quickOpen', bridge?.platform)
+    || matchesShortcut(event, 'filePalette', bridge?.platform);
+  if (opensCommandCenter || opensFilePalette) {
     if (setupWelcome.isGuideOpen.value) return;
     event.preventDefault();
-    openPalette(event.shiftKey ? 'commands' : 'files');
+    openPalette(opensCommandCenter ? 'commands' : 'files');
     return;
   }
   if (commandCenter.open.value) return;
@@ -845,19 +839,17 @@ function onKeydown(event: KeyboardEvent): void {
     chords.arm('k');
     return;
   }
-  // VS Code's view shortcuts. They carry Shift, so they are checked before the
-  // plain letters below; Ctrl+Shift+E must not fall through to Ctrl+E.
-  if (event.shiftKey) {
-    const view = VIEW_SHORTCUTS[key];
-    if (view) {
-      event.preventDefault();
-      // Every view but search has an activity bar entry and a sidebar; search's
-      // compact surface is the edge sheet, so the same key opens that instead of
-      // setting an activity the compact template never reads.
-      if (view === 'search') showSearch();
-      else ide.showActivity(view);
-      return;
-    }
+  // The same declarations that label the activity bar drive these actions.
+  // Ctrl/Cmd+Shift+E must not fall through to the plain Ctrl/Cmd+E file picker.
+  const view = activityFromKeyboardEvent(event, bridge?.platform);
+  if (view) {
+    event.preventDefault();
+    // Every view but search has an activity bar entry and a sidebar; search's
+    // compact surface is the edge sheet, so the same key opens that instead of
+    // setting an activity the compact template never reads.
+    if (view === 'search') showSearch();
+    else ide.showActivity(view);
+    return;
   }
   if (key === 'tab') {
     event.preventDefault();

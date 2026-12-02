@@ -336,6 +336,7 @@ onBeforeUnmount(() => {
         :sidebar-visible="sidebarVisible"
         :badges="{ explorer: dirtyPaths.length }"
         :theme="theme"
+        :platform="platform"
         @select="emit('selectActivity', $event)"
         @open-settings="emit('openSettings')"
         @toggle-theme="emit('toggleTheme')"
