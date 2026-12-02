@@ -4,6 +4,8 @@ import WorkspaceSearch from '../src/components/ide/WorkspaceSearch.vue';
 import { useWorkspaceSearch } from '../src/composables/useWorkspaceSearch';
 import type { WorkspaceSearchResult } from '../src/services/workspaceSearch';
 import type { DesktopBridge } from '../src/services/desktopBridge';
+import { createTranslator } from '../src/i18n/locale';
+import { TRANSLATOR_KEY } from '../src/i18n/useTranslation';
 
 const resources = vi.hoisted(() => ({ result: undefined as WorkspaceSearchResult | undefined }));
 
@@ -188,6 +190,27 @@ describe('workspace search view', () => {
 
     const failed = mount(WorkspaceSearch, { props: { state: 'error', query: 'a', desktop: true, error: 'Search failed' } });
     expect(failed.get('[role="alert"]').text()).toContain('Search failed');
+  });
+
+  test('composes natural English and Chinese result summaries', () => {
+    const props = {
+      state: 'ready' as const,
+      query: 'alpha',
+      caseSensitive: false,
+      files: [{ path: 'main.ts', name: 'main.ts', matches: [{ line: 1, text: 'alpha' }] }],
+      fileCount: 2,
+      matchCount: 3,
+      desktop: true,
+    };
+    const mountForLocale = (locale: 'en' | 'zh-CN') => mount(WorkspaceSearch, {
+      props,
+      global: { provide: { [TRANSLATOR_KEY as symbol]: createTranslator(locale) } },
+    });
+
+    expect(mountForLocale('en').get('[data-testid="workspace-search-summary"]').text())
+      .toBe('3 results in 2 files');
+    expect(mountForLocale('zh-CN').get('[data-testid="workspace-search-summary"]').text())
+      .toBe('3个结果，分布在2个文件');
   });
 
   test('runs the search from the form and forwards a change of the case toggle', async () => {

@@ -47,12 +47,22 @@ function toggleCase(value: boolean): void {
 
 // The translator returns whole strings, so counts are composed here: the
 // summary reads "N results in M files" without a template language.
+// English separates a number from its noun ("3 results"); Chinese does not
+// ("3个结果"), and the connector is a punctuation mark rather than a word. The
+// catalog carries the whole label, so the joiner only has to decide whether a
+// space belongs in front of it.
+function joinCount(count: number, label: string): string {
+  return /^[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/.test(label) ? `${count}${label}` : `${count} ${label}`;
+}
 function countLabel(count: number, singular: 'result' | 'file'): string {
   const key = count === 1 ? `ide.search.${singular}` : `ide.search.${singular}s`;
-  return `${count} ${t(key as 'ide.search.results')}`;
+  return joinCount(count, t(key as 'ide.search.results'));
 }
 function resultsSummary(): string {
-  return `${countLabel(props.matchCount, 'result')} ${t('ide.search.inFiles')} ${countLabel(props.fileCount, 'file')}`;
+  const connector = t('ide.search.inFiles');
+  return joinCount(props.matchCount, t(props.matchCount === 1 ? 'ide.search.result' : 'ide.search.results'))
+    + (connector.startsWith('，') ? connector : ` ${connector} `)
+    + countLabel(props.fileCount, 'file');
 }
 function emptyLabel(): string {
   return `${t('ide.search.noResults')} ${props.query}`;
