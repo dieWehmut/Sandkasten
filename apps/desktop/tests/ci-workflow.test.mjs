@@ -276,6 +276,7 @@ test('the desktop E2E job builds once and runs both Electron suites under Xvfb',
   assert.doesNotMatch(refinement.groups.body, /^\s+if:/m, 'the refinement E2E must not be conditionally skipped');
   assert.equal((job.match(/timeout --signal=TERM --kill-after=15s 10m/g) ?? []).length, 2);
   assert.equal((job.match(/xvfb-run --auto-servernum/g) ?? []).length, 2);
+  assert.equal((job.match(/--server-args="-screen 0 1920x1080x24 -ac"/g) ?? []).length, 2);
   assert.match(ide.groups.body, /npm run e2e /);
   assert.match(refinement.groups.body, /npm run e2e:refinement /);
   assert.match(job, /desktop-ide-e2e\.log/);
