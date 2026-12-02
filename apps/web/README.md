@@ -301,6 +301,16 @@ Vite writes exactly four regular files to `apps/web/dist`:
 - `styles.css`
 - `config.js`
 
+The build also gzip-compresses `dist/app.js` and fails when the compressed
+payload is larger than 1,750,000 bytes. After a build, validate the current
+payload and its regression tests from the repository root with:
+
+```sh
+cd apps/web
+npm run check:bundle
+npm run test:bundle-budget
+```
+
 There are no nested assets, source maps, tests, lockfiles, or symbolic links.
 The HTML uses relative `./` references and loads `config.js` before `app.js`, so
 the same payload works at the GitHub Pages project path `/Sandkasten/` and at an
