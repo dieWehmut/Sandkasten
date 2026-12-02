@@ -62,6 +62,32 @@ describe('SourceEditor', () => {
     wrapper.unmount();
   });
 
+  test('uses Alt-click for an additional cursor without retaining a shifted click range', () => {
+    const { wrapper, view } = mountEditor('alpha\nbravo\ncharlie');
+    view.dispatch({ selection: EditorSelection.cursor(0) });
+    const secondLine = view.state.doc.line(2);
+    vi.spyOn(view, 'posAtCoords').mockReturnValue(secondLine.from + 2);
+
+    const plainClick = new MouseEvent('mousedown', { button: 0 });
+    const ctrlClick = new MouseEvent('mousedown', { button: 0, ctrlKey: true });
+    const altClick = new MouseEvent('mousedown', { button: 0, altKey: true });
+    const altShiftClick = new MouseEvent('mousedown', { button: 0, altKey: true, shiftKey: true });
+    const ctrlAltShiftClick = new MouseEvent('mousedown', { button: 0, ctrlKey: true, altKey: true, shiftKey: true });
+    const addsSelectionRange = view.state.facet(EditorView.clickAddsSelectionRange)[0];
+    expect(addsSelectionRange(plainClick)).toBe(false);
+    expect(addsSelectionRange(ctrlClick)).toBe(false);
+    expect(addsSelectionRange(altClick)).toBe(true);
+    expect(addsSelectionRange(altShiftClick)).toBe(false);
+    expect(addsSelectionRange(ctrlAltShiftClick)).toBe(false);
+
+    const style = view.state.facet(EditorView.mouseSelectionStyle)
+      .map((makeStyle) => makeStyle(view, altClick))
+      .find((candidate) => candidate != null);
+    if (!style) throw new Error('Alt-click should keep the rectangular selection style');
+    expect(style.get(altClick, false, true).ranges.map((range) => range.head)).toEqual([0, secondLine.from + 2]);
+    wrapper.unmount();
+  });
+
   test('builds multiple ranges for an Alt drag and keeps decorative layers out of the accessibility tree', () => {
     const { wrapper, view } = mountEditor('abc\nabcd\nabcde');
     const thirdLine = view.state.doc.line(3);
