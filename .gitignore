@@ -15,6 +15,10 @@ prompt/
 !apps/web/dist/styles.css
 !apps/web/dist/config.js
 
+# Versioned mobile WebUI payload
+!apps/mobile/dist/
+!apps/mobile/dist/**
+
 # Go
 schnittstelle/vendor/
 
