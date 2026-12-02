@@ -59,6 +59,13 @@
   border-color: var(--accent-strong);
 }
 
+.settings-search-match {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: var(--selection);
+  color: inherit;
+}
+
 .settings-back {
   display: flex;
   flex: 0 0 auto;
@@ -589,6 +596,8 @@
 .settings-preference__copy > label { display: inline-block; font-size: 14px; font-weight: 600; }
 .settings-preference__copy > code { display: block; margin-top: 5px; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); overflow-wrap: anywhere; }
 .settings-preference__copy > p { margin: 7px 0 0; max-width: 660px; font-size: 13px; line-height: 1.55; color: var(--text-muted); }
+.settings-preference__copy > .settings-preference__current { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; margin-top: 5px; font-size: 11px; }
+.settings-preference__current > code { display: inline; margin: 0; padding: 1px 4px; border-radius: 2px; background: var(--surface-subtle); color: var(--text); }
 .settings-preference__control { display: flex; align-items: center; position: relative; min-width: 150px; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .settings-preference__control input[type="number"] { width: 94px; height: 26px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 3px; background: var(--surface-raised); color: var(--text); font: inherit; font-size: 13px; }
 .settings-preference__control input[aria-invalid="true"] { border-color: var(--danger); }
