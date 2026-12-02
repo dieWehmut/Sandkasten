@@ -47,6 +47,55 @@ describe('app-owned terminal sessions', () => {
     await terminal.dispose();
   });
 
+  test('shares deferred profile discovery across concurrent first sessions', async () => {
+    const host = fakeBridge();
+    let resolveProfiles!: (profiles: Array<{ id: string; label: string; isDefault?: boolean }>) => void;
+    host.bridge.profiles.mockImplementationOnce(() => new Promise((resolve) => { resolveProfiles = resolve; }));
+    const terminal = useTerminal(host.bridge);
+
+    const first = terminal.create();
+    const second = terminal.create();
+    expect(host.bridge.profiles).toHaveBeenCalledOnce();
+
+    resolveProfiles([{ id: 'pwsh', label: 'PowerShell', isDefault: true }]);
+    await Promise.all([first, second]);
+
+    expect(terminal.profiles.value).toEqual([{ id: 'pwsh', label: 'PowerShell', isDefault: true }]);
+    expect(host.bridge.create).toHaveBeenCalledTimes(2);
+    await terminal.dispose();
+  });
+
+  test('does not block a session when profile discovery fails, and retries next time', async () => {
+    const host = fakeBridge();
+    host.bridge.profiles.mockRejectedValueOnce(new Error('profile discovery failed'));
+    const terminal = useTerminal(host.bridge);
+
+    await terminal.create();
+    expect(terminal.error.value).toContain('profile discovery failed');
+    expect(terminal.sessions.value).toHaveLength(1);
+
+    await terminal.create();
+    expect(host.bridge.profiles).toHaveBeenCalledTimes(2);
+    expect(terminal.profiles.value.map((profile) => profile.id)).toEqual(['pwsh', 'cmd']);
+    await terminal.dispose();
+  });
+
+  test('drops a late profile result after disposal', async () => {
+    const host = fakeBridge();
+    let resolveProfiles!: (profiles: Array<{ id: string; label: string; isDefault?: boolean }>) => void;
+    host.bridge.profiles.mockImplementationOnce(() => new Promise((resolve) => { resolveProfiles = resolve; }));
+    const terminal = useTerminal(host.bridge);
+
+    const loading = terminal.loadProfiles();
+    await terminal.dispose();
+    resolveProfiles([{ id: 'pwsh', label: 'PowerShell', isDefault: true }]);
+    await loading;
+
+    expect(terminal.profiles.value).toEqual([]);
+    expect(host.offData).toHaveBeenCalledOnce();
+    expect(host.offExit).toHaveBeenCalledOnce();
+  });
+
   test('uses the reference terminal type size', async () => {
     const host = fakeBridge(); const terminal = useTerminal(host.bridge); await terminal.create();
     // The reference registers `terminal.integrated.fontSize` with a platform
