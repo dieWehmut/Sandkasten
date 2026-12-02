@@ -596,9 +596,11 @@
 .settings-preference__control > .settings-error { flex-basis: 100%; color: var(--danger); font-size: 12px; line-height: 1.5; text-align: right; }
 .settings-reset-setting { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 4px; border: 0; border-radius: 3px; background: transparent; color: var(--text-muted); }
 .settings-reset-setting:hover { color: var(--text); background: var(--surface-subtle); }
+.settings-row__actions { display: flex; min-width: 0; align-items: center; justify-content: flex-end; gap: 4px; }
 .settings-content__inner { max-width: 1400px; margin: 0 auto; padding: 6px 0 48px; }
-.settings-theme-picker { border: 0; padding: 0; margin: 18px 0 28px; min-width: 0; }
+.settings-theme-picker { position: relative; border: 0; padding: 0; margin: 18px 0 28px; min-width: 0; }
 .settings-theme-picker legend { margin-bottom: 12px; font-size: 18px; font-weight: 600; }
+.settings-theme-reset { position: absolute; top: -5px; right: 0; }
 .settings-theme-options button > span:last-child { display: block; margin-top: 12px; }
 .settings-theme-options button[aria-pressed="true"] .settings-theme-preview { outline: 1px solid var(--accent-fill); outline-offset: 2px; border-color: var(--text); }
 .settings-theme-preview--dark .settings-theme-preview__toolbar, .settings-theme-preview--dark .settings-theme-preview__toolbar::after { background: #797979; }

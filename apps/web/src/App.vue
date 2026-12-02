@@ -1177,6 +1177,7 @@ onBeforeUnmount(() => {
           @change-theme="theme.setTheme"
           @change-color="appearance.setColor"
           @reset-colors="appearance.resetColors"
+          @reset-color="appearance.resetColor"
           @change-color-scheme="colorScheme.setColorScheme"
           @change-locale="locale.setLocale"
           @change-editor-setting="userSettings.setEditor"
