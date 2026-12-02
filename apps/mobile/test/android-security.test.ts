@@ -43,3 +43,41 @@ describe('Android transport security build contract', () => {
     expect(workflow).toContain(':app:lintRelease')
   })
 })
+
+const backupDomains = ['root', 'file', 'database', 'sharedpref', 'external', 'device_root', 'device_file', 'device_database', 'device_sharedpref']
+const backupExcludes = (xml: string) => [...xml.matchAll(/<exclude\b[^>]*domain="([^"]+)"[^>]*path="\."\s*\/>/g)].map(match => match[1])
+const xmlSection = (xml: string, name: string) => {
+  const match = xml.match(new RegExp(`<${name}\\b([^>]*)>([\\s\\S]*?)</${name}>`))
+  return { attributes: match?.[1] ?? '', body: match?.[2] ?? '' }
+}
+
+describe('Android backup security build contract', () => {
+  it('wires both modern and legacy exclusion rules while keeping backup disabled', () => {
+    const manifest = applicationTag(read('android/app/src/main/AndroidManifest.xml'))
+
+    expect(manifest).toContain('android:allowBackup="false"')
+    expect(manifest).toContain('android:dataExtractionRules="@xml/data_extraction_rules"')
+    expect(manifest).toContain('android:fullBackupContent="@xml/backup_rules"')
+  })
+
+  it('excludes every data domain from cloud backup, device transfer, and cross-platform transfer', () => {
+    const extractionRules = read('android/app/src/main/res/xml/data_extraction_rules.xml')
+    const cloudBackup = xmlSection(extractionRules, 'cloud-backup')
+    const deviceTransfer = xmlSection(extractionRules, 'device-transfer')
+    const crossPlatformTransfer = xmlSection(extractionRules, 'cross-platform-transfer')
+
+    expect(extractionRules).not.toMatch(/<include\b/)
+    expect(cloudBackup.attributes).toContain('disableIfNoEncryptionCapabilities="true"')
+    expect(backupExcludes(cloudBackup.body)).toEqual(backupDomains)
+    expect(backupExcludes(deviceTransfer.body)).toEqual(backupDomains)
+    expect(crossPlatformTransfer.attributes).toContain('platform="ios"')
+    expect(backupExcludes(crossPlatformTransfer.body)).toEqual(backupDomains)
+  })
+
+  it('excludes every data domain from the legacy full-backup configuration', () => {
+    const legacyRules = read('android/app/src/main/res/xml/backup_rules.xml')
+
+    expect(legacyRules).not.toMatch(/<include\b/)
+    expect(backupExcludes(legacyRules)).toEqual(backupDomains)
+  })
+})
