@@ -155,7 +155,8 @@ npm run build
 `npm run build` 生成固定的四文件 `apps/web/dist/`，该目录是 Pages 与服务器安装器共享的
 唯一静态发布边界。`--mode webui` 安装只验证并原子复制这四个预构建文件，因此服务器
 安装期间不会执行 Node、npm 或下载前端依赖。已有非受管目录、额外分发文件、目录和
-符号链接都会被拒绝。
+符号链接都会被拒绝。构建还会检查 `app.js` 的 gzip 大小，超过 1,750,000 bytes
+时直接失败。
 
 浏览器中的 **Stop polling** 只停止本地轮询；它不会取消后端任务。只要已有 job ID，
 页面可恢复轮询。跨域 Pages 配置只能包含公开 HTTPS API 基址，并需要 API 的 CORS
