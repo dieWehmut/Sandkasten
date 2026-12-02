@@ -22,6 +22,16 @@ function gateText() {
   return readFileSync(gatePath, 'utf8');
 }
 
+function jobText(name) {
+  const text = workflowText();
+  const marker = `  ${name}:\n`;
+  const start = text.indexOf(marker);
+  assert.notEqual(start, -1, `workflow job ${name} must exist`);
+  const bodyStart = start + marker.length;
+  const next = text.slice(bodyStart).search(/^  [a-z][\w-]*:\n/m);
+  return marker + text.slice(bodyStart, next === -1 ? undefined : bodyStart + next);
+}
+
 // `working-directory:` applies to the steps after it until it changes again, and
 // a `run:` step is either one line or a block of them. Steps that leave the
 // directory unset run from the repository root.
@@ -243,4 +253,37 @@ test('every discovered shell is asked for the marker with its own one-shot flag'
   assert.equal(report.results[0].label, 'bash');
   // The marker is what decides the row, so it is named in the module the test drives.
   assert.ok(SHELL_MARKER.startsWith('SANDKASTEN_'));
+});
+
+test('the desktop E2E job builds once and runs both Electron suites under Xvfb', () => {
+  const job = jobText('desktop-e2e');
+  assert.match(job, /needs: unit/);
+  assert.match(job, /runs-on: ubuntu-latest/);
+  assert.match(job, /timeout-minutes: 25/);
+  assert.match(job, /apps\/web\/package-lock\.json/);
+  assert.match(job, /apps\/desktop\/package-lock\.json/);
+  assert.equal((job.match(/\bnpm ci\b/g) ?? []).length, 2, 'install each dependency tree once');
+  assert.equal((job.match(/\bnpm install\b/g) ?? []).length, 0);
+  assert.match(job, /- name: Install WebUI dependencies\n\s+working-directory: apps\/web\n\s+run: npm ci/);
+  assert.match(job, /- name: Build WebUI for Electron\n\s+working-directory: apps\/web\n\s+run: npm run build/);
+  assert.match(job, /- name: Install desktop dependencies\n\s+working-directory: apps\/desktop\n\s+run: npm ci/);
+
+  const ide = /- name: Run desktop IDE E2E under Xvfb\n(?<body>(?:\s{8,}.+\n?)+)/.exec(job);
+  const refinement = /- name: Run desktop refinement E2E under Xvfb\n(?<body>(?:\s{8,}.+\n?)+)/.exec(job);
+  assert.ok(ide, 'the real IDE E2E must run');
+  assert.ok(refinement, 'the refinement E2E must run');
+  assert.doesNotMatch(ide.groups.body, /^\s+if:/m, 'the IDE E2E must not be conditionally skipped');
+  assert.doesNotMatch(refinement.groups.body, /^\s+if:/m, 'the refinement E2E must not be conditionally skipped');
+  assert.equal((job.match(/timeout --signal=TERM --kill-after=15s 10m/g) ?? []).length, 2);
+  assert.equal((job.match(/xvfb-run --auto-servernum/g) ?? []).length, 2);
+  assert.equal((job.match(/--server-args="-screen 0 1920x1080x24 -ac"/g) ?? []).length, 2);
+  assert.match(ide.groups.body, /npm run e2e /);
+  assert.match(refinement.groups.body, /npm run e2e:refinement /);
+  assert.match(job, /desktop-ide-e2e\.log/);
+  assert.match(job, /desktop-refinement-e2e\.log/);
+  assert.match(job, /if: always\(\)\n\s+uses: actions\/upload-artifact@v4/);
+  assert.match(job, /\.sandkasten\/desktop-ci/);
+  assert.match(job, /tmp\/desktop-\*\.png/);
+  assert.match(job, /tmp\/desktop-refinement-e2e\.json/);
+  assert.doesNotMatch(job, /continue-on-error:/);
 });

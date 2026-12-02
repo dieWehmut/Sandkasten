@@ -18,7 +18,7 @@ Source of truth: `.github/workflows/pages.yml`, `.github/workflows/verify.yml`,
 | --- | --- | --- | --- |
 | **GitHub Pages (web)** | `npm test`, `npm run build`, `npm run test:browser`, `SANDKASTEN_BUILD_ALREADY_RUN=1 bash scripts/webui-build-test.sh --test`, `bash scripts/pages-artifact-test.sh --check _site`, then `node scripts/pages-postdeploy-smoke.mjs` against the public deployment URL | `.github/workflows/pages.yml` on every push to `main` and on `workflow_dispatch`; deploy job on `ubuntu-latest` | GitHub-hosted `ubuntu-latest`, Node.js 22.18.0 and npm, an installed Chrome/Edge for the smoke (the script never downloads a browser); Pages source set to **GitHub Actions**; optional repository variable `SANDKASTEN_API_BASE_URL`; API CORS for the Pages origin when the API is cross-origin |
 | **Local browser build** (`apps/web/dist`) | `npm test`, `npm run typecheck`, `npm run build`, `npm run test:browser`, `bash scripts/webui-build-test.sh --test`, `bash scripts/pages-artifact-test.sh --test` | `.github/workflows/verify.yml` `unit` job on every pull request, push to `main`, and manual dispatch; otherwise a developer machine | Node.js 22.18.0 and npm; Chrome or Edge for `npm run test:browser`; bash with GNU `find` for the distribution scripts (Linux/WSL or Git Bash) |
-| **Desktop app (Electron)** | `npm test`, `npm run verify`, `npm run smoke`, `npm run e2e`, `npm run e2e:refinement`; release-only: `npm run package:dir` / `npm run package:win` + `npm run verify:installer` | `.github/workflows/verify.yml`: `unit` job runs `npm test`; `machine` job runs `npm run verify`, both on `ubuntu-latest`. `smoke`, `e2e`, `e2e:refinement`, packaging and installer verification are local only | Node.js 22.18.0; a desktop session with a display for Electron smoke/e2e; Python 3 on `PATH` and `git` for `npm run e2e`; `playwright-core` installed under `apps/web/node_modules` (or `apps/desktop/node_modules`); Windows with `cmd.exe` for the refinement terminal checks; WSL2 for the isolated backend; Windows for `package:win` |
+| **Desktop app (Electron)** | `npm test`, `npm run verify`, `npm run e2e`, `npm run e2e:refinement`; `npm run smoke` and release checks remain local | `.github/workflows/verify.yml`: `unit` runs desktop unit tests, `machine` runs capability probes, and `desktop-e2e` builds the WebUI then runs both E2E suites under Xvfb on `ubuntu-latest` | Node.js 22.18.0, `Xvfb`, `xauth`, Python 3, `git`, and the WebUI development dependencies; the Linux refinement run intentionally skips checks that require Windows `cmd.exe`; WSL2 remains required for isolated-backend execution |
 | **Android app** | `npm test`, `npm run build`, `npm run sync`; Gradle `:app:assembleDebug`, `:app:assembleDebugAndroidTest`, `:app:lintDebug`; AndroidJUnitRunner instrumented tests (5 expected); `npm run test:android-e2e` against a real API and runner | `.github/workflows/mobile.yml`: `android` job on `ubuntu-latest` and `native-acceptance` job on `ubuntu-24.04`; triggered by pull requests and pushes to `main` / `feat/android-mobile-remote` when the mobile path filter matches, and by `workflow_dispatch`. Otherwise local Android Studio or emulator | Node.js 22.18+, JDK 21, Android SDK 36 and Build Tools 36.0.0, `adb`; an emulator with hardware acceleration (KVM on Linux); native acceptance additionally needs Go, Rust, PostgreSQL and cgroup privileges |
 
 `./werkzeug/quality/test.sh` (also `make test`) is a local all-in-one entry,
@@ -211,9 +211,15 @@ documented against the Windows `win-unpacked` output; `package:win` is a
 Windows build.
 
 CI placement: `.github/workflows/verify.yml` runs `npm ci && npm test` in the
-`unit` job and `npm ci && npm run verify` in the `machine` job, both on
-`ubuntu-latest`. `npm run smoke`, `npm run e2e`, `npm run e2e:refinement`, and
-all packaging commands are not invoked by any workflow.
+`unit` job and `npm ci && npm run verify` in the `machine` job. After the unit
+job passes, `desktop-e2e` installs the WebUI and desktop dependency trees once
+each, builds the WebUI, and runs `npm run e2e` followed by
+`npm run e2e:refinement` in independent `xvfb-run` displays on
+`ubuntu-latest`. Each command has a 10-minute process timeout and the job has a
+25-minute timeout. IDE/refinement logs, Xvfb errors, JSON reports, and
+screenshots are uploaded even when a step fails. The Linux refinement report
+marks Windows Command Prompt checks as skipped while its remaining Electron
+checks must pass. `npm run smoke` and all packaging commands remain local.
 
 ## Android app
 
@@ -332,15 +338,13 @@ app itself runs on one.
 
 These are real gaps, not aspirations:
 
-- **No CI gate launches the desktop app.** `npm run smoke`, `npm run e2e`,
-  `npm run e2e:refinement`, `npm run package:dir`, `npm run package:win`,
-  `npm run verify:installer`, and `npm run release:desktop` are never invoked
-  by `.github/workflows/*`. The desktop CI coverage is `npm test` (unit) and
-  `npm run verify` (machine probes), neither of which opens an Electron window
-  or checks the packaged executable. The machine checks run on Ubuntu, so
-  PowerShell, `cmd.exe`, Git Bash, and WSL terminal profiles are not exercised
-  in CI; the local `e2e:refinement` terminal portion is the only interactive
-  Command Prompt coverage.
+- **Windows-only desktop and packaging paths are not covered by CI.** Verify's
+  `desktop-e2e` job launches the real Electron app on Ubuntu under Xvfb, but
+  the refinement terminal section intentionally skips when Windows Command
+  Prompt is unavailable. PowerShell, `cmd.exe`, Git Bash, and WSL terminal
+  profiles, `npm run smoke`, package generation, installer verification, and
+  release publishing remain outside CI. A Windows job is still required to
+  close those gaps.
 - **`werkzeug/quality/test.sh` is not run by CI.** It is a local convenience
   gate. It also omits the WebUI browser smoke, desktop
   `verify`/smoke/e2e, and every Gradle/Android test.

@@ -2,9 +2,9 @@ name: Verify
 
 # This workflow gates pull requests on WebUI unit, typecheck, browser,
 # distribution and repository checks, desktop unit and machine checks, and the
-# CLI suite. The local quality script adds Go, Rust and mobile checks; browser
-# and desktop end-to-end checks remain separate local commands. It runs on the
-# same runner image as the Pages deploy, so a red result arrives before merge.
+# CLI suite. A dedicated Xvfb job launches the real Electron app. The local
+# quality script adds Go, Rust and mobile checks. It runs on the same runner
+# image as the Pages deploy, so a red result arrives before merge.
 on:
   push:
     branches:
@@ -119,3 +119,87 @@ jobs:
         run: |
           npm ci
           npm run verify
+
+  desktop-e2e:
+    name: Desktop Electron E2E (Xvfb)
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: '1'
+      ELECTRON_ENABLE_LOGGING: '1'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0
+          cache: npm
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            apps/desktop/package-lock.json
+
+      - name: Prepare E2E diagnostics
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p .sandkasten/desktop-ci/evidence
+          {
+            uname -a
+            node --version
+            npm --version
+            git --version
+            python3 --version
+            command -v Xvfb
+            command -v xauth
+            command -v xvfb-run
+            xvfb-run --help
+          } 2>&1 | tee .sandkasten/desktop-ci/evidence/environment.log
+
+      - name: Install WebUI dependencies
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Build WebUI for Electron
+        working-directory: apps/web
+        run: npm run build
+
+      - name: Install desktop dependencies
+        working-directory: apps/desktop
+        run: npm ci
+
+      - name: Run desktop IDE E2E under Xvfb
+        working-directory: apps/desktop
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          timeout --signal=TERM --kill-after=15s 10m \
+            xvfb-run --auto-servernum \
+              --server-args="-screen 0 1920x1080x24 -ac" \
+              --error-file=../../.sandkasten/desktop-ci/evidence/xvfb-ide.log \
+              npm run e2e 2>&1 | tee ../../.sandkasten/desktop-ci/evidence/desktop-ide-e2e.log
+
+      - name: Run desktop refinement E2E under Xvfb
+        working-directory: apps/desktop
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          timeout --signal=TERM --kill-after=15s 10m \
+            xvfb-run --auto-servernum \
+              --server-args="-screen 0 1920x1080x24 -ac" \
+              --error-file=../../.sandkasten/desktop-ci/evidence/xvfb-refinement.log \
+              npm run e2e:refinement 2>&1 | tee ../../.sandkasten/desktop-ci/evidence/desktop-refinement-e2e.log
+
+      - name: Upload desktop E2E diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-electron-e2e
+          path: |
+            .sandkasten/desktop-ci
+            tmp/desktop-*.png
+            tmp/desktop-refinement-e2e.json
+          if-no-files-found: warn
+          retention-days: 14
