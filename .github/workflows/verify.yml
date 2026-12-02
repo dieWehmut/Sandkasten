@@ -1,10 +1,11 @@
 name: Verify
 
-# This workflow gates pull requests on WebUI unit, typecheck, browser,
-# distribution and repository checks, desktop unit and machine checks, and the
-# CLI suite. A dedicated Xvfb job launches the real Electron app. The local
-# quality script adds Go, Rust and mobile checks. It runs on the same runner
-# image as the Pages deploy, so a red result arrives before merge.
+# This workflow gates pull requests on production dependency audits, WebUI unit,
+# typecheck, browser, distribution and repository checks, desktop unit and
+# machine checks, and the CLI suite. A dedicated Xvfb job launches the real
+# Electron app. The local quality script adds Go, Rust and mobile checks. It
+# runs on the same runner image as the Pages deploy, so a red result arrives
+# before merge.
 on:
   push:
     branches:
@@ -34,6 +35,14 @@ jobs:
           node-version: 22.18.0
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
+
+      # Audit the committed production lockfiles directly. This does not install
+      # a second dependency graph, and it keeps checking all three packages so a
+      # failed run names every app that needs attention.
+      - name: Production dependency audit
+        run: |
+          node --test scripts/tests/dependency-audit-gate.test.mjs
+          node scripts/dependency-audit-gate.mjs
 
       # `npm test` is the documented entry for each app: vitest plus the node
       # test files for the WebUI, `node --test` for the desktop shell and the CLI.

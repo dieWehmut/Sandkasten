@@ -240,7 +240,7 @@ Go、Assembly、Bash/Shell、C、Cangjie(仓颉)、Clojure、CSS、C++、C#、Co
 ## 本地测试
 
 ```bash
-./werkzeug/quality/test.sh         # Go、Rust、WebUI、手机端单元/构建/工件检查
+./werkzeug/quality/test.sh         # Go、Rust、WebUI/桌面/手机端生产依赖审计及本地检查
 ./werkzeug/smoke/smoke-go.sh       # 本地 API + 运行器 Go 执行冒烟
 ./werkzeug/smoke/smoke-languages.sh # 所有语言的 HTTP 冒烟
 ```

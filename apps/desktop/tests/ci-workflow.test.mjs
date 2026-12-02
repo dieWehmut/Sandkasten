@@ -216,6 +216,20 @@ test('the workflow keeps the distribution contract and the quality gate in step'
   assert.deepEqual([...new Set(uncovered)], [], 'the workflow must run every repository contract the gate runs');
 });
 
+test('the workflow and quality gate audit every production dependency tree', () => {
+  const workflow = workflowText();
+  const gate = gateText();
+  const auditStep = /- name: Production dependency audit\n\s+run: \|\n(?<body>(?:\s{10,}.+\n?)+)/.exec(workflow);
+
+  assert.ok(auditStep, 'the workflow must run the production dependency audit');
+  assert.match(auditStep.groups.body, /node --test scripts\/tests\/dependency-audit-gate\.test\.mjs/);
+  assert.match(auditStep.groups.body, /node scripts\/dependency-audit-gate\.mjs/);
+  assert.doesNotMatch(auditStep.groups.body, /\bnpm (?:ci|install|audit)\b/, 'the audit gate must reuse committed lockfiles');
+
+  assert.match(gate, /run_or_fail "Dependency audit gate script tests" node --test "\$ROOT\/scripts\/tests\/dependency-audit-gate\.test\.mjs"/);
+  assert.match(gate, /run_or_fail "Production dependency audit \(Web, Desktop, Mobile\)" node "\$ROOT\/scripts\/dependency-audit-gate\.mjs"/);
+});
+
 test('the machine checks report an absent backend as unavailable, not as a failure', async () => {
   // The isolated backend needs WSL2. Where the launcher is missing the check has
   // to come back unavailable, which is the verdict the workflow relies on.
