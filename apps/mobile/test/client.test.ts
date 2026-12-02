@@ -12,10 +12,10 @@ const json = (value: unknown, status = 200) => new Response(JSON.stringify(value
 
 describe('computer address', () => {
   it.each([
-    ['192.168.1.20', 'http://192.168.1.20:8080'],
-    ['localhost:80', 'http://localhost'],
-    ['[::1]', 'http://[::1]:8080'],
-    ['[::1]:80', 'http://[::1]'],
+    ['192.168.1.20', 'https://192.168.1.20:8080'],
+    ['localhost:80', 'https://localhost:80'],
+    ['[::1]', 'https://[::1]:8080'],
+    ['[::1]:80', 'https://[::1]:80'],
     ['https://host.example/', 'https://host.example'],
     ['http://host.example:9000/sandbox/', 'http://host.example:9000/sandbox'],
   ])('normalizes %s', (input, expected) => expect(normalizeAddress(input)).toBe(expected))
@@ -51,10 +51,10 @@ describe('Sandkasten HTTP protocol', () => {
   })
   it('uses the native HTTP bridge with bounded timeouts and no redirect for bearer credentials', async () => {
     vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true)
-    vi.mocked(CapacitorHttp.request).mockResolvedValue({ status: 202, data: { jobId: 'native', status: 'JOB_STATUS_QUEUED' }, headers: {}, url: 'http://host:8080/v1/run' })
+    vi.mocked(CapacitorHttp.request).mockResolvedValue({ status: 202, data: { jobId: 'native', status: 'JOB_STATUS_QUEUED' }, headers: {}, url: 'https://host:8080/v1/run' })
     expect(await new RemoteClient('host', 'native-secret').submit({ language: 'go', source: 'package main' })).toMatchObject({ jobId: 'native' })
     expect(CapacitorHttp.request).toHaveBeenCalledWith(expect.objectContaining({
-      url: 'http://host:8080/v1/run', method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer native-secret' }),
+      url: 'https://host:8080/v1/run', method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer native-secret' }),
       data: { language: 'go', source: 'package main', wait: false }, connectTimeout: 10000, readTimeout: 20000, disableRedirects: true,
     }))
   })

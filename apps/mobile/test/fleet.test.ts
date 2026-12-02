@@ -44,7 +44,7 @@ it('keeps multi-device code drafts, submissions, output and stopping independent
   left.selectedJobId.value = job1.jobId; right.selectedJobId.value = job2.jobId;
   await first.control.cancel(job1.jobId);
   expect(first.control.jobs.value[0].status).toBe('JOB_STATUS_CANCELED'); expect(second.control.jobs.value[0].status).toBe('JOB_STATUS_RUNNING');
-  expect(requests.filter(r => r.path === '/v1/run').map(r => [r.address, r.body.source])).toEqual([['http://first:8080', 'left source'], ['http://second:8080', 'right source']]);
+  expect(requests.filter(r => r.path === '/v1/run').map(r => [r.address, r.body.source])).toEqual([['https://first:8080', 'left source'], ['https://second:8080', 'right source']]);
   expect(project.source).not.toBe('left source'); expect(right.project.source).toBe('right source');
   expect(JSON.stringify([...storage.values()])).not.toContain('first-token');
 });
