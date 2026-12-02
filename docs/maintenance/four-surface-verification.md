@@ -70,8 +70,10 @@ What the steps cover:
   (`index.html`, `app.js`, `styles.css`, `config.js`).
 - `npm run test:browser` drives that distribution in a real Chrome or Edge at
   1440x900, 1024x768, and 390x844 against a mock API; it checks setup flow,
-  layout overflow, compact sheets, themes, run success, resume polling, and
-  failure handling. It never downloads a browser; set
+  layout overflow, compact sheets, themes, run success, resume polling, failure
+  handling, and the no-endpoint editor-only mode (including the absence of
+  `/v1` requests, request failures, console errors, and bilingual guidance). It
+  never downloads a browser; set
   `SANDKASTEN_BROWSER_PATH` if auto-discovery fails.
 - `scripts/webui-build-test.sh --test` checks that a clean build emits exactly
   the four regular files, that `index.html` loads `config.js` before `app.js`,
@@ -94,8 +96,8 @@ instead of reporting a skip.
 Host requirements: the GitHub-hosted `ubuntu-latest` image with Node.js
 22.18.0, npm, and a preinstalled Chrome/Edge; GitHub Pages configured with
 **GitHub Actions** as the source; `SANDKASTEN_API_BASE_URL` is optional (unset
-means same-origin requests). If the API has a different origin, it must allow
-the Pages origin through CORS.
+means editor-only static mode). If the API has a different origin, it must
+allow the Pages origin through CORS.
 
 > The Pages workflow does not run `npm run typecheck`; that check exists in
 > `verify.yml`. The two workflows start independently on a push to `main`, and
@@ -110,8 +112,9 @@ The local browser surface is the committed `apps/web/dist` payload served
 without GitHub Pages' config rewrite: `npm run serve` (default
 `http://127.0.0.1:4173/`), any static file server, or the server installer,
 which copies the same prebuilt four files. The default `config.js` keeps
-`globalThis.SANDKASTEN_CONFIG ??= { apiBaseUrl: '' };`, so API calls are
-same-origin unless the deployment stages a different `config.js`.
+`globalThis.SANDKASTEN_CONFIG ??= { apiBaseUrl: '' };`. In a normal browser this
+is editor-only mode and does not request the page origin's API; the server
+installer replaces that staged copy with an explicit current-origin endpoint.
 
 Build and verify it with:
 

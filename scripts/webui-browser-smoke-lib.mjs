@@ -179,6 +179,16 @@ function json(response, status, payload) {
   response.end(body);
 }
 
+function scriptResponse(response, source) {
+  const body = Buffer.from(source);
+  response.writeHead(200, {
+    'content-type': 'text/javascript; charset=utf-8',
+    'content-length': body.length,
+    'cache-control': 'no-store',
+  });
+  response.end(body);
+}
+
 function staticResponse(response, filePath) {
   const contentTypes = {
     '.html': 'text/html; charset=utf-8',
@@ -216,8 +226,16 @@ const KNOWN_JOB_STATUSES = new Set([
   'JOB_STATUS_SYSTEM_ERROR',
 ]);
 
-export async function createMockAppServer({ distDir, jobSequence = ['JOB_STATUS_RUNNING', 'JOB_STATUS_SUCCEEDED'], jobPollDelayMs = 0 } = {}) {
+export async function createMockAppServer({
+  distDir,
+  jobSequence = ['JOB_STATUS_RUNNING', 'JOB_STATUS_SUCCEEDED'],
+  jobPollDelayMs = 0,
+  runtimeConfig = 'same-origin',
+} = {}) {
   if (!distDir) throw new Error('distDir is required');
+  if (runtimeConfig !== 'same-origin' && runtimeConfig !== 'offline') {
+    throw new Error('runtimeConfig must be same-origin or offline');
+  }
   if (!Number.isFinite(jobPollDelayMs) || jobPollDelayMs < 0) throw new Error('jobPollDelayMs must be a non-negative number');
   for (const status of jobSequence) {
     if (!KNOWN_JOB_STATUSES.has(status)) {
@@ -227,7 +245,7 @@ export async function createMockAppServer({ distDir, jobSequence = ['JOB_STATUS_
   const jobs = new Map();
   let jobNumber = 0;
   const server = createServer(async (request, response) => {
-    const requestUrl = new URL(request.url ?? '/', 'http://127.0.0.1');
+    const requestUrl = new URL(request.url ?? '/', `http://${request.headers.host ?? '127.0.0.1'}`);
     if (requestUrl.pathname === '/healthz') {
       json(response, 200, { status: 'ok' });
       return;
@@ -282,6 +300,11 @@ export async function createMockAppServer({ distDir, jobSequence = ['JOB_STATUS_
     }
     const allowed = new Set(['index.html', 'app.js', 'styles.css', 'config.js']);
     const name = requestUrl.pathname === '/' ? 'index.html' : requestUrl.pathname.slice(1);
+    if (name === 'config.js') {
+      const apiBaseUrl = runtimeConfig === 'offline' ? '' : requestUrl.origin;
+      scriptResponse(response, `globalThis.SANDKASTEN_CONFIG = { apiBaseUrl: ${JSON.stringify(apiBaseUrl)} };\n`);
+      return;
+    }
     if (allowed.has(name) && !name.includes('/')) {
       staticResponse(response, path.join(distDir, name));
       return;
