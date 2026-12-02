@@ -2,6 +2,7 @@ import type { IdeActivity } from '../composables/useIdeLayout';
 
 export interface KeyboardShortcut {
   readonly key: string;
+  readonly primary: boolean;
   readonly shift: boolean;
 }
 
@@ -10,18 +11,25 @@ export interface KeyboardShortcut {
  * A primary modifier is Command on macOS and Control everywhere else.
  */
 export const KEYBOARD_SHORTCUTS = {
-  quickOpen: { key: 'p', shift: false },
-  commandCenter: { key: 'p', shift: true },
-  filePalette: { key: 'e', shift: false },
-  showExplorer: { key: 'e', shift: true },
-  showSearch: { key: 'f', shift: true },
-  showSourceControl: { key: 'g', shift: true },
-  showRuns: { key: 'u', shift: true },
-  showRemote: { key: 'm', shift: true },
-  showContext: { key: 'i', shift: true },
+  quickOpen: { key: 'p', primary: true, shift: false },
+  commandCenter: { key: 'p', primary: true, shift: true },
+  filePalette: { key: 'e', primary: true, shift: false },
+  showExplorer: { key: 'e', primary: true, shift: true },
+  showSearch: { key: 'f', primary: true, shift: true },
+  showSourceControl: { key: 'g', primary: true, shift: true },
+  showRuns: { key: 'u', primary: true, shift: true },
+  showRemote: { key: 'm', primary: true, shift: true },
+  showContext: { key: 'i', primary: true, shift: true },
+  focusSettingsSearch: { key: 'f', primary: true, shift: false },
+  focusSettingsSearchSlash: { key: '/', primary: false, shift: false },
 } as const satisfies Record<string, KeyboardShortcut>;
 
 export type KeyboardShortcutId = keyof typeof KEYBOARD_SHORTCUTS;
+
+export const SETTINGS_SEARCH_SHORTCUTS = [
+  'focusSettingsSearch',
+  'focusSettingsSearchSlash',
+] as const satisfies readonly KeyboardShortcutId[];
 
 export const ACTIVITY_SHORTCUTS = {
   explorer: 'showExplorer',
@@ -52,7 +60,8 @@ export function ariaKeyshortcuts(
   return shortcuts.map((id) => {
     const shortcut = KEYBOARD_SHORTCUTS[id];
     const shift = shortcut.shift ? '+Shift' : '';
-    return `${primary}${shift}+${shortcut.key.toUpperCase()}`;
+    const modifier = shortcut.primary ? `${primary}${shift}+` : shortcut.shift ? 'Shift+' : '';
+    return `${modifier}${shortcut.key.toUpperCase()}`;
   }).join(' ');
 }
 
@@ -63,6 +72,7 @@ export function activityAriaKeyshortcuts(activity: IdeActivity, platform?: strin
 export function shortcutLabel(id: KeyboardShortcutId, platform?: string): string {
   const shortcut = KEYBOARD_SHORTCUTS[id];
   const key = shortcut.key.toUpperCase();
+  if (!shortcut.primary) return `${shortcut.shift ? 'Shift+' : ''}${key}`;
   if (isMacPlatform(platform)) return `⌘${shortcut.shift ? '⇧' : ''}${key}`;
   return `Ctrl+${shortcut.shift ? 'Shift+' : ''}${key}`;
 }
@@ -73,13 +83,23 @@ export function matchesShortcut(
   platform?: string,
 ): boolean {
   const shortcut = KEYBOARD_SHORTCUTS[id];
-  const primaryPressed = isMacPlatform(platform)
-    ? event.metaKey && !event.ctrlKey
-    : event.ctrlKey && !event.metaKey;
+  const primaryPressed = shortcut.primary
+    ? isMacPlatform(platform)
+      ? event.metaKey && !event.ctrlKey
+      : event.ctrlKey && !event.metaKey
+    : !event.ctrlKey && !event.metaKey;
   return primaryPressed
     && !event.altKey
     && event.shiftKey === shortcut.shift
     && event.key.toLowerCase() === shortcut.key;
+}
+
+export function matchesAnyShortcut(
+  event: KeyboardEvent,
+  ids: readonly KeyboardShortcutId[],
+  platform?: string,
+): boolean {
+  return ids.some((id) => matchesShortcut(event, id, platform));
 }
 
 export function activityFromKeyboardEvent(

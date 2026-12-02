@@ -3,6 +3,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import App from '../src/App.vue';
 import SourceEditor from '../src/components/SourceEditor.vue';
 import { SETUP_WELCOME_STORAGE_KEY } from '../src/composables/useSetupWelcome';
+import { ariaKeyshortcuts, isMacPlatform, SETTINGS_SEARCH_SHORTCUTS } from '../src/state/keyboardShortcuts';
 
 vi.mock('../src/services/sandkastenApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('../src/services/sandkastenApi')>(),
@@ -138,16 +139,25 @@ test('settings search shortcuts focus the filter outside editable fields', async
 
     const search = wrapper.get('input[type="search"]');
     const editable = wrapper.get('[data-color="accent"]');
+    const primaryModifier = isMacPlatform() ? { metaKey: true } : { ctrlKey: true };
+    expect(search.attributes('aria-keyshortcuts')).toBe(ariaKeyshortcuts(SETTINGS_SEARCH_SHORTCUTS));
+    expect(wrapper.get('[data-testid="settings-search-shortcuts"]').findAll('kbd').map((keycap) => keycap.text()))
+      .toEqual([isMacPlatform() ? '⌘F' : 'Ctrl+F', '/']);
+
     (editable.element as HTMLInputElement).focus();
-    const editableSlash = new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true });
-    editable.element.dispatchEvent(editableSlash);
-    expect(editableSlash.defaultPrevented).toBe(false);
-    expect(document.activeElement).toBe(editable.element);
+    for (const init of [
+      { key: '/' },
+      { key: 'F', ...primaryModifier },
+    ]) {
+      const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+      editable.element.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(editable.element);
+    }
 
     for (const init of [
       { key: '/' },
-      { key: 'f', ctrlKey: true },
-      { key: 'F', metaKey: true },
+      { key: 'F', ...primaryModifier },
     ]) {
       const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
       document.body.dispatchEvent(event);

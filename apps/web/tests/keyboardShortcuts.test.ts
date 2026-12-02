@@ -9,7 +9,9 @@ import {
   activityFromKeyboardEvent,
   ariaKeyshortcuts,
   KEYBOARD_SHORTCUTS,
+  matchesAnyShortcut,
   matchesShortcut,
+  SETTINGS_SEARCH_SHORTCUTS,
   shortcutLabel,
   type KeyboardShortcutId,
 } from '../src/state/keyboardShortcuts';
@@ -41,6 +43,41 @@ const acceleratorByPlatform = {
   darwin: '⌘⇧P',
 } as const;
 
+function desktopBridgeFor(platform: string): DesktopBridge {
+  return {
+    platform,
+    versions: { electron: '38.0.0' },
+    workspace: {
+      openFolder: vi.fn(async () => ({ path: '/workspace', name: 'workspace' })),
+      root: vi.fn(async () => ({ path: '/workspace', name: 'workspace' })),
+      list: vi.fn(async () => []),
+      read: vi.fn(async () => ''),
+      write: vi.fn(async () => {}),
+      create: vi.fn(async () => {}),
+      createFolder: vi.fn(async (path: string) => ({ path })),
+      remove: vi.fn(async () => {}),
+      search: vi.fn(async ({ query, caseSensitive = false }) => ({
+        query, caseSensitive, files: [], fileCount: 0, matchCount: 0, truncated: false,
+      })),
+      status: vi.fn(async () => ({
+        isRepository: false, branch: '', changes: [], stagedCount: 0, history: [],
+      })),
+      stage: vi.fn(async () => ({
+        isRepository: false, branch: '', changes: [], stagedCount: 0, history: [],
+      })),
+      commit: vi.fn(async () => ({
+        isRepository: false, branch: '', changes: [], stagedCount: 0, history: [],
+      })),
+    },
+    runner: {
+      detect: vi.fn(async () => []),
+      run: vi.fn(),
+      stop: vi.fn(async () => true),
+    },
+    onMenuCommand: vi.fn(),
+  };
+}
+
 describe('platform-aware shortcut metadata and keyboard handling', () => {
   test.each(['win32', 'linux', 'darwin'] as const)('uses the primary modifier for %s', (platform) => {
     const isMac = platform === 'darwin';
@@ -54,6 +91,31 @@ describe('platform-aware shortcut metadata and keyboard handling', () => {
     expect(matchesShortcut(new KeyboardEvent('keydown', {
       key: 'P', shiftKey: true, ctrlKey: isMac, metaKey: !isMac,
     }), 'commandCenter', platform)).toBe(false);
+  });
+
+  test.each(['win32', 'linux', 'darwin'] as const)('keeps settings search modifiers platform-specific on %s', (platform) => {
+    const isMac = platform === 'darwin';
+    const primary = primaryByPlatform[platform];
+    const primaryEvent = new KeyboardEvent('keydown', {
+      key: 'F', ctrlKey: !isMac, metaKey: isMac,
+    });
+
+    expect(matchesAnyShortcut(primaryEvent, SETTINGS_SEARCH_SHORTCUTS, platform)).toBe(true);
+    expect(matchesAnyShortcut(new KeyboardEvent('keydown', { key: '/' }), SETTINGS_SEARCH_SHORTCUTS, platform)).toBe(true);
+    expect(ariaKeyshortcuts(SETTINGS_SEARCH_SHORTCUTS, platform)).toBe(`${primary}+F /`);
+    expect(shortcutLabel('focusSettingsSearch', platform)).toBe(isMac ? '⌘F' : 'Ctrl+F');
+    expect(shortcutLabel('focusSettingsSearchSlash', platform)).toBe('/');
+
+    for (const init of [
+      { key: 'F', ctrlKey: isMac, metaKey: !isMac },
+      { key: 'F', ctrlKey: true, metaKey: true },
+      { key: 'F', ctrlKey: !isMac, metaKey: isMac, altKey: true },
+      { key: 'F', ctrlKey: !isMac, metaKey: isMac, shiftKey: true },
+      { key: '/', ctrlKey: true },
+      { key: '/', metaKey: true },
+    ]) {
+      expect(matchesAnyShortcut(new KeyboardEvent('keydown', init), SETTINGS_SEARCH_SHORTCUTS, platform)).toBe(false);
+    }
   });
 
   test.each(['win32', 'linux', 'darwin'] as const)('advertises and handles every activity on %s', (platform) => {
@@ -125,38 +187,7 @@ describe('App shortcut integration', () => {
   test.each(['win32', 'darwin'] as const)('dispatches command and activity shortcuts on %s', async (platform) => {
     const isMac = platform === 'darwin';
     const primary = primaryByPlatform[platform];
-    const bridge = {
-      platform,
-      versions: { electron: '38.0.0' },
-      workspace: {
-        openFolder: vi.fn(async () => ({ path: '/workspace', name: 'workspace' })),
-        root: vi.fn(async () => ({ path: '/workspace', name: 'workspace' })),
-        list: vi.fn(async () => []),
-        read: vi.fn(async () => ''),
-        write: vi.fn(async () => {}),
-        create: vi.fn(async () => {}),
-        createFolder: vi.fn(async (path: string) => ({ path })),
-        remove: vi.fn(async () => {}),
-        search: vi.fn(async ({ query, caseSensitive = false }) => ({
-          query, caseSensitive, files: [], fileCount: 0, matchCount: 0, truncated: false,
-        })),
-        status: vi.fn(async () => ({
-          isRepository: false, branch: '', changes: [], stagedCount: 0, history: [],
-        })),
-        stage: vi.fn(async () => ({
-          isRepository: false, branch: '', changes: [], stagedCount: 0, history: [],
-        })),
-        commit: vi.fn(async () => ({
-          isRepository: false, branch: '', changes: [], stagedCount: 0, history: [],
-        })),
-      },
-      runner: {
-        detect: vi.fn(async () => []),
-        run: vi.fn(),
-        stop: vi.fn(async () => true),
-      },
-      onMenuCommand: vi.fn(),
-    };
+    const bridge = desktopBridgeFor(platform);
     (window as unknown as { sandkastenDesktop?: DesktopBridge }).sandkastenDesktop = bridge;
     const wrapper = mount(App, { attachTo: document.body });
     await flushPromises();
@@ -178,6 +209,59 @@ describe('App shortcut integration', () => {
     expect((wrapper.get('[data-testid="command-palette"] input').element as HTMLInputElement).value).toBe('>');
 
     wrapper.unmount();
+  });
+
+  test.each(['win32', 'darwin'] as const)('handles settings search navigation only with platform shortcuts on %s', async (platform) => {
+    const isMac = platform === 'darwin';
+    const primary = primaryByPlatform[platform];
+    (window as unknown as { sandkastenDesktop?: DesktopBridge }).sandkastenDesktop = desktopBridgeFor(platform);
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushPromises();
+
+    try {
+      await wrapper.get('[data-action="open-settings"]').trigger('click');
+      await flushPromises();
+      const search = wrapper.get('[data-testid="settings-view"] input[type="search"]');
+      const editable = wrapper.get('[data-color="accent"]');
+      const hint = wrapper.get('[data-testid="settings-search-shortcuts"]');
+
+      expect(search.attributes('aria-keyshortcuts')).toBe(`${primary}+F /`);
+      expect(hint.findAll('kbd').map((keycap) => keycap.text())).toEqual([isMac ? '⌘F' : 'Ctrl+F', '/']);
+
+      (editable.element as HTMLInputElement).focus();
+      expect(document.activeElement).toBe(editable.element);
+      for (const init of [
+        { key: 'F', ctrlKey: !isMac, metaKey: isMac },
+        { key: '/' },
+      ]) {
+        const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+        editable.element.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+        expect(document.activeElement).toBe(editable.element);
+      }
+
+      for (const init of [
+        { key: 'F', ctrlKey: !isMac, metaKey: isMac },
+        { key: '/' },
+      ]) {
+        const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+        document.body.dispatchEvent(event);
+        await flushPromises();
+        expect(event.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(search.element);
+      }
+
+      for (const init of [
+        { key: 'F', ctrlKey: isMac, metaKey: !isMac },
+        { key: 'F', ctrlKey: true, metaKey: true },
+      ]) {
+        const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+        document.body.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+      }
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   test('lists every enabled palette command and opens and closes from the keyboard', async () => {
