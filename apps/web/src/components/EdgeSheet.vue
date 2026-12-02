@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { lockBodyScroll, unlockBodyScroll } from './edgeSheetState';
+import { lockBodyScroll, releaseSheetReturnFocus, retainSheetReturnFocus, unlockBodyScroll } from './edgeSheetState';
 import { useTranslation } from '../i18n/useTranslation';
 
 const props = withDefaults(defineProps<{
@@ -44,7 +44,10 @@ function close(): void {
 }
 
 function activate(): void {
-  returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  returnFocus = panel.value
+    ? retainSheetReturnFocus(panel.value, focused)
+    : focused?.isConnected ? focused : null;
   lockBody();
   const firstFocusable = focusableElements()[0];
   if (firstFocusable) firstFocusable.focus();
@@ -55,6 +58,7 @@ function deactivate(): void {
   unlockBody();
   const focusTarget = returnFocus;
   returnFocus = null;
+  if (panel.value) releaseSheetReturnFocus(panel.value);
   const anotherSheetOpen = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="edge-sheet-panel"]'))
     .some((element) => element !== panel.value);
   if (!anotherSheetOpen && focusTarget?.isConnected) focusTarget.focus();
