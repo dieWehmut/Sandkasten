@@ -1,11 +1,85 @@
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { selectNextOccurrence } from '@codemirror/search';
 import SourceEditor from '../src/components/SourceEditor.vue';
 import { languageExtensionForRuntime, languageForPath } from '../src/editor/language';
 
 describe('SourceEditor', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  function mountEditor(modelValue: string) {
+    const wrapper = mount(SourceEditor, { attachTo: document.body, props: { modelValue, language: 'python' } });
+    const view = wrapper.vm.editorView as EditorView;
+    view.requestMeasure();
+    view.focus();
+    return { wrapper, view };
+  }
+
+  function press(view: EditorView, key: string, modifiers: { ctrlKey?: boolean; altKey?: boolean } = {}) {
+    view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {
+      key, code: key === 'ArrowDown' ? 'ArrowDown' : key, ...modifiers, bubbles: true, cancelable: true,
+    }));
+  }
+
+  test('adds cursors and edits every range through the normal keymaps', async () => {
+    const { wrapper, view } = mountEditor('name = 1\nname = 2\nname = 3');
+    // jsdom has no line layout. Preserve the command's real line movement while
+    // supplying the geometry that a browser would have measured.
+    vi.spyOn(view, 'moveVertically').mockImplementation((range, forward) => {
+      const line = view.state.doc.lineAt(range.head);
+      const target = view.state.doc.line(Math.max(1, Math.min(view.state.doc.lines, line.number + (forward ? 1 : -1))));
+      return EditorSelection.cursor(target.from + Math.min(range.head - line.from, target.length));
+    });
+    view.dispatch({ selection: { anchor: 0 } });
+
+    press(view, 'ArrowDown', { ctrlKey: true, altKey: true });
+    press(view, 'ArrowDown', { ctrlKey: true, altKey: true });
+
+    expect(view.state.selection.ranges.map((range) => range.head)).toEqual([0, 9, 18]);
+
+    view.dispatch(view.state.replaceSelection('label'));
+    await nextTick();
+    expect(view.state.doc.toString()).toBe('labelname = 1\nlabelname = 2\nlabelname = 3');
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['labelname = 1\nlabelname = 2\nlabelname = 3']);
+
+    const second = view.state.doc.line(2).from;
+    const third = view.state.doc.line(3).from;
+    view.dispatch({ selection: { anchor: 5, head: 0 } });
+    press(view, 'd', { ctrlKey: true });
+    expect(view.state.selection.ranges.map((range) => [range.from, range.to])).toEqual([[0, 5], [second, second + 5]]);
+
+    selectNextOccurrence(view);
+    expect(view.state.selection.ranges.map((range) => [range.from, range.to])).toEqual([[0, 5], [second, second + 5], [third, third + 5]]);
+
+    press(view, 'Escape');
+    expect(view.state.selection.ranges).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  test('keeps and edits multiple ranges with the selection drawing layer mounted', () => {
+    const { wrapper, view } = mountEditor('alpha = 1\nbeta = 2\ngamma = 3');
+    const secondLine = view.state.doc.line(2);
+    const thirdLine = view.state.doc.line(3);
+    view.dispatch({ selection: EditorSelection.create([
+      EditorSelection.range(0, 5),
+      EditorSelection.range(secondLine.from, secondLine.from + 4),
+      EditorSelection.range(thirdLine.from, thirdLine.from + 5),
+    ]) });
+
+    expect(view.state.selection.ranges.map((range) => view.state.sliceDoc(range.from, range.to))).toEqual(['alpha', 'beta', 'gamma']);
+    expect(view.dom.querySelectorAll('.cm-selectionLayer')).toHaveLength(1);
+    expect(view.dom.querySelectorAll('.cm-cursorLayer')).toHaveLength(1);
+
+    view.dispatch(view.state.replaceSelection('token'));
+    expect(view.state.doc.toString()).toBe('token = 1\ntoken = 2\ntoken = 3');
+    wrapper.unmount();
+  });
+
   test('maps the requested runtimes to CodeMirror language support and keeps unknown runtimes plain text', () => {
     for (const runtime of ['javascript', 'typescript', 'python', 'go', 'rust', 'c', 'cpp', 'c++', 'java', 'json']) {
       expect(languageExtensionForRuntime(runtime), runtime).not.toBeNull();
