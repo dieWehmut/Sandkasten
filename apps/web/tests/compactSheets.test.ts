@@ -197,6 +197,20 @@ describe('compact edge sheets', () => {
     expectOneSheet(harness.wrapper, target);
   });
 
+  test('restores focus to the stable opener after switching sheets and closing the replacement', async () => {
+    const harness = await mountCompact();
+    const opener = harness.wrapper.get('[data-action="quick-open"]');
+    (opener.element as HTMLElement).focus();
+
+    await openSheet(harness, 'history');
+    await openSheet(harness, 'inspector');
+    await harness.wrapper.get('[data-testid="edge-sheet-panel"] .edge-sheet__header button').trigger('click');
+    await flushPromises();
+
+    expect(harness.wrapper.findAll('[data-testid="edge-sheet-panel"]')).toHaveLength(0);
+    expect(document.activeElement).toBe(opener.element);
+  });
+
   test('leaves desktop mode with the search sheet closed on the way back to compact', async () => {
     const harness = await mountCompact();
     await openSheet(harness, 'search');
