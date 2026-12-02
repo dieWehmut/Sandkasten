@@ -73,7 +73,9 @@ function stubBridge(overrides: Partial<DesktopBridge> = {}): StubBridge {
       read: vi.fn(async (path: string) => files[path] ?? ''),
       write: vi.fn(async (path: string, content: string) => { files[path] = content; }),
       create: vi.fn(async (path: string, content: string) => { files[path] = content; }),
+      createFolder: vi.fn(async (path: string) => ({ path })),
       remove: vi.fn(async (path: string) => { delete files[path]; }),
+      search: vi.fn(), status: vi.fn(), stage: vi.fn(), commit: vi.fn(),
     },
     runner: {
       detect: vi.fn(async () => [

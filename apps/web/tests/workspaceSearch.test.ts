@@ -29,6 +29,7 @@ function stubBridge(overrides: Partial<DesktopBridge> = {}): DesktopBridge {
       createFolder: vi.fn(),
       remove: vi.fn(),
       search: vi.fn(),
+      status: vi.fn(), stage: vi.fn(), commit: vi.fn(),
     },
     runner: { detect: vi.fn(async () => []), run: vi.fn(), stop: vi.fn() },
     onMenuCommand: vi.fn(),

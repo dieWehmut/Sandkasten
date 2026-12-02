@@ -100,6 +100,7 @@ function installBridge(): {
       createFolder: vi.fn(async (path: string) => ({ path })),
       remove: vi.fn(async (path: string) => { delete files[path]; }),
       search,
+      status: vi.fn(), stage: vi.fn(), commit: vi.fn(),
     },
     runner: { detect: vi.fn(async () => []), run: vi.fn(), stop: vi.fn() },
     onMenuCommand: vi.fn((handler: MenuCommandHandler) => { menuCommand = handler; }),
