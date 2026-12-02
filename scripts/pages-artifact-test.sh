@@ -171,6 +171,8 @@ run_tests() {
     fail 'artifact checker accepted a non-string apiBaseUrl'
   fi
 
+  (cd "$repo_root" && node --test scripts/tests/pages-postdeploy-smoke.test.mjs)
+
   printf 'pages artifact tests: ok\n'
 }
 
