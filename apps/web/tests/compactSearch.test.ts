@@ -52,6 +52,7 @@ function stubBridge(): DesktopBridge & { workspace: Record<string, ReturnType<ty
         query: 'disk', caseSensitive: false, truncated: false, fileCount: 1, matchCount: 1,
         files: [{ path: 'main.py', name: 'main.py', matches: [{ line: 1, text: 'print("disk")' }] }],
       })),
+      status: vi.fn(), stage: vi.fn(), commit: vi.fn(),
     },
     runner: { detect: vi.fn(async () => []), run: vi.fn(), stop: vi.fn() },
     onMenuCommand: vi.fn(),

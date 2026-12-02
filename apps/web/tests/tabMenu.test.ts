@@ -45,7 +45,9 @@ function stubBridge(): DesktopBridge {
       read: vi.fn(async (path: string) => files[path] ?? ''),
       write: vi.fn(async (path: string, content: string) => { files[path] = content; }),
       create: vi.fn(async (path: string, content: string) => { files[path] = content; }),
+      createFolder: vi.fn(async (path: string) => ({ path })),
       remove: vi.fn(async (path: string) => { delete files[path]; }),
+      search: vi.fn(), status: vi.fn(), stage: vi.fn(), commit: vi.fn(),
     },
     runner: {
       detect: vi.fn(async () => [{ language: 'python', label: 'Python', command: 'python', available: true, extensions: ['.py'] }]),
@@ -56,6 +58,7 @@ function stubBridge(): DesktopBridge {
       stop: vi.fn(async () => true),
     },
     isolated: { detect: vi.fn(async () => ({ available: false, runtimes: [] })) },
+    onMenuCommand: vi.fn(),
   } as unknown as DesktopBridge;
 }
 
