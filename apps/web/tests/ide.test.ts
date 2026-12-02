@@ -1484,4 +1484,90 @@ describe('desktop workbench', () => {
     await flushPromises();
     expect(activeTab()).toBe(first);
   });
+
+  test('moves focus to the next tab after closing the active tab with Ctrl+W', async () => {
+    const bridge = stubBridge();
+    installBridge(bridge);
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushPromises();
+    await wrapper.get('[data-path="pkg/util.py"] .ide-tree__open').trigger('click');
+    await flushPromises();
+    await wrapper.get('[data-action="ide-tab-main.py"]').trigger('click');
+    await nextTick();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', ctrlKey: true }));
+    await nextTick();
+
+    const next = wrapper.get('[data-action="ide-tab-pkg/util.py"]');
+    expect(next.attributes('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(next.element);
+  });
+
+  test('falls back to the previous tab when Ctrl+W closes the last tab', async () => {
+    const bridge = stubBridge();
+    installBridge(bridge);
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushPromises();
+    await wrapper.get('[data-path="pkg/util.py"] .ide-tree__open').trigger('click');
+    await flushPromises();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', ctrlKey: true }));
+    await nextTick();
+
+    const previous = wrapper.get('[data-action="ide-tab-main.py"]');
+    expect(previous.attributes('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(previous.element);
+  });
+
+  test('moves focus to main.py after closing the active second.py tab with its close button', async () => {
+    const bridge = stubBridge();
+    installBridge(bridge);
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushPromises();
+    await wrapper.get('[data-action="ide-new-file"]').trigger('click');
+    await wrapper.get('input[name="fileName"]').setValue('second.py');
+    await wrapper.get('[data-testid="ide-new-file-form"]').trigger('submit');
+    await flushPromises();
+
+    const close = wrapper.get('[data-action="ide-close-second.py"]');
+    (close.element as HTMLElement).focus();
+    await close.trigger('click');
+    await nextTick();
+
+    const previous = wrapper.get('[data-action="ide-tab-main.py"]');
+    expect(previous.attributes('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(previous.element);
+  });
+
+  test('moves focus from the final tab close button to the welcome region', async () => {
+    const bridge = stubBridge();
+    installBridge(bridge);
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushPromises();
+    const close = wrapper.get('[data-action="ide-close-main.py"]');
+    (close.element as HTMLElement).focus();
+
+    await close.trigger('click');
+    await nextTick();
+
+    expect(wrapper.find('[data-testid="editor-tabs"] .ide-tab').exists()).toBe(false);
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="editor-welcome"]').element);
+  });
+
+  test('keeps focus on the surviving tab after a bulk close', async () => {
+    const bridge = stubBridge();
+    installBridge(bridge);
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushPromises();
+    await wrapper.get('[data-path="pkg/util.py"] .ide-tree__open').trigger('click');
+    await flushPromises();
+
+    await wrapper.get('[data-action="ide-tab-pkg/util.py"]').trigger('contextmenu', { clientX: 10, clientY: 10 });
+    await nextTick();
+    await wrapper.get('[data-action="context-menu-closeOthers"]').trigger('click');
+    await nextTick();
+
+    expect(wrapper.findAll('[data-testid="editor-tabs"] .ide-tab')).toHaveLength(1);
+    expect(document.activeElement).toBe(wrapper.get('[data-action="ide-tab-pkg/util.py"]').element);
+  });
 });
