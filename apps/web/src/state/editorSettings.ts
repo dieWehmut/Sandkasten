@@ -53,6 +53,11 @@ export interface UserSettings {
   workbench: WorkbenchSettings;
 }
 
+export type SettingKey =
+  | `editor.${keyof EditorSettings}`
+  | `files.${keyof FileSettings}`
+  | `workbench.${keyof WorkbenchSettings}`;
+
 export const DEFAULT_FILE_SETTINGS: Readonly<FileSettings> = Object.freeze({ autoSave: 'off', autoSaveDelay: 1000 });
 
 // Measured from the reference: the side bar's `sideBar.size` default is 300 px
@@ -74,6 +79,12 @@ export const DEFAULT_WORKBENCH_SETTINGS: Readonly<WorkbenchSettings> = Object.fr
   // `"explorer.excludeGitIgnore": { type: "boolean", default: false }` — ignored
   // entries stay in the tree and are tinted; turning this on hides them.
   excludeGitIgnore: false,
+});
+
+export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = Object.freeze({
+  editor: DEFAULT_EDITOR_SETTINGS,
+  files: DEFAULT_FILE_SETTINGS,
+  workbench: DEFAULT_WORKBENCH_SETTINGS,
 });
 
 function boundedInteger(value: unknown, fallback: number, min: number, max: number): number {

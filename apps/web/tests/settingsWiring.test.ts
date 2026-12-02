@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DEFAULT_EDITOR_SETTINGS, normalizeUserSettings } from '../src/state/editorSettings';
+import { PREFERENCE_ROWS } from '../src/settings/preferenceRows';
 import { USER_SETTINGS_STORAGE_KEY } from '../src/composables/useUserSettings';
 
 // Every row the settings panel offers has to reach something. A switch that persists a
@@ -10,11 +11,7 @@ import { USER_SETTINGS_STORAGE_KEY } from '../src/composables/useUserSettings';
 // never called. So the check here is deliberately textual: it walks the rows the panel
 // declares and asserts each key is read somewhere outside the panel and its schema.
 
-const settingsView = readFileSync(resolve(process.cwd(), 'src/components/SettingsView.vue'), 'utf8');
-
-/** `row('editor', 'fontSize', ...)` → `{ group: 'editor', key: 'fontSize' }`. */
-const declaredRows = [...settingsView.matchAll(/row\('(\w+)',\s*'(\w+)'/g)]
-  .map((m) => ({ group: m[1], key: m[2] }));
+const declaredRows = PREFERENCE_ROWS.map(({ group, key }) => ({ group, key }));
 
 const sources = ['components/SourceEditor.vue', 'components/WorkbenchShell.vue', 'App.vue', 'composables/useAutoSave.ts', 'composables/useWorkspace.ts']
   .map((path) => ({ path, text: readFileSync(resolve(process.cwd(), 'src', path), 'utf8') }));
