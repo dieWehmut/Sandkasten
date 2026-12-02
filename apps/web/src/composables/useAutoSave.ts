@@ -28,9 +28,13 @@ export function useAutoSave(options: {
     }
     if (options.settings.value.autoSave !== 'afterDelay') return;
     for (const file of dirty) {
-      if (scheduled.has(file.path) || saving.get(file.path) === file.source) continue;
+      const pending = scheduled.get(file.path);
+      // A timer for an older snapshot must not absorb a newer edit, especially
+      // while the previous snapshot is still being written.
+      if (pending?.source === file.source || saving.get(file.path) === file.source) continue;
       const path = file.path;
       const source = file.source;
+      if (pending) clearTimeout(pending.timer);
       const timer = setTimeout(() => {
         scheduled.delete(path);
         // A tab switch must never save a different active file.
