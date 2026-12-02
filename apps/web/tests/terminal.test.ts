@@ -80,6 +80,23 @@ describe('app-owned terminal sessions', () => {
     await terminal.dispose();
   });
 
+  test('does not let a late profile failure hide the primary session error', async () => {
+    const host = fakeBridge();
+    let rejectProfiles!: (cause: Error) => void;
+    host.bridge.profiles.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectProfiles = reject; }));
+    host.bridge.create.mockRejectedValueOnce(new Error('session failed'));
+    const terminal = useTerminal(host.bridge);
+
+    const loading = terminal.loadProfiles();
+    await terminal.create();
+    expect(terminal.error.value).toBe('session failed');
+
+    rejectProfiles(new Error('profile discovery failed'));
+    await loading;
+    expect(terminal.error.value).toBe('session failed');
+    await terminal.dispose();
+  });
+
   test('drops a late profile result after disposal', async () => {
     const host = fakeBridge();
     let resolveProfiles!: (profiles: Array<{ id: string; label: string; isDefault?: boolean }>) => void;

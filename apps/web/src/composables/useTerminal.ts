@@ -42,8 +42,9 @@ export function useTerminal(bridge: TerminalBridge) {
     if (view) view.terminal.options.disableStdin = true;
   });
 
-  function report(cause: unknown): void {
-    if (!disposed) error.value = cause instanceof Error ? cause.message : String(cause);
+  function report(cause: unknown, priority: 'primary' | 'background' = 'primary'): void {
+    if (disposed || (priority === 'background' && error.value)) return;
+    error.value = cause instanceof Error ? cause.message : String(cause);
   }
 
   function setFocused(next: boolean): void {
@@ -88,6 +89,8 @@ export function useTerminal(bridge: TerminalBridge) {
   }
 
   function loadProfiles(): Promise<void> {
+    // The bridge exposes no cancellation signal for profiles. Share one request
+    // and ignore its late result once this controller is disposed instead.
     if (disposed || profilesLoaded) return Promise.resolve();
     if (profilesRequest) return profilesRequest;
     profilesRequest = (async () => {
@@ -98,7 +101,7 @@ export function useTerminal(bridge: TerminalBridge) {
           profilesLoaded = true;
         }
       } catch (cause) {
-        report(cause);
+        report(cause, 'background');
       } finally {
         profilesRequest = undefined;
       }
