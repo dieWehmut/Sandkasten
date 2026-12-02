@@ -197,6 +197,27 @@ test('a bound workspace rejects a root replaced by a directory symlink', async (
   assert.deepEqual((await readdir(outside)).sort(), ['removable.txt', 'secret.txt']);
 });
 
+test('a bound workspace rejects a different directory at the opened root path', async (t) => {
+  const parent = await temporaryDirectory('sandkasten-root-identity-');
+  const root = path.join(parent, 'workspace');
+  const moved = path.join(parent, 'workspace-original');
+  t.after(() => rm(parent, { recursive: true, force: true }));
+  await mkdir(root);
+
+  const session = createWorkspaceSession();
+  await session.setRoot(root);
+  const boundRoot = session.canonicalRoot;
+
+  await rename(root, moved);
+  await mkdir(root);
+  await writeFile(path.join(root, 'replacement.txt'), 'replacement');
+
+  await assert.rejects(() => readWorkspaceFile(boundRoot, 'replacement.txt'), /workspace root changed/i);
+  await assert.rejects(() => writeWorkspaceFile(boundRoot, 'replacement.txt', 'overwritten'), /workspace root changed/i);
+  await assert.rejects(() => deleteWorkspaceFile(boundRoot, 'replacement.txt'), /workspace root changed/i);
+  assert.equal(await readFile(path.join(root, 'replacement.txt'), 'utf8'), 'replacement');
+});
+
 test('a bound workspace still performs normal operations inside its canonical root', async (t) => {
   const root = await temporaryDirectory('sandkasten-bound-root-');
   t.after(() => rm(root, { recursive: true, force: true }));
