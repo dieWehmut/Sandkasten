@@ -12,6 +12,16 @@ public class MainActivity extends BridgeActivity {
     // SPA pushState entries can precede the native WebView history update.
     private static final String SPA_BACK = """
         (() => {
+            const search = document.querySelector('[data-testid="workspace-search"]');
+            const sheet = search?.closest('[data-testid="edge-sheet-panel"]');
+            if (sheet) {
+                sheet.dispatchEvent(new KeyboardEvent('keydown', {
+                    key: 'Escape',
+                    bubbles: true,
+                    cancelable: true,
+                }));
+                return true;
+            }
             const state = window.history.state;
             if (state?.sandkastenPicker || ['devices', 'appearance', 'about', 'editor', 'output'].includes(state?.sandkasten)) {
                 window.history.back();
