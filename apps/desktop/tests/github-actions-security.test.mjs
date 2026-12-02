@@ -49,3 +49,26 @@ test('workflow permissions and pull request trigger remain constrained', () => {
     assert.doesNotMatch(workflowText(workflow), /\bpull_request_target\s*:/);
   }
 });
+
+test('checkout steps do not persist repository credentials', () => {
+  const expected = new Map([
+    ['verify.yml', 3],
+    ['mobile.yml', 2],
+    ['pages.yml', 1],
+  ]);
+  const checkoutStep = /uses: actions\/checkout@[0-9a-f]{40} # v4\n\s+with:\n\s+persist-credentials: false/g;
+  for (const [workflow, count] of expected) {
+    assert.equal(
+      (workflowText(workflow).match(checkoutStep) ?? []).length,
+      count,
+      `${workflow} must disable persisted checkout credentials on every checkout`,
+    );
+  }
+});
+
+test('the mobile Postgres service image is digest-pinned', () => {
+  assert.match(
+    workflowText('mobile.yml'),
+    /^\s+image:\s+postgres:18-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35$/m,
+  );
+});
