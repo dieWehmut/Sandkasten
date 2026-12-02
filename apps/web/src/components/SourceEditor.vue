@@ -4,7 +4,7 @@ import { defaultKeymap, history, historyKeymap, indentWithTab, redo, redoDepth, 
 import { bracketMatching, indentUnit } from '@codemirror/language';
 import { openSearchPanel, highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
 import { Compartment, EditorState, type Extension, type Transaction } from '@codemirror/state';
-import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, rectangularSelection } from '@codemirror/view';
+import { EditorView, crosshairCursor, drawSelection, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, rectangularSelection } from '@codemirror/view';
 import { showMinimap } from '@replit/codemirror-minimap';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { languageExtensionForRuntime } from '../editor/language';
@@ -249,6 +249,7 @@ function editorExtensions(): Extension[] {
     EditorState.allowMultipleSelections.of(true),
     drawSelection(),
     rectangularSelection(),
+    crosshairCursor(),
     optionsCompartment.of(optionsExtensions()),
     highlightSpecialChars(),
     history(),
