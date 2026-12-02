@@ -57,6 +57,9 @@ public class CompactSearchWebViewTest {
                         matches: [{line: 1, text: 'print("fixture")'}],
                     }],
                 }),
+                status: async () => ({}),
+                stage: async () => {},
+                commit: async () => ({}),
             },
             runner: {
                 detect: async () => [],
@@ -124,7 +127,13 @@ public class CompactSearchWebViewTest {
             if (evaluate(app, expression).equals("true")) return;
             SystemClock.sleep(100);
         }
-        fail(failure);
+        String diagnostics = evaluate(app, "JSON.stringify({"
+            + "readyState:document.readyState,url:location.href,title:document.title,"
+            + "root:Boolean(document.querySelector('#app')),"
+            + "shell:Boolean(document.querySelector('[data-testid=\"workbench-shell\"]')),"
+            + "body:(document.body?.innerText ?? '').slice(0,500)"
+            + "})");
+        fail(failure + ": " + diagnostics);
     }
 
     private void awaitSearchSheet(ActivityScenario<MainActivity> app) throws Exception {
@@ -171,7 +180,14 @@ public class CompactSearchWebViewTest {
         }
 
         private void handle(Socket socket) throws Exception {
-            String requestLine = readRequestLine(socket.getInputStream());
+            InputStream input = socket.getInputStream();
+            String requestLine = readRequestLine(input);
+            if (requestLine.isEmpty()) return;
+            // Consume every request header before closing the connection. Leaving
+            // unread bytes can make the socket reset and discard the response.
+            while (!readRequestLine(input).isEmpty()) {
+                // Static fixture requests have no body.
+            }
             String target = requestLine.split(" ")[1];
             String path = Uri.decode(target.split("\\?", 2)[0]);
             String asset = path.equals("/") ? "index.html" : path.replaceFirst("^/", "");
