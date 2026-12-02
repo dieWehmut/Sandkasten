@@ -1,7 +1,8 @@
 // Workspace folder access for the desktop app. Every path that arrives from the
 // renderer is confined to the folder the user opened: the renderer never picks
 // an absolute path, and the main process rejects anything that escapes the root.
-import { mkdir, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, mkdir, open, readdir, readFile, realpath, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createIgnoreMatcher, parseGitignore } from './gitignore.mjs';
 
@@ -47,11 +48,76 @@ export function resolveInsideRoot(root, relativePath) {
   const normalized = normalizeRelativePath(relativePath);
   const resolvedRoot = path.resolve(root);
   const resolved = path.resolve(resolvedRoot, normalized);
-  const relative = path.relative(resolvedRoot, resolved);
-  if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) {
+  if (!isInsideRoot(resolvedRoot, resolved) || resolved === resolvedRoot) {
     throw new Error('workspace paths must stay inside the opened folder');
   }
   return resolved;
+}
+
+const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
+
+function isInsideRoot(root, candidate) {
+  const relative = path.relative(root, candidate);
+  return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative));
+}
+
+function symbolicLinkError(error) {
+  if (error && !['ELOOP', 'EINVAL', 'EMLINK'].includes(error.code)) return error;
+  return new Error('workspace file operations must not follow symbolic links');
+}
+
+// Refuse links before they can redirect an operation, and resolve every
+// existing component to verify its real location. Missing trailing components
+// are checked again after recursive directory creation.
+async function assertSafeWorkspacePath(root, relativePath, { allowMissing = false } = {}) {
+  const normalized = normalizeRelativePath(relativePath);
+  const absolute = resolveInsideRoot(root, relativePath);
+  const canonicalRoot = await realpath(path.resolve(root)).catch(() => {
+    throw new Error(`workspace folder not found: ${root}`);
+  });
+  const segments = normalized.split('/');
+  let current = path.resolve(root);
+  for (const segment of segments) {
+    current = path.join(current, segment);
+    let info;
+    try {
+      info = await lstat(current);
+    } catch (error) {
+      if (error?.code === 'ENOENT' && allowMissing) break;
+      throw symbolicLinkError(error);
+    }
+    if (info?.isSymbolicLink()) throw symbolicLinkError();
+    const canonicalPath = await realpath(current);
+    if (!isInsideRoot(canonicalRoot, canonicalPath)) {
+      throw new Error('workspace paths must stay inside the opened folder');
+    }
+  }
+  return { absolute, normalized };
+}
+
+async function openWorkspaceFile(root, relativePath, flags) {
+  const { absolute, normalized } = await assertSafeWorkspacePath(root, relativePath).catch((error) => {
+    if (error?.code === 'ENOENT') throw new Error(`workspace file not found: ${relativePath}`);
+    throw error;
+  });
+  let handle;
+  try {
+    handle = await open(absolute, flags | NO_FOLLOW);
+  } catch (error) {
+    throw symbolicLinkError(error);
+  }
+  try {
+    const info = await handle.stat();
+    if (!info.isFile()) throw new Error(`workspace file not found: ${relativePath}`);
+    const canonicalRoot = await realpath(root);
+    const canonicalPath = await realpath(absolute);
+    if (!isInsideRoot(canonicalRoot, canonicalPath)) throw new Error('workspace paths must stay inside the opened folder');
+    if ((await lstat(absolute)).isSymbolicLink()) throw symbolicLinkError();
+    return { handle, normalized };
+  } catch (error) {
+    await handle.close();
+    throw error;
+  }
 }
 
 async function readDirectory(directory) {
@@ -139,11 +205,16 @@ export async function listWorkspaceTree(root, options = {}) {
 }
 
 export async function readWorkspaceFile(root, relativePath) {
-  const absolute = resolveInsideRoot(root, relativePath);
-  const info = await stat(absolute).catch(() => null);
-  if (!info?.isFile()) throw new Error(`workspace file not found: ${relativePath}`);
-  if (info.size > MAX_FILE_BYTES) throw new Error(`workspace file is too large to open: ${relativePath}`);
-  return readFile(absolute, 'utf8');
+  const { handle } = await openWorkspaceFile(root, relativePath, constants.O_RDONLY).catch((error) => {
+    if (error?.code === 'ENOENT') throw new Error(`workspace file not found: ${relativePath}`);
+    throw error;
+  });
+  const info = await handle.stat();
+  if (info.size > MAX_FILE_BYTES) {
+    await handle.close();
+    throw new Error(`workspace file is too large to open: ${relativePath}`);
+  }
+  return handle.readFile('utf8').finally(() => handle.close());
 }
 
 function assertFileContent(content) {
@@ -153,21 +224,42 @@ function assertFileContent(content) {
 
 export async function writeWorkspaceFile(root, relativePath, content) {
   assertFileContent(content);
-  const absolute = resolveInsideRoot(root, relativePath);
-  const info = await stat(absolute).catch(() => null);
-  if (!info?.isFile()) throw new Error(`workspace file not found: ${relativePath}`);
-  await writeFile(absolute, content, 'utf8');
-  return { path: normalizeRelativePath(relativePath), bytes: Buffer.byteLength(content, 'utf8') };
+  const { handle, normalized } = await openWorkspaceFile(root, relativePath, constants.O_WRONLY).catch((error) => {
+    if (error?.code === 'ENOENT') throw new Error(`workspace file not found: ${relativePath}`);
+    throw error;
+  });
+  await handle.truncate(0).then(() => handle.writeFile(content, 'utf8')).finally(() => handle.close());
+  return { path: normalized, bytes: Buffer.byteLength(content, 'utf8') };
 }
 
 export async function createWorkspaceFile(root, relativePath, content = '') {
   assertFileContent(content);
-  const absolute = resolveInsideRoot(root, relativePath);
+  const normalized = normalizeRelativePath(relativePath);
+  const { absolute } = await assertSafeWorkspacePath(root, normalized, { allowMissing: true });
   const existing = await stat(absolute).catch(() => null);
   if (existing) throw new Error(`a file named ${relativePath} already exists`);
   await mkdir(path.dirname(absolute), { recursive: true });
-  await writeFile(absolute, content, 'utf8');
-  return { path: normalizeRelativePath(relativePath), bytes: Buffer.byteLength(content, 'utf8') };
+  await assertSafeWorkspacePath(root, normalized, { allowMissing: true });
+  let handle;
+  try {
+    handle = await open(absolute, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | NO_FOLLOW);
+  } catch (error) {
+    if (error?.code === 'EEXIST') {
+      const info = await lstat(absolute).catch(() => null);
+      if (info && !info.isSymbolicLink()) throw new Error(`a file named ${relativePath} already exists`);
+    }
+    throw symbolicLinkError(error);
+  }
+  try {
+    await handle.writeFile(content, 'utf8');
+    await assertSafeWorkspacePath(root, normalized);
+  } catch (error) {
+    await unlink(absolute).catch(() => {});
+    throw error;
+  } finally {
+    await handle.close();
+  }
+  return { path: normalized, bytes: Buffer.byteLength(content, 'utf8') };
 }
 
 // Creating a folder never writes content, so it stays a separate call: the
@@ -179,18 +271,29 @@ export async function createWorkspaceFolder(root, relativePath) {
     throw new Error(`the folder depth cannot exceed ${MAX_TREE_DEPTH} levels`);
   }
   const absolute = resolveInsideRoot(root, normalized);
+  await assertSafeWorkspacePath(root, normalized, { allowMissing: true });
   const existing = await stat(absolute).catch(() => null);
   if (existing) throw new Error(`a folder named ${normalized} already exists`);
   await mkdir(absolute, { recursive: true });
+  try {
+    await assertSafeWorkspacePath(root, normalized);
+  } catch (error) {
+    await rm(absolute, { recursive: true }).catch(() => {});
+    throw error;
+  }
   return { path: normalized };
 }
 
 export async function deleteWorkspaceFile(root, relativePath) {
-  const absolute = resolveInsideRoot(root, relativePath);
-  const info = await stat(absolute).catch(() => null);
+  const normalized = normalizeRelativePath(relativePath);
+  const { absolute } = await assertSafeWorkspacePath(root, normalized).catch((error) => {
+    if (error?.code === 'ENOENT') throw new Error(`workspace file not found: ${relativePath}`);
+    throw error;
+  });
+  const info = await lstat(absolute).catch(() => null);
   if (!info?.isFile()) throw new Error(`workspace file not found: ${relativePath}`);
   await unlink(absolute);
-  return { path: normalizeRelativePath(relativePath) };
+  return { path: normalized };
 }
 
 // Remembers the last opened folder so the desktop app reopens the same

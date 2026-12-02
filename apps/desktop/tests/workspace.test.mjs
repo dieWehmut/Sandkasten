@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -20,11 +20,25 @@ async function temporaryDirectory(prefix) {
   return mkdtemp(path.join(os.tmpdir(), prefix));
 }
 
+async function createTestSymlink(t, target, link, type) {
+  try {
+    await symlink(target, link, type);
+    return true;
+  } catch (error) {
+    if (process.platform === 'win32' && ['EPERM', 'EACCES'].includes(error?.code)) {
+      t.skip(`creating symlinks requires additional Windows privileges: ${error.code}`);
+      return false;
+    }
+    throw error;
+  }
+}
+
 test('workspace paths stay inside the opened folder', () => {
   const root = path.resolve('/srv/workspace');
   assert.equal(resolveInsideRoot(root, 'main.py'), path.join(root, 'main.py'));
   assert.equal(resolveInsideRoot(root, 'pkg/util.py'), path.join(root, 'pkg', 'util.py'));
   assert.equal(resolveInsideRoot(root, 'pkg\\util.py'), path.join(root, 'pkg', 'util.py'));
+  assert.equal(resolveInsideRoot(root, '..notes'), path.join(root, '..notes'));
 
   for (const candidate of [
     '../escape.py',
@@ -65,11 +79,11 @@ test('the workspace tree skips heavy directories and lists directories first', a
 test('file operations round-trip inside the workspace', async (t) => {
   const root = await temporaryDirectory('sandkasten-files-');
   t.after(() => rm(root, { recursive: true, force: true }));
-  await writeFile(path.join(root, 'main.py'), 'print("hello")\n');
+  await writeFile(path.join(root, 'main.py'), 'a deliberately longer initial value\n');
 
-  assert.equal(await readWorkspaceFile(root, 'main.py'), 'print("hello")\n');
-  await writeWorkspaceFile(root, 'main.py', 'print("updated")\n');
-  assert.equal(await readFile(path.join(root, 'main.py'), 'utf8'), 'print("updated")\n');
+  assert.equal(await readWorkspaceFile(root, 'main.py'), 'a deliberately longer initial value\n');
+  await writeWorkspaceFile(root, 'main.py', 'short\n');
+  assert.equal(await readFile(path.join(root, 'main.py'), 'utf8'), 'short\n');
 
   await createWorkspaceFile(root, 'nested/new.py', 'print("new")\n');
   assert.equal(await readWorkspaceFile(root, 'nested/new.py'), 'print("new")\n');
@@ -107,6 +121,50 @@ test('file writes are bounded by the workspace size limit', async (t) => {
   t.after(() => rm(root, { recursive: true, force: true }));
   await writeFile(path.join(root, 'big.py'), '');
   await assert.rejects(() => writeWorkspaceFile(root, 'big.py', 'x'.repeat(2 * 1024 * 1024 + 1)), /2 MiB/);
+});
+
+test('file operations reject symbolic-link leaves without changing their targets', async (t) => {
+  const root = await temporaryDirectory('sandkasten-link-root-');
+  const outside = await temporaryDirectory('sandkasten-link-outside-');
+  t.after(() => rm(root, { recursive: true, force: true }));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  const secret = path.join(outside, 'secret.txt');
+  const link = path.join(root, 'linked-secret.txt');
+  await writeFile(secret, 'outside secret');
+  await writeFile(path.join(root, 'local.txt'), 'local content');
+  if (!(await createTestSymlink(t, secret, link, 'file'))) return;
+
+  await assert.rejects(() => readWorkspaceFile(root, 'linked-secret.txt'), /symbolic link/i);
+  await assert.rejects(() => writeWorkspaceFile(root, 'linked-secret.txt', 'overwritten'), /symbolic link/i);
+  await assert.rejects(() => createWorkspaceFile(root, 'linked-secret.txt', 'created'), /symbolic link/i);
+  await assert.rejects(() => deleteWorkspaceFile(root, 'linked-secret.txt'), /symbolic link/i);
+
+  assert.equal(await readFile(secret, 'utf8'), 'outside secret');
+  assert.equal((await lstat(link)).isSymbolicLink(), true, 'a rejected link is left in place');
+  assert.equal(await readWorkspaceFile(root, 'local.txt'), 'local content');
+});
+
+test('file and folder operations reject directory symlinks that escape the workspace', async (t) => {
+  const root = await temporaryDirectory('sandkasten-dir-link-root-');
+  const outside = await temporaryDirectory('sandkasten-dir-link-outside-');
+  t.after(() => rm(root, { recursive: true, force: true }));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  await writeFile(path.join(outside, 'secret.txt'), 'outside secret');
+  if (!(await createTestSymlink(
+    t,
+    outside,
+    path.join(root, 'linked-directory'),
+    process.platform === 'win32' ? 'junction' : 'dir',
+  ))) return;
+
+  await assert.rejects(() => readWorkspaceFile(root, 'linked-directory/secret.txt'), /symbolic link/i);
+  await assert.rejects(() => writeWorkspaceFile(root, 'linked-directory/secret.txt', 'overwritten'), /symbolic link/i);
+  await assert.rejects(() => createWorkspaceFile(root, 'linked-directory/new.txt', 'created'), /symbolic link/i);
+  await assert.rejects(() => createWorkspaceFolder(root, 'linked-directory/nested/folder'), /symbolic link/i);
+  await assert.rejects(() => deleteWorkspaceFile(root, 'linked-directory/secret.txt'), /symbolic link/i);
+
+  assert.equal(await readFile(path.join(outside, 'secret.txt'), 'utf8'), 'outside secret');
+  assert.deepEqual(await readdir(outside), ['secret.txt'], 'no files or folders are created outside the workspace');
 });
 
 test('a workspace session remembers and restores the opened folder', async (t) => {
