@@ -8,17 +8,18 @@ export const APP_ICON_PATH = path.join(appRoot, 'build', 'icon.png');
 
 export function isBundledUrl(target, bundledIndex) {
   if (typeof target !== 'string' || target === '') return false;
-  let parsed;
   try {
-    parsed = new URL(target);
+    const parsed = new URL(target);
+    // A non-empty file URL authority names another host, not a local bundle path.
+    if (parsed.protocol !== 'file:' || parsed.host !== '') return false;
+    const root = path.dirname(path.resolve(bundledIndex));
+    const candidate = path.resolve(decodeURIComponent(parsed.pathname.replace(/^\/(?=[A-Za-z]:)/, '')));
+    const relative = path.relative(root, candidate);
+    return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
   } catch {
+    // Reject malformed URLs and percent escapes instead of failing navigation handling.
     return false;
   }
-  if (parsed.protocol !== 'file:') return false;
-  const root = path.dirname(path.resolve(bundledIndex));
-  const candidate = path.resolve(decodeURIComponent(parsed.pathname.replace(/^\/(?=[A-Za-z]:)/, '')));
-  const relative = path.relative(root, candidate);
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 }
 
 export function shouldOpenExternally(target) {

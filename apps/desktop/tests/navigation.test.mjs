@@ -12,6 +12,7 @@ test('bundled URLs stay in the window', () => {
   assert.equal(isBundledUrl(pathToFileURL(bundledIndex).href, bundledIndex), true);
   assert.equal(isBundledUrl('file:///srv/apps/web/dist/app.js', bundledIndex), true);
   assert.equal(isBundledUrl('file:///srv/apps/web/dist/nested/asset.css', bundledIndex), true);
+  assert.equal(isBundledUrl('file:///srv/apps/web/dist/my%20app.js', bundledIndex), true);
 });
 
 test('external origins are denied and handed to the OS browser', () => {
@@ -23,6 +24,56 @@ test('external origins are denied and handed to the OS browser', () => {
   assert.equal(shouldOpenExternally('file:///srv/apps/web/dist/index.html'), false);
   assert.equal(shouldOpenExternally('javascript:alert(1)'), false);
   assert.equal(shouldOpenExternally(undefined), false);
+});
+
+test('localhost file URLs are normalized to an empty host', () => {
+  assert.equal(new URL('file://localhost/srv/apps/web/dist/index.html').host, '');
+  assert.equal(isBundledUrl('file://localhost/srv/apps/web/dist/index.html', bundledIndex), true);
+});
+
+test('file URLs with a remote authority or malformed escape are rejected', () => {
+  for (const target of [
+    'file://attacker.example/srv/apps/web/dist/index.html',
+    'file://attacker.example/srv/apps/web/dist/../%2e%2e/secret.txt',
+    'file:///srv/apps/web/dist/%',
+    'file:///srv/apps/web/dist/%zz',
+    'file:///srv/apps/web/dist/%E0%A4%A',
+  ]) {
+    assert.doesNotThrow(() => isBundledUrl(target, bundledIndex));
+    assert.equal(isBundledUrl(target, bundledIndex), false, `${target} must be rejected`);
+  }
+});
+
+test('navigation handlers deny file authorities and survive malformed escapes', () => {
+  const listeners = new Map();
+  let windowHandler;
+  const opened = [];
+  navigation.applyNavigationPolicy({
+    webContents: {
+      setWindowOpenHandler: (handler) => { windowHandler = handler; },
+      on: (event, handler) => listeners.set(event, handler),
+    },
+    bundledIndex,
+    openExternal: (url) => { opened.push(url); },
+  });
+
+  assert.deepEqual(windowHandler({ url: 'file://attacker.example/srv/apps/web/dist/index.html' }), { action: 'deny' });
+  assert.deepEqual(windowHandler({ url: 'https://example.com/' }), { action: 'deny' });
+  assert.deepEqual(opened, ['https://example.com/']);
+
+  let prevented = false;
+  const navigate = listeners.get('will-navigate');
+  for (const target of [
+    'file://attacker.example/srv/apps/web/dist/index.html',
+    'file:///srv/apps/web/dist/%',
+  ]) {
+    prevented = false;
+    navigate({ preventDefault: () => { prevented = true; } }, target);
+    assert.equal(prevented, true, `${target} must not navigate the application window`);
+  }
+  prevented = false;
+  navigate({ preventDefault: () => { prevented = true; } }, pathToFileURL(bundledIndex).href);
+  assert.equal(prevented, false, 'the bundled index must remain navigable');
 });
 
 test('window options keep isolation, sandboxing, and no Node integration', () => {
