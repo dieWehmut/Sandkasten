@@ -137,9 +137,9 @@ real staged directory).
 `bash scripts/apps-layout-test.sh`, `bash scripts/pages-artifact-test.sh
 --test`, and `bash scripts/repository-path-test.sh`.
 
-`werkzeug/quality/test.sh` runs `npm ci`, `npm test`, `npm run build`,
-`webui-build-test.sh --test`, and `pages-artifact-test.sh --test`, but it does
-not run `npm run typecheck` or `npm run test:browser`.
+`werkzeug/quality/test.sh` runs `npm ci`, `npm test`, `npm run typecheck`,
+`npm run build`, `webui-build-test.sh --test`, and
+`pages-artifact-test.sh --test`, but it does not run `npm run test:browser`.
 
 ## Desktop app (Electron)
 
@@ -279,15 +279,18 @@ not run it. `workflow_dispatch` can always start it.
 
 ## Known host limits
 
-### The refinement suite's terminal checks are Windows-only
+### The refinement terminal checks depend on Command Prompt
 
 `apps/desktop/scripts/e2e-terminal.mjs`, called by `npm run e2e:refinement`,
 selects a profile matching `/command prompt|\bcmd\b/i`, asserts the shell banner
 contains `Microsoft Windows`, uses `cmd.exe` syntax (`set NAME=value`,
-`%NAME%`, `^_` escaping), and relies on ConPTY behavior. It cannot pass on
-Linux or macOS, and the refinement suite is not part of any workflow. Run it on
-Windows with Command Prompt installed. The IDE suite in `npm run e2e` has no
-Command Prompt requirement and selects `python` or `python3` by platform.
+`%NAME%`, `^_` escaping), and relies on ConPTY behavior. A Windows host without
+Command Prompt fails the terminal checks. On Linux or macOS without a Command
+Prompt profile, the terminal portion reports `skipped` and the remaining
+refinement checks still run. The refinement suite is not part of any workflow.
+Run the full interactive checks on Windows with Command Prompt installed. The
+IDE suite in `npm run e2e` has no Command Prompt requirement and selects
+`python` or `python3` by platform.
 
 ### The isolated backend needs WSL2
 
@@ -327,10 +330,10 @@ These are real gaps, not aspirations:
   `npm run verify` (machine probes), neither of which opens an Electron window
   or checks the packaged executable. The machine checks run on Ubuntu, so
   PowerShell, `cmd.exe`, Git Bash, and WSL terminal profiles are not exercised
-  in CI; the local Windows-only `e2e:refinement` is the only interactive
+  in CI; the local `e2e:refinement` terminal portion is the only interactive
   Command Prompt coverage.
 - **`werkzeug/quality/test.sh` is not run by CI.** It is a local convenience
-  gate. It also omits the WebUI typecheck and browser smoke, desktop
+  gate. It also omits the WebUI browser smoke, desktop
   `verify`/smoke/e2e, and every Gradle/Android test.
 - **The browser smoke uses a mock API.** `scripts/webui-browser-smoke.mjs`
   starts `createMockAppServer`; it does not exercise a live Sandkasten API,

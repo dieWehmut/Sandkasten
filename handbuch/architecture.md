@@ -12,8 +12,9 @@ The repository uses German directory names for component ownership:
 - `werkzeug/`: local developer scripts.
 - `pruefung/`: fixtures and integration/security test material.
 - `beispiele/`: sample projects and clients.
-- `apps/`: client applications sharing one layout: `apps/web` (Vue workbench),
-  `apps/cli` (Node command-line client), `apps/desktop` (Electron shell).
+- `apps/`: client applications sharing one repository layout: `apps/web` (Vue
+  workbench), `apps/cli` (Node command-line client), `apps/desktop` (Electron
+  shell), and `apps/mobile` (Capacitor Android client).
 
 The optional browser client is a Vue 3/TypeScript application under
 `apps/web/src/`. Vite emits the deployment boundary under `apps/web/dist/` as exactly

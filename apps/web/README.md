@@ -11,8 +11,8 @@ Above 1200 px the workbench renders an editor-first layout: an activity bar
 (explorer, recent runs, inspector, settings), a sidebar with the workspace
 file tree and recent runs, open-file tabs, a CodeMirror editor, a bottom output
 panel, and a status bar. Narrower windows fall back to the single-column
-layout with history and inspector sheets, and open settings from the floating
-entry at the bottom-right, since they have no activity bar.
+layout with search, history, and inspector sheets, and open settings from the
+floating entry at the bottom-right, since they have no activity bar.
 
 Chrome geometry follows the measured VS Code workbench numbers: a 48 px
 activity lane whose items are 48 px squares marked with a 2 px lane border on
@@ -167,10 +167,11 @@ Three execution backends share one output surface:
 
 Keyboard: `Ctrl+S` save, `Ctrl+Enter` run, `Ctrl+N` new file, `Ctrl+W` close
 editor, `Ctrl+,` open settings, `Ctrl+O` open a folder (desktop), `Ctrl+B` toggle
-sidebar, `Ctrl+J` toggle the output panel, `Ctrl+P`
-open a file from the palette, `Ctrl+Shift+P` run a command from it, and `Ctrl+F`
-open the editor's find widget — a floating VS Code-style widget with the match
-counter, the `Aa` / `ab` / `.*` switches, and an expandable replace row.
+sidebar, `Ctrl+J` toggle the output panel, `Ctrl+P` open a file from the
+palette, `Ctrl+Shift+P` run a command from it, `Ctrl+Shift+F` search the opened
+workspace, and `Ctrl+F` open the editor's find widget — a floating VS Code-style
+widget with the match counter, the `Aa` / `ab` / `.*` switches, and an
+expandable replace row.
 Every shortcut the palette prints is bound, and the actions that live on the view
 title rows (refresh files, collapse folders, clear the run history, delete the
 active file, maximize the panel) are palette commands as well, so nothing is
@@ -317,7 +318,7 @@ Validate a clean deterministic build and the committed payload with:
 ```sh
 cd apps/web
 node --test tests/build-contract.test.mjs
-cd ..
+cd ../..
 bash scripts/webui-build-test.sh --test
 ```
 
