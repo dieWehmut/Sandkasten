@@ -402,8 +402,37 @@ function revealInExplorer(path: string): void {
   revealRequest.value = { path, token: revealToken };
 }
 
-function closeFile(path: string): void {
-  workspace.closeFile(path);
+async function closeFile(path: string): Promise<void> {
+  await closeFilesNow([path]);
+}
+
+async function closeFilesNow(paths: readonly string[]): Promise<void> {
+  const openPaths = workspace.openPaths();
+  const closing = new Set(paths);
+  const existing = openPaths.filter((path) => closing.has(path));
+  if (!existing.length) return;
+
+  const active = workspace.activePath.value;
+  const activeIndex = openPaths.indexOf(active);
+  const nextPath = closing.has(active)
+    ? openPaths.slice(activeIndex + 1).find((path) => !closing.has(path))
+      ?? [...openPaths.slice(0, activeIndex)].reverse().find((path) => !closing.has(path))
+      ?? ''
+    : active;
+  for (const path of existing) workspace.closeFile(path);
+
+  await nextTick();
+  const nextTab = focusTab(nextPath);
+  const fallback = document.querySelector<HTMLElement>('[data-testid="editor-welcome"]')
+    ?? document.querySelector<HTMLElement>('[data-testid="source-editor"] .cm-content')
+    ?? document.querySelector<HTMLElement>('[data-action="quick-open"]');
+  (nextTab ?? fallback)?.focus();
+}
+
+function focusTab(path: string): HTMLElement | null {
+  if (!path) return null;
+  const tabs = document.querySelectorAll<HTMLElement>('[data-testid="editor-tabs"] [role="tab"]');
+  return Array.from(tabs).find((tab) => tab.dataset.action === `ide-tab-${path}`) ?? null;
 }
 
 // The tab menu's bulk closes arrive as one list. A clean buffer closes straight
@@ -415,7 +444,7 @@ function closeFiles(paths: string[]): void {
   const dirty = new Set(workspace.files.value.filter((file) => file.dirty).map((file) => file.path));
   const clean = paths.filter((path) => !dirty.has(path));
   const ask = paths.filter((path) => dirty.has(path));
-  for (const path of clean) workspace.closeFile(path);
+  void closeFilesNow(clean);
   if (!ask.length) return;
   closeQueue.value = ask.slice(1);
   pendingClose.value = ask[0];
@@ -506,12 +535,13 @@ function closeActiveFile(): void {
     pendingClose.value = path;
     return;
   }
-  workspace.closeFile(path);
+  void closeFile(path);
 }
 
 function discardAndClose(): void {
-  if (pendingClose.value) workspace.closeFile(pendingClose.value);
+  const path = pendingClose.value;
   pendingClose.value = '';
+  if (path) void closeFile(path);
   // A bulk close asks about each unsaved buffer in turn.
   const [next, ...rest] = closeQueue.value;
   closeQueue.value = rest;

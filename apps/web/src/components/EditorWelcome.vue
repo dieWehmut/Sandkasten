@@ -31,7 +31,7 @@ const hint = computed(() => t('ide.welcome.hint').replaceAll('{modifier}', modif
 </script>
 
 <template>
-  <section class="editor-welcome" data-testid="editor-welcome" :aria-label="t('ide.welcome.label')">
+  <section class="editor-welcome" data-testid="editor-welcome" tabindex="-1" :aria-label="t('ide.welcome.label')">
     <div class="editor-welcome__grid">
       <header class="editor-welcome__header">
         <img class="editor-welcome__mark" :src="brandMark" alt="" aria-hidden="true" draggable="false" />
