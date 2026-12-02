@@ -180,12 +180,12 @@ public class CompactSearchWebViewTest {
         }
 
         private void handle(Socket socket) throws Exception {
-            InputStream input = socket.getInputStream();
-            String requestLine = readRequestLine(input);
+            InputStream requestInput = socket.getInputStream();
+            String requestLine = readRequestLine(requestInput);
             if (requestLine.isEmpty()) return;
             // Consume every request header before closing the connection. Leaving
             // unread bytes can make the socket reset and discard the response.
-            while (!readRequestLine(input).isEmpty()) {
+            while (!readRequestLine(requestInput).isEmpty()) {
                 // Static fixture requests have no body.
             }
             String target = requestLine.split(" ")[1];
