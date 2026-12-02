@@ -50,6 +50,21 @@ else
   missing_check "$ROOT/werkzeug/tests/run-installer-suites.sh"
 fi
 
+if [[ -f "$ROOT/scripts/dependency-audit-gate.mjs" ]]; then
+  if command -v node >/dev/null 2>&1; then
+    run_or_fail "Dependency audit gate script tests" node --test "$ROOT/scripts/tests/dependency-audit-gate.test.mjs"
+  else
+    missing node "Install Node.js 22.18+ to test the production dependency audit gate."
+  fi
+  if command -v npm >/dev/null 2>&1; then
+    run_or_fail "Production dependency audit (Web, Desktop, Mobile)" node "$ROOT/scripts/dependency-audit-gate.mjs"
+  else
+    missing npm "Install Node.js 22.18+ to audit production dependencies."
+  fi
+else
+  missing_check "$ROOT/scripts/dependency-audit-gate.mjs"
+fi
+
 if [[ -f "$ROOT/apps/web/package.json" ]]; then
   if command -v npm >/dev/null 2>&1; then
     run_or_fail "WebUI dependency install" bash -c 'cd "$1" && npm ci' bash "$ROOT/apps/web"
