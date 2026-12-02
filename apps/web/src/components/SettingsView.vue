@@ -4,7 +4,7 @@ import { ArrowLeft, BookOpen, Clock, Code, ExternalLink, Files, Info, Palette, R
 import type { AppearanceColor, AppearanceColors } from '../composables/useAppearance';
 import type { Theme, ThemePreference } from '../composables/useTheme';
 import type { ConnectionState } from '../composables/useRunner';
-import type { Locale, Translator } from '../i18n/locale';
+import { DEFAULT_LOCALE, type Locale, type Translator } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
 import { DEFAULT_EDITOR_SETTINGS, DEFAULT_FILE_SETTINGS, DEFAULT_WORKBENCH_SETTINGS, normalizeUserSettings, type EditorSettings, type FileSettings, type UserSettings, type WorkbenchSettings } from '../state/editorSettings';
 import { DEFAULT_COLOR_SCHEME, colorSchemeOptions, type ColorScheme } from '../theme/colorScheme';
@@ -19,7 +19,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   back: []; changeTheme: [value: ThemePreference]; changeColor: [key: AppearanceColor, value: string];
-  resetColors: []; changeColorScheme: [value: ColorScheme]; changeLocale: [value: Locale];
+  resetColors: []; resetColor: [key: AppearanceColor]; changeColorScheme: [value: ColorScheme]; changeLocale: [value: Locale];
   changeEditorSetting: [key: keyof EditorSettings, value: EditorSettings[keyof EditorSettings]];
   changeFileSetting: [key: keyof FileSettings, value: FileSettings[keyof FileSettings]];
   changeWorkbenchSetting: [key: keyof WorkbenchSettings, value: boolean];
@@ -141,6 +141,15 @@ function changeColor(key: AppearanceColor, value: string): void {
   drafts.value[key] = value;
   if (validColor(value)) emit('changeColor', key, value.toLowerCase());
 }
+function resetThemePreference(): void {
+  emit('changeTheme', 'system');
+}
+function resetColorScheme(): void {
+  emit('changeColorScheme', DEFAULT_COLOR_SCHEME);
+}
+function resetLanguage(): void {
+  emit('changeLocale', DEFAULT_LOCALE);
+}
 function changePreference(item: PreferenceRow, value: number | boolean | string): void {
   if (item.group === 'editor') emit('changeEditorSetting', item.key as keyof EditorSettings, value as number | boolean);
   else if (item.group === 'files') emit('changeFileSetting', item.key as keyof FileSettings, value as FileSettings[keyof FileSettings]);
@@ -206,6 +215,7 @@ onMounted(() => heading.value?.focus());
           <h2 v-if="searching" class="settings-group-title">{{ t(`settings.${section.id}`) }}</h2>
           <template v-if="section.id === 'appearance'">
             <fieldset v-if="matches(['settings.theme', 'settings.system', 'settings.light', 'settings.dark'], preference !== 'system', 'workbench.colorTheme', 'appearance')" class="settings-theme-picker"><legend>{{ t('settings.theme') }}</legend>
+              <button v-if="preference !== 'system'" type="button" class="settings-reset-setting settings-theme-reset" data-reset-setting="workbench.colorTheme" :title="t('settings.resetSetting')" :aria-label="`${t('settings.resetSetting')}: ${t('settings.theme')}`" @click="resetThemePreference"><RotateCcw :size="14" aria-hidden="true" /></button>
               <div class="settings-theme-options">
                 <button v-for="mode in modes" :key="mode" type="button" :data-theme-choice="mode" :data-action="`theme-${mode}`" :aria-pressed="preference === mode" @click="emit('changeTheme', mode)">
                   <span class="settings-theme-preview" :class="`settings-theme-preview--${mode}`" aria-hidden="true"><span class="settings-theme-preview__toolbar" /><span class="settings-theme-preview__window"><i /><i /><i /></span><span v-if="mode === 'system'" class="settings-theme-preview__split" /></span><span>{{ t(`settings.${mode}`) }}</span>
@@ -214,13 +224,13 @@ onMounted(() => heading.value?.focus());
             </fieldset>
             <section v-if="existingCount('appearance') > Number(matches(['settings.theme', 'settings.system', 'settings.light', 'settings.dark'], preference !== 'system', 'workbench.colorTheme', 'appearance'))" class="settings-card" :aria-label="t('settings.colors')">
               <header class="settings-card__header"><div><h2>{{ t(theme === 'light' ? 'settings.lightColors' : 'settings.darkColors') }}</h2><p>{{ t('settings.perTheme') }}</p></div><button type="button" class="settings-text-button" data-action="reset-colors" @click="emit('resetColors')">{{ t('settings.reset') }}</button></header>
-              <div v-if="matches(['header.colorScheme'], colorScheme !== DEFAULT_COLOR_SCHEME, 'workbench.colorScheme', 'appearance')" class="settings-row" :class="{ 'settings-row--modified': colorScheme !== DEFAULT_COLOR_SCHEME }"><span :id="'settings-color-scheme-label'">{{ t('header.colorScheme') }}</span><DropdownSelect :model-value="colorScheme" :options="colorSchemeDropdown" :label="t('header.colorScheme')" data-testid="settings-color-scheme" @update:model-value="emit('changeColorScheme', $event as ColorScheme)" /></div>
-              <template v-for="key in colorKeys" :key="key"><div v-if="matches([`settings.${key}`], Boolean(customized?.[key]), `workbench.colorCustomizations.${key}`, 'appearance')" class="settings-row" :class="{ 'settings-row--modified': customized?.[key] }"><label :for="`settings-${key}`">{{ t(`settings.${key}`) }}</label><div class="settings-color-control"><input type="color" :value="colors[key]" :aria-label="t(`settings.${key}`)" @input="changeColor(key, ($event.target as HTMLInputElement).value)" /><input :id="`settings-${key}`" :data-color="key" :value="drafts[key]" :aria-invalid="!validColor(drafts[key])" :aria-describedby="!validColor(drafts[key]) ? 'settings-color-error' : undefined" spellcheck="false" maxlength="7" @input="changeColor(key, ($event.target as HTMLInputElement).value)" /></div></div></template>
+              <div v-if="matches(['header.colorScheme'], colorScheme !== DEFAULT_COLOR_SCHEME, 'workbench.colorScheme', 'appearance')" class="settings-row" :class="{ 'settings-row--modified': colorScheme !== DEFAULT_COLOR_SCHEME }"><span :id="'settings-color-scheme-label'">{{ t('header.colorScheme') }}</span><div class="settings-row__actions"><DropdownSelect :model-value="colorScheme" :options="colorSchemeDropdown" :label="t('header.colorScheme')" data-testid="settings-color-scheme" @update:model-value="emit('changeColorScheme', $event as ColorScheme)" /><button v-if="colorScheme !== DEFAULT_COLOR_SCHEME" type="button" class="settings-reset-setting" data-reset-setting="workbench.colorScheme" :title="t('settings.resetSetting')" :aria-label="`${t('settings.resetSetting')}: ${t('header.colorScheme')}`" @click="resetColorScheme"><RotateCcw :size="14" aria-hidden="true" /></button></div></div>
+              <template v-for="key in colorKeys" :key="key"><div v-if="matches([`settings.${key}`], Boolean(customized?.[key]), `workbench.colorCustomizations.${key}`, 'appearance')" class="settings-row" :class="{ 'settings-row--modified': customized?.[key] }"><label :for="`settings-${key}`">{{ t(`settings.${key}`) }}</label><div class="settings-row__actions"><div class="settings-color-control"><input type="color" :value="colors[key]" :aria-label="t(`settings.${key}`)" @input="changeColor(key, ($event.target as HTMLInputElement).value)" /><input :id="`settings-${key}`" :data-color="key" :value="drafts[key]" :aria-invalid="!validColor(drafts[key])" :aria-describedby="!validColor(drafts[key]) ? 'settings-color-error' : undefined" spellcheck="false" maxlength="7" @input="changeColor(key, ($event.target as HTMLInputElement).value)" /></div><button v-if="customized?.[key]" type="button" class="settings-reset-setting" :data-reset-setting="`workbench.colorCustomizations.${key}`" :title="t('settings.resetSetting')" :aria-label="`${t('settings.resetSetting')}: ${t(`settings.${key}`)}`" @click="emit('resetColor', key)"><RotateCcw :size="14" aria-hidden="true" /></button></div></div></template>
               <p v-if="colorKeys.some((key) => !validColor(drafts[key]))" id="settings-color-error" class="settings-error" role="alert">{{ t('settings.invalidColor') }}</p><p class="settings-card__note">{{ t('settings.contrast') }}</p>
             </section>
           </template>
           <section v-if="section.id === 'general'" class="settings-card">
-            <div v-if="matches(['locale.label'], locale !== 'en', 'workbench.language', 'general')" class="settings-row" :class="{ 'settings-row--modified': locale !== 'en' }"><span>{{ t('locale.label') }}</span><LocaleSwitcher :locale="locale" :t="t" @change="emit('changeLocale', $event)" /></div>
+            <div v-if="matches(['locale.label'], locale !== DEFAULT_LOCALE, 'workbench.language', 'general')" class="settings-row" :class="{ 'settings-row--modified': locale !== DEFAULT_LOCALE }"><span>{{ t('locale.label') }}</span><div class="settings-row__actions"><LocaleSwitcher :locale="locale" :t="t" @change="emit('changeLocale', $event)" /><button v-if="locale !== DEFAULT_LOCALE" type="button" class="settings-reset-setting" data-reset-setting="workbench.language" :title="t('settings.resetSetting')" :aria-label="`${t('settings.resetSetting')}: ${t('locale.label')}`" @click="resetLanguage"><RotateCcw :size="14" aria-hidden="true" /></button></div></div>
             <button v-if="matches(['setup.guide'], false, '', 'general')" class="settings-link-row" type="button" data-action="open-setup-guide" data-testid="settings-open-setup" @click="emit('openSetup')"><BookOpen :size="19" aria-hidden="true" />{{ t('setup.guide') }}<span aria-hidden="true">→</span></button>
             <button v-if="matches(['header.github'], false, '', 'general')" class="settings-link-row" type="button" data-action="open-github" @click="emit('openGithub')"><ExternalLink :size="19" aria-hidden="true" />{{ t('header.github') }}<span aria-hidden="true">↗</span></button>
           </section>

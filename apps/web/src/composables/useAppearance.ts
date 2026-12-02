@@ -139,6 +139,14 @@ export function useAppearance(theme: Readonly<Ref<Theme>>, scheme: Readonly<Ref<
     overrides.value[theme.value] = { ...overrides.value[theme.value], [key]: value.toLowerCase() };
     persist(); return true;
   }
+  function resetColor(key: AppearanceColor): boolean {
+    if (!colorKeys.includes(key)) return false;
+    const next = { ...overrides.value[theme.value] };
+    delete next[key];
+    overrides.value[theme.value] = next;
+    persist();
+    return true;
+  }
   function resetColors(): void { overrides.value[theme.value] = {}; persist(); }
   const dispose = watch([theme, scheme, overrides], apply, { deep: true, immediate: true, flush: 'sync' });
   // Which of the three colors the user has overridden for the active theme, so a
@@ -151,5 +159,5 @@ export function useAppearance(theme: Readonly<Ref<Theme>>, scheme: Readonly<Ref<
       foreground: 'foreground' in overridesForTheme,
     };
   });
-  return { colors, customized, setColor, resetColors, dispose };
+  return { colors, customized, setColor, resetColor, resetColors, dispose };
 }
