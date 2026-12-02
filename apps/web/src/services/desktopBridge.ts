@@ -217,12 +217,40 @@ export interface DesktopBridge {
   terminal?: TerminalBridge;
 }
 
+const requiredWorkspaceMethods = [
+  'openFolder',
+  'root',
+  'list',
+  'read',
+  'write',
+  'create',
+  'createFolder',
+  'remove',
+  'search',
+  'status',
+  'stage',
+  'commit',
+] as const;
+
+const requiredRunnerMethods = ['detect', 'run', 'stop'] as const;
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function hasMethods(value: unknown, methods: readonly string[]): boolean {
+  return isObject(value) && methods.every((method) => typeof value[method] === 'function');
+}
+
 export function desktopBridge(): DesktopBridge | undefined {
   if (typeof window === 'undefined') return undefined;
-  const candidate = (window as unknown as { sandkastenDesktop?: Partial<DesktopBridge> }).sandkastenDesktop;
-  if (!candidate || typeof candidate !== 'object') return undefined;
-  if (!candidate.workspace || !candidate.runner) return undefined;
-  return candidate as DesktopBridge;
+  const candidate = (window as unknown as { sandkastenDesktop?: unknown }).sandkastenDesktop;
+  if (!isObject(candidate)) return undefined;
+  if (typeof candidate.platform !== 'string' || !isObject(candidate.versions)) return undefined;
+  if (!hasMethods(candidate.workspace, requiredWorkspaceMethods)) return undefined;
+  if (!hasMethods(candidate.runner, requiredRunnerMethods)) return undefined;
+  if (typeof candidate.onMenuCommand !== 'function') return undefined;
+  return candidate as unknown as DesktopBridge;
 }
 
 export function isDesktopRuntime(): boolean {
