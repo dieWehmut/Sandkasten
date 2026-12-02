@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { lstat, mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -165,6 +165,74 @@ test('file and folder operations reject directory symlinks that escape the works
 
   assert.equal(await readFile(path.join(outside, 'secret.txt'), 'utf8'), 'outside secret');
   assert.deepEqual(await readdir(outside), ['secret.txt'], 'no files or folders are created outside the workspace');
+});
+
+test('a bound workspace rejects a root replaced by a directory symlink', async (t) => {
+  const parent = await temporaryDirectory('sandkasten-root-rebind-');
+  const root = path.join(parent, 'workspace');
+  const moved = path.join(parent, 'workspace-original');
+  const outside = path.join(parent, 'outside');
+  t.after(() => rm(parent, { recursive: true, force: true }));
+  await mkdir(root);
+  await mkdir(outside);
+  await writeFile(path.join(outside, 'secret.txt'), 'outside secret');
+  await writeFile(path.join(outside, 'removable.txt'), 'outside removable');
+
+  const session = createWorkspaceSession();
+  await session.setRoot(root);
+  const boundRoot = session.canonicalRoot;
+  assert.ok(boundRoot, 'opening a workspace must retain its canonical root identity');
+
+  await rename(root, moved);
+  if (!(await createTestSymlink(t, outside, root, process.platform === 'win32' ? 'junction' : 'dir'))) return;
+
+  await assert.rejects(() => readWorkspaceFile(boundRoot, 'secret.txt'), /workspace root changed/i);
+  await assert.rejects(() => writeWorkspaceFile(boundRoot, 'secret.txt', 'overwritten'), /workspace root changed/i);
+  await assert.rejects(() => createWorkspaceFile(boundRoot, 'created.txt', 'created'), /workspace root changed/i);
+  await assert.rejects(() => createWorkspaceFolder(boundRoot, 'created-folder'), /workspace root changed/i);
+  await assert.rejects(() => deleteWorkspaceFile(boundRoot, 'removable.txt'), /workspace root changed/i);
+
+  assert.equal(await readFile(path.join(outside, 'secret.txt'), 'utf8'), 'outside secret');
+  assert.equal(await readFile(path.join(outside, 'removable.txt'), 'utf8'), 'outside removable');
+  assert.deepEqual((await readdir(outside)).sort(), ['removable.txt', 'secret.txt']);
+});
+
+test('a bound workspace rejects a different directory at the opened root path', async (t) => {
+  const parent = await temporaryDirectory('sandkasten-root-identity-');
+  const root = path.join(parent, 'workspace');
+  const moved = path.join(parent, 'workspace-original');
+  t.after(() => rm(parent, { recursive: true, force: true }));
+  await mkdir(root);
+
+  const session = createWorkspaceSession();
+  await session.setRoot(root);
+  const boundRoot = session.canonicalRoot;
+
+  await rename(root, moved);
+  await mkdir(root);
+  await writeFile(path.join(root, 'replacement.txt'), 'replacement');
+
+  await assert.rejects(() => readWorkspaceFile(boundRoot, 'replacement.txt'), /workspace root changed/i);
+  await assert.rejects(() => writeWorkspaceFile(boundRoot, 'replacement.txt', 'overwritten'), /workspace root changed/i);
+  await assert.rejects(() => deleteWorkspaceFile(boundRoot, 'replacement.txt'), /workspace root changed/i);
+  assert.equal(await readFile(path.join(root, 'replacement.txt'), 'utf8'), 'replacement');
+});
+
+test('a bound workspace still performs normal operations inside its canonical root', async (t) => {
+  const root = await temporaryDirectory('sandkasten-bound-root-');
+  t.after(() => rm(root, { recursive: true, force: true }));
+
+  const session = createWorkspaceSession();
+  await session.setRoot(root);
+  const boundRoot = session.canonicalRoot;
+
+  await createWorkspaceFolder(boundRoot, 'pkg');
+  await createWorkspaceFile(boundRoot, 'pkg/main.py', 'print("one")\n');
+  assert.equal(await readWorkspaceFile(boundRoot, 'pkg/main.py'), 'print("one")\n');
+  await writeWorkspaceFile(boundRoot, 'pkg/main.py', 'print("two")\n');
+  assert.equal(await readWorkspaceFile(boundRoot, 'pkg/main.py'), 'print("two")\n');
+  await deleteWorkspaceFile(boundRoot, 'pkg/main.py');
+  assert.equal(await lstat(path.join(root, 'pkg/main.py')).catch(() => null), null);
 });
 
 test('a workspace session remembers and restores the opened folder', async (t) => {

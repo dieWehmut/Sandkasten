@@ -67,6 +67,15 @@ function requireRoot(session) {
   return root;
 }
 
+// File operations use the identity captured when the folder was opened. The
+// plain root path remains available for display and for consumers that resolve
+// the path themselves, but it cannot be used as a filesystem capability here.
+function requireCanonicalRoot(session) {
+  const root = session.canonicalRoot;
+  if (!root) throw new Error('Open a workspace folder before using the local workspace.');
+  return root;
+}
+
 export async function resolveInitialWorkspace(session, environment = process.env) {
   const requested = environment.SANDKASTEN_WORKSPACE_ROOT;
   if (typeof requested === 'string' && requested.trim() !== '') {
@@ -159,23 +168,23 @@ export function registerDesktopIpc({ ipcMain, dialog, runner, isolated, session,
   });
 
   ipcMain.handle(IPC_CHANNELS.workspaceRead, async (_event, relativePath) => (
-    readWorkspaceFile(requireRoot(session), assertString(relativePath, 'path'))
+    readWorkspaceFile(requireCanonicalRoot(session), assertString(relativePath, 'path'))
   ));
 
   ipcMain.handle(IPC_CHANNELS.workspaceWrite, async (_event, relativePath, content) => (
-    writeWorkspaceFile(requireRoot(session), assertString(relativePath, 'path'), assertString(content, 'content', { allowEmpty: true }))
+    writeWorkspaceFile(requireCanonicalRoot(session), assertString(relativePath, 'path'), assertString(content, 'content', { allowEmpty: true }))
   ));
 
   ipcMain.handle(IPC_CHANNELS.workspaceCreate, async (_event, relativePath, content = '') => (
-    createWorkspaceFile(requireRoot(session), assertString(relativePath, 'path'), assertString(content, 'content', { allowEmpty: true }))
+    createWorkspaceFile(requireCanonicalRoot(session), assertString(relativePath, 'path'), assertString(content, 'content', { allowEmpty: true }))
   ));
 
   ipcMain.handle(IPC_CHANNELS.workspaceCreateFolder, async (_event, relativePath) => (
-    createWorkspaceFolder(requireRoot(session), assertString(relativePath, 'path'))
+    createWorkspaceFolder(requireCanonicalRoot(session), assertString(relativePath, 'path'))
   ));
 
   ipcMain.handle(IPC_CHANNELS.workspaceRemove, async (_event, relativePath) => (
-    deleteWorkspaceFile(requireRoot(session), assertString(relativePath, 'path'))
+    deleteWorkspaceFile(requireCanonicalRoot(session), assertString(relativePath, 'path'))
   ));
 
   // The renderer names the query and whether it wants case sensitivity; the

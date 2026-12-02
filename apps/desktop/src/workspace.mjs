@@ -26,6 +26,8 @@ export const MAX_TREE_ENTRIES = 2000;
 export const MAX_TREE_DEPTH = 6;
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 
+const CANONICAL_ROOT = Symbol('canonicalRoot');
+
 export function normalizeRelativePath(input) {
   if (typeof input !== 'string' || input.trim() === '') {
     throw new Error('a workspace file path is required');
@@ -42,11 +44,8 @@ export function normalizeRelativePath(input) {
 }
 
 export function resolveInsideRoot(root, relativePath) {
-  if (typeof root !== 'string' || root.trim() === '') {
-    throw new Error('open a workspace folder first');
-  }
   const normalized = normalizeRelativePath(relativePath);
-  const resolvedRoot = path.resolve(root);
+  const resolvedRoot = workspaceRootPath(root);
   const resolved = path.resolve(resolvedRoot, normalized);
   if (!isInsideRoot(resolvedRoot, resolved) || resolved === resolvedRoot) {
     throw new Error('workspace paths must stay inside the opened folder');
@@ -55,6 +54,61 @@ export function resolveInsideRoot(root, relativePath) {
 }
 
 const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
+
+function workspaceRootPath(root) {
+  if (typeof root === 'string' && root.trim() !== '') return path.resolve(root);
+  if (root?.[CANONICAL_ROOT] === true && typeof root.path === 'string') return root.path;
+  throw new Error('open a workspace folder first');
+}
+
+function sameDirectoryIdentity(left, right) {
+  return Boolean(right?.isDirectory())
+    && left.dev === right.dev
+    && left.ino === right.ino
+    && left.birthtimeNs === right.birthtimeNs;
+}
+
+function workspaceRootChangedError() {
+  const error = new Error('workspace root changed since it was opened');
+  error.code = 'WORKSPACE_ROOT_CHANGED';
+  return error;
+}
+
+async function bindWorkspaceRoot(root) {
+  if (typeof root !== 'string' || root.trim() === '') throw new Error('a workspace folder is required');
+  const selected = path.resolve(root);
+  const selectedInfo = await stat(selected, { bigint: true }).catch(() => null);
+  if (!selectedInfo?.isDirectory()) throw new Error(`workspace folder not found: ${root}`);
+  const canonicalPath = await realpath(selected).catch(() => null);
+  if (!canonicalPath) throw new Error(`workspace folder not found: ${root}`);
+  const canonicalInfo = await stat(canonicalPath, { bigint: true }).catch(() => null);
+  if (!sameDirectoryIdentity(selectedInfo, canonicalInfo)) throw workspaceRootChangedError();
+  return Object.freeze({
+    [CANONICAL_ROOT]: true,
+    path: canonicalPath,
+    dev: canonicalInfo.dev,
+    ino: canonicalInfo.ino,
+    birthtimeNs: canonicalInfo.birthtimeNs,
+  });
+}
+
+// A root binding is an identity, not a promise that whatever currently occupies
+// the opened path is still the folder the user selected. Re-check both the path
+// entry and its canonical target before every path-based filesystem operation.
+async function verifyWorkspaceRoot(root) {
+  if (typeof root === 'string') {
+    if (root.trim() === '') throw new Error('open a workspace folder first');
+    return realpath(path.resolve(root)).catch(() => {
+      throw new Error(`workspace folder not found: ${root}`);
+    });
+  }
+  workspaceRootPath(root);
+  const info = await lstat(root.path, { bigint: true }).catch(() => null);
+  if (!sameDirectoryIdentity(root, info)) throw workspaceRootChangedError();
+  const canonicalPath = await realpath(root.path).catch(() => null);
+  if (canonicalPath !== root.path) throw workspaceRootChangedError();
+  return canonicalPath;
+}
 
 function isInsideRoot(root, candidate) {
   const relative = path.relative(root, candidate);
@@ -72,11 +126,9 @@ function symbolicLinkError(error) {
 async function assertSafeWorkspacePath(root, relativePath, { allowMissing = false } = {}) {
   const normalized = normalizeRelativePath(relativePath);
   const absolute = resolveInsideRoot(root, relativePath);
-  const canonicalRoot = await realpath(path.resolve(root)).catch(() => {
-    throw new Error(`workspace folder not found: ${root}`);
-  });
+  const canonicalRoot = await verifyWorkspaceRoot(root);
   const segments = normalized.split('/');
-  let current = path.resolve(root);
+  let current = workspaceRootPath(root);
   for (const segment of segments) {
     current = path.join(current, segment);
     let info;
@@ -109,10 +161,7 @@ async function openWorkspaceFile(root, relativePath, flags) {
   try {
     const info = await handle.stat();
     if (!info.isFile()) throw new Error(`workspace file not found: ${relativePath}`);
-    const canonicalRoot = await realpath(root);
-    const canonicalPath = await realpath(absolute);
-    if (!isInsideRoot(canonicalRoot, canonicalPath)) throw new Error('workspace paths must stay inside the opened folder');
-    if ((await lstat(absolute)).isSymbolicLink()) throw symbolicLinkError();
+    await assertSafeWorkspacePath(root, normalized);
     return { handle, normalized };
   } catch (error) {
     await handle.close();
@@ -300,6 +349,7 @@ export async function deleteWorkspaceFile(root, relativePath) {
 // workspace on the next launch.
 export function createWorkspaceSession({ storeFile } = {}) {
   let root;
+  let canonicalRoot;
 
   function current() {
     return root ? { path: root, name: path.basename(root) } : null;
@@ -316,17 +366,19 @@ export function createWorkspaceSession({ storeFile } = {}) {
     get root() {
       return root;
     },
+    get canonicalRoot() {
+      return canonicalRoot;
+    },
     async setRoot(next) {
-      if (typeof next !== 'string' || next.trim() === '') throw new Error('a workspace folder is required');
-      const resolved = path.resolve(next);
-      const info = await stat(resolved).catch(() => null);
-      if (!info?.isDirectory()) throw new Error(`workspace folder not found: ${next}`);
-      root = resolved;
+      const binding = await bindWorkspaceRoot(next);
+      root = binding.path;
+      canonicalRoot = binding;
       await persist();
       return current();
     },
     async clear() {
       root = undefined;
+      canonicalRoot = undefined;
       await persist();
       return null;
     },
@@ -336,9 +388,10 @@ export function createWorkspaceSession({ storeFile } = {}) {
       try {
         const parsed = JSON.parse(raw);
         if (typeof parsed?.root !== 'string') return null;
-        const info = await stat(parsed.root).catch(() => null);
-        if (!info?.isDirectory()) return null;
-        root = path.resolve(parsed.root);
+        const binding = await bindWorkspaceRoot(parsed.root).catch(() => null);
+        if (!binding) return null;
+        root = binding.path;
+        canonicalRoot = binding;
       } catch {
         return null;
       }

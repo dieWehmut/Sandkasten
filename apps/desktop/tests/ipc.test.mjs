@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -79,6 +79,39 @@ test('workspace IPC requires an opened folder and confines every path', async (t
   assert.equal((await ipcMain.invoke(IPC_CHANNELS.workspaceSearch, { query: 'NEEDLE', caseSensitive: true })).fileCount, 0);
   await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceSearch, { query: '  ' }), /query/i);
   await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceSearch, {}), /query/i);
+});
+
+test('workspace IPC rejects file operations after the opened root is rebound', async (t) => {
+  const { root, ipcMain, session } = await harness(t);
+  const moved = `${root}-original`;
+  const outside = `${root}-outside`;
+  t.after(() => rm(moved, { recursive: true, force: true }));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  await mkdir(outside);
+  await writeFile(path.join(outside, 'secret.txt'), 'outside secret');
+  await writeFile(path.join(outside, 'removable.txt'), 'outside removable');
+  await session.setRoot(root);
+
+  await rename(root, moved);
+  try {
+    await symlink(outside, root, process.platform === 'win32' ? 'junction' : 'dir');
+  } catch (error) {
+    if (process.platform === 'win32' && ['EPERM', 'EACCES'].includes(error?.code)) {
+      t.skip(`creating directory links requires additional Windows privileges: ${error.code}`);
+      return;
+    }
+    throw error;
+  }
+
+  await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceRead, 'secret.txt'), /workspace root changed/i);
+  await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceWrite, 'secret.txt', 'overwritten'), /workspace root changed/i);
+  await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceCreate, 'created.txt', 'created'), /workspace root changed/i);
+  await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceCreateFolder, 'created-folder'), /workspace root changed/i);
+  await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceRemove, 'removable.txt'), /workspace root changed/i);
+
+  assert.equal(await readFile(path.join(outside, 'secret.txt'), 'utf8'), 'outside secret');
+  assert.equal(await readFile(path.join(outside, 'removable.txt'), 'utf8'), 'outside removable');
+  assert.deepEqual((await readdir(outside)).sort(), ['removable.txt', 'secret.txt']);
 });
 
 test('source control IPC reports the repository and refuses anything outside the root', async (t) => {
