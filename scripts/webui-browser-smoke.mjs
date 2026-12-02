@@ -130,7 +130,7 @@ export function createPlaywrightSetupDriver(page, viewportName, options = {}) {
       return page.locator(selector).click();
     },
     reload() {
-      return page.reload({ waitUntil: 'domcontentloaded' });
+      return page.reload({ waitUntil: 'networkidle' });
     },
     waitForLocale(locale) {
       return page.waitForFunction((expectedLocale) => document.documentElement.lang === expectedLocale, locale);

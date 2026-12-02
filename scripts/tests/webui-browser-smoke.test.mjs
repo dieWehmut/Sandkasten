@@ -252,7 +252,7 @@ test('adapts the setup flow contract to Playwright locators and browser state', 
     ['waitForFunction', { expectedValue: 'install command' }],
     ['evaluate', { storageKey: 'seen', expectedValue: 'true' }],
     ['overflow', 'mobile setup welcome'],
-    ['reload', { waitUntil: 'domcontentloaded' }],
+    ['reload', { waitUntil: 'networkidle' }],
     ['wait', '[aria-label="编辑器"]', { state: 'visible', timeout: 5000 }],
     ['attribute', '[aria-label="编辑器"]', 'aria-label'],
   ]);
