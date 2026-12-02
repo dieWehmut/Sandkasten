@@ -485,6 +485,102 @@ async function inspectSettingsSurface(page, viewport) {
   return { width: viewport.width, height: viewport.height, name: viewport.name, screenshotPath: screenshot.filePath, theme: nextTheme };
 }
 
+async function inspectEditorMulticursor(browser, appUrl) {
+  async function withEditorPage(source, check) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await context.addInitScript(({ source }) => {
+      window.localStorage.clear();
+      window.localStorage.setItem('sandkasten-install-guide-seen', 'true');
+      window.localStorage.setItem('sandkasten-locale', 'en');
+      window.localStorage.setItem('sandkasten-workspace-v1', JSON.stringify({
+        files: { 'main.py': source },
+        folders: [],
+      }));
+    }, { source });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await page.goto(appUrl, { waitUntil: 'networkidle' });
+    await waitForConnected(page);
+    const editor = page.locator('[aria-label="Editor"] .cm-content');
+    try {
+      await check(page, editor);
+      assert.deepEqual(pageErrors, [], 'multicursor browser check threw a page error');
+    } finally {
+      await context.close();
+    }
+  }
+
+  async function editorPoint(page, lineIndex, charIndex) {
+    return page.evaluate(({ lineIndex, charIndex }) => {
+      const line = document.querySelectorAll('[aria-label="Editor"] .cm-line')[lineIndex];
+      if (!line) throw new Error(`Missing editor line ${lineIndex}`);
+      const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+      let remaining = charIndex;
+      let node = walker.nextNode();
+      while (node && remaining >= node.textContent.length) {
+        remaining -= node.textContent.length;
+        node = walker.nextNode();
+      }
+      if (!node) throw new Error(`Missing editor character ${lineIndex}:${charIndex}`);
+      const range = document.createRange();
+      range.setStart(node, Math.min(remaining, Math.max(0, node.textContent.length - 1)));
+      range.setEnd(node, Math.min(remaining + 1, node.textContent.length));
+      const rect = range.getBoundingClientRect();
+      return { x: rect.left + Math.max(1, rect.width / 2), y: rect.top + rect.height / 2 };
+    }, { lineIndex, charIndex });
+  }
+
+  async function lineTexts(editor) {
+    return editor.locator('.cm-line').evaluateAll((lines) => lines.map((line) => line.textContent ?? ''));
+  }
+
+  await withEditorPage('alpha=1\nbravo=2\ncharlie=3\n', async (page, editor) => {
+    const first = await editorPoint(page, 0, 2);
+    const second = await editorPoint(page, 2, 2);
+    await page.mouse.click(first.x, first.y);
+    await page.keyboard.down('Alt');
+    assert.equal(await editor.evaluate((element) => element.style.cursor), 'crosshair', 'Alt should expose the column-selection cue');
+    await page.mouse.click(second.x, second.y);
+    await page.waitForFunction(() => document.querySelectorAll('[aria-label="Editor"] .cm-cursor').length === 2);
+    await page.keyboard.up('Alt');
+    assert.notEqual(await editor.evaluate((element) => element.style.cursor), 'crosshair', 'releasing Alt must clear the crosshair');
+    await page.keyboard.type('Q');
+    await page.waitForTimeout(100);
+    const lines = await lineTexts(editor);
+    assert.equal(lines[0], 'alQpha=1', 'Alt-click did not preserve and edit the first cursor line');
+    assert.equal(lines[2], 'chQarlie=3', 'Alt-click did not edit the second cursor line');
+    await assertScreenshot(page, 'editor-multicursor-alt-click', 1440, 900);
+  });
+
+  await withEditorPage('abcdef\nabcdef\nabcdef\n', async (page, editor) => {
+    const start = await editorPoint(page, 0, 1);
+    const end = await editorPoint(page, 2, 4);
+    for (const modifier of ['Control', 'Alt', 'Shift']) await page.keyboard.down(modifier);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 10 });
+    await page.mouse.up();
+    for (const modifier of ['Shift', 'Alt', 'Control']) await page.keyboard.up(modifier);
+    await page.waitForFunction(() => {
+      const count = document.querySelectorAll('[aria-label="Editor"] .cm-cursor').length;
+      return count === 3 || count === 4;
+    }, undefined, { timeout: 2000 });
+    const dragState = await page.evaluate(() => ({
+      cursors: document.querySelectorAll('[aria-label="Editor"] .cm-cursor').length,
+      activeRole: document.activeElement?.getAttribute('role') ?? null,
+      selectionChildren: document.querySelectorAll('[aria-label="Editor"] .cm-selectionBackground').length,
+      lines: Array.from(document.querySelectorAll('[aria-label="Editor"] .cm-line')).map((line) => line.textContent),
+    }));
+    assert.equal(dragState.cursors, 3, `Control+Alt+Shift drag retained an extra cursor: ${JSON.stringify(dragState)}`);
+    await page.keyboard.type('X');
+    await page.waitForTimeout(100);
+    const lines = await lineTexts(editor);
+    assert.deepEqual(lines.slice(0, 3), ['aXef', 'aXef', 'aXef'], 'Control+Alt+Shift drag did not batch-edit exactly the three rectangular ranges');
+    await assertScreenshot(page, 'editor-multicursor-column', 1440, 900);
+  });
+}
+
 async function inspectViewport(browser, appUrl, viewport) {
   const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(appUrl).origin });
@@ -534,6 +630,8 @@ async function main() {
       log('checking ' + viewport.name + ' ' + viewport.width + 'x' + viewport.height);
       results.push(await inspectViewport(browser, app.url, viewport));
     }
+    await inspectEditorMulticursor(browser, app.url);
+    log('checked Alt-click multicursor and Control+Alt+Shift rectangular batch editing');
     // The failure path needs its own server: the sequence above ends in success.
     const failing = await createMockAppServer({
       distDir,

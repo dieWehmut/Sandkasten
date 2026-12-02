@@ -245,8 +245,11 @@ function cursorOf(state: EditorState): { line: number; column: number } {
 
 function editorExtensions(): Extension[] {
   return [
-    // Keep all the ranges created by the default cursor and occurrence commands.
+    // VS Code adds a cursor on Alt-click. Shift is reserved for extending a
+    // rectangular selection, so a shifted drag must not also retain a click
+    // cursor created from the Ctrl modifier.
     EditorState.allowMultipleSelections.of(true),
+    EditorView.clickAddsSelectionRange.of((event) => event.button === 0 && event.altKey && !event.shiftKey),
     drawSelection(),
     rectangularSelection(),
     crosshairCursor(),
