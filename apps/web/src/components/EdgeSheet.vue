@@ -23,6 +23,7 @@ const panel = ref<HTMLElement>();
 const titleId = `edge-sheet-title-${Math.random().toString(36).slice(2)}`;
 const t = useTranslation();
 let returnFocus: HTMLElement | null = null;
+let activePanel: HTMLElement | null = null;
 
 function focusableElements(): HTMLElement[] {
   if (!panel.value) return [];
@@ -45,8 +46,9 @@ function close(): void {
 
 function activate(): void {
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  returnFocus = panel.value
-    ? retainSheetReturnFocus(panel.value, focused)
+  activePanel = panel.value ?? null;
+  returnFocus = activePanel
+    ? retainSheetReturnFocus(activePanel, focused)
     : focused?.isConnected ? focused : null;
   lockBody();
   const firstFocusable = focusableElements()[0];
@@ -58,9 +60,15 @@ function deactivate(): void {
   unlockBody();
   const focusTarget = returnFocus;
   returnFocus = null;
-  if (panel.value) releaseSheetReturnFocus(panel.value);
-  const anotherSheetOpen = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="edge-sheet-panel"]'))
-    .some((element) => element !== panel.value);
+  const closingPanel = panel.value ?? activePanel;
+  activePanel = null;
+  if (closingPanel) releaseSheetReturnFocus(closingPanel);
+  const sheetElements = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="edge-sheet-panel"]'));
+  // `v-if` can clear `panel` before the post-flush watcher runs. Keep the panel
+  // that is closing so a replacement sheet is never mistaken for this one.
+  const anotherSheetOpen = closingPanel
+    ? sheetElements.some((element) => element !== closingPanel)
+    : sheetElements.length > 1;
   if (!anotherSheetOpen && focusTarget?.isConnected) focusTarget.focus();
 }
 
@@ -101,7 +109,10 @@ watch(() => props.open, (open, wasOpen) => {
 
 onBeforeUnmount(() => {
   if (props.open) deactivate();
-  else returnFocus = null;
+  else {
+    returnFocus = null;
+    activePanel = null;
+  }
 });
 </script>
 
