@@ -32,6 +32,8 @@ export function useTerminal(bridge: TerminalBridge) {
   const views = new Map<string, SessionView>();
   let disposed = false;
   let focused = false;
+  let profilesLoaded = false;
+  let profilesRequest: Promise<void> | undefined;
 
   const offData = bridge.onData(({ id, data }) => { views.get(id)?.terminal.write(data); });
   const offExit = bridge.onExit(({ id, exitCode }) => {
@@ -85,11 +87,23 @@ export function useTerminal(bridge: TerminalBridge) {
     for (const view of views.values()) view.terminal.options.theme = terminalTheme();
   }
 
-  async function loadProfiles(): Promise<void> {
-    try {
-      const discovered = await bridge.profiles();
-      if (!disposed) profiles.value = discovered;
-    } catch (cause) { report(cause); }
+  function loadProfiles(): Promise<void> {
+    if (disposed || profilesLoaded) return Promise.resolve();
+    if (profilesRequest) return profilesRequest;
+    profilesRequest = (async () => {
+      try {
+        const discovered = await bridge.profiles();
+        if (!disposed) {
+          profiles.value = discovered;
+          profilesLoaded = true;
+        }
+      } catch (cause) {
+        report(cause);
+      } finally {
+        profilesRequest = undefined;
+      }
+    })();
+    return profilesRequest;
   }
 
   function removeView(id: string): void {
@@ -110,6 +124,10 @@ export function useTerminal(bridge: TerminalBridge) {
     pending.value += 1;
     error.value = '';
     shown.value = true;
+    // Profile discovery is a separate IPC request. Start it only with the first
+    // terminal and let it overlap PTY creation; callers that need the default
+    // profile, such as Remote Explorer, still await loadProfiles() themselves.
+    void loadProfiles();
     let session: TerminalSession | undefined;
     try {
       session = await bridge.create({ profileId, cols: 80, rows: 24 });

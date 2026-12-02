@@ -68,6 +68,18 @@ beforeEach(() => { window.localStorage.clear(); window.localStorage.setItem(SETU
 afterEach(() => { wrapper?.unmount(); wrapper = undefined; delete (window as any).sandkastenDesktop; vi.unstubAllGlobals(); });
 
 describe('desktop terminal panel', () => {
+  test('defers profile discovery until the first terminal is requested', async () => {
+    const terminal = installDesktop(); const app = await mountApp();
+    expect(terminal.profiles).not.toHaveBeenCalled();
+
+    menu('terminal.new');
+    await flushPromises();
+
+    expect(terminal.profiles).toHaveBeenCalledOnce();
+    expect(app.find('[data-testid="terminal-panel"]').exists()).toBe(true);
+    expect(terminal.create).toHaveBeenCalledOnce();
+  });
+
   test('only adds the terminal tab when the desktop terminal capability exists', async () => {
     const browser = await mountApp();
     expect(browser.find('[data-action="select-output-terminal"]').exists()).toBe(false);
