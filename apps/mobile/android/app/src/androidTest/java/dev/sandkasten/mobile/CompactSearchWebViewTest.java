@@ -76,6 +76,13 @@ public class CompactSearchWebViewTest {
         try (TestAssetServer server = new TestAssetServer();
              ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
             loadProductionWebUi(app, server.url());
+            await(app, "document.readyState === 'complete' && Boolean(document.querySelector('#app')?.textContent)",
+                "Packaged WebUI did not hydrate");
+            // The injected storage bootstrap normally skips onboarding before
+            // module evaluation. Also use the production dismissal path so the
+            // test remains deterministic when the installed WebView initializes
+            // storage asynchronously.
+            evaluate(app, "document.querySelector('[data-testid=\"setup-dismiss\"]')?.click(); true");
             await(app, "Boolean(document.querySelector('[data-testid=\"workbench-shell\"]'))", "Packaged WebUI did not render");
             assertTrue("The Android WebView must use a compact WebUI layout",
                 evaluate(app, "!document.querySelector('[data-testid=\"workbench-shell\"]').classList.contains('layout-desktop')").equals("true"));
@@ -131,6 +138,7 @@ public class CompactSearchWebViewTest {
             + "readyState:document.readyState,url:location.href,title:document.title,"
             + "root:Boolean(document.querySelector('#app')),"
             + "shell:Boolean(document.querySelector('[data-testid=\"workbench-shell\"]')),"
+            + "guideSeen:localStorage.getItem('sandkasten-install-guide-seen'),"
             + "body:(document.body?.innerText ?? '').slice(0,500)"
             + "})");
         fail(failure + ": " + diagnostics);
