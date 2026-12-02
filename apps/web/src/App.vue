@@ -9,6 +9,7 @@ import WorkbenchShell from './components/WorkbenchShell.vue';
 import SettingsView from './components/SettingsView.vue';
 import KeyboardShortcutsReference from './components/KeyboardShortcutsReference.vue';
 import NotificationToasts from './components/NotificationToasts.vue';
+import RuntimeModeNotice from './components/RuntimeModeNotice.vue';
 import { Moon, Settings, Sun } from '@lucide/vue';
 import { useLocale } from './composables/useLocale';
 import { useSetupWelcome } from './composables/useSetupWelcome';
@@ -27,6 +28,7 @@ import { useIdeLayout, type IdeActivity } from './composables/useIdeLayout';
 import { useZenMode } from './composables/useZenMode';
 import { createChords } from './composables/useChords';
 import { useNotifications } from './composables/useNotifications';
+import { useApiRuntimeMode } from './composables/useApiRuntimeMode';
 import { isExecutionBusy, type ExecutionBackend, type ExecutionPhase } from './composables/execution';
 import { useTheme } from './composables/useTheme';
 import { useColorScheme } from './composables/useColorScheme';
@@ -36,7 +38,7 @@ import { useAutoSave } from './composables/useAutoSave';
 import { useMediaLayout } from './composables/useMediaLayout';
 import { isTerminalShortcut, useTerminal } from './composables/useTerminal';
 import { desktopBridge } from './services/desktopBridge';
-import { readConfiguredApiBaseUrl, saveConfiguredApiBaseUrl, effectiveApiBaseUrl } from './services/apiEndpoint';
+import { readConfiguredApiBaseUrl, saveConfiguredApiBaseUrl } from './services/apiEndpoint';
 import { windowTitle } from './editor/windowTitle';
 import { statusLabel, isTerminalStatus, statusCategory } from './state/status';
 import { activityFromKeyboardEvent, matchesAnyShortcut, matchesShortcut, SETTINGS_SEARCH_SHORTCUTS } from './state/keyboardShortcuts';
@@ -45,8 +47,14 @@ import { TRANSLATOR_KEY } from './i18n/useTranslation';
 
 const bridge = desktopBridge();
 const terminal = bridge?.terminal ? useTerminal(bridge.terminal) : undefined;
+const configuredApiBaseUrl = ref(readConfiguredApiBaseUrl());
+const apiRuntime = useApiRuntimeMode({
+  configured: configuredApiBaseUrl,
+  bundled: () => globalThis.SANDKASTEN_CONFIG?.apiBaseUrl,
+  desktop: Boolean(bridge),
+});
 const runHistory = useRunHistory(20);
-const runner = useRunner({ history: runHistory });
+const runner = useRunner({ history: runHistory, apiEnabled: apiRuntime.hasBackend });
 const local = useLocalRunner({ bridge, history: runHistory });
 const search = useWorkspaceSearch();
 const remote = useRemoteHosts(bridge?.remote);
@@ -110,7 +118,6 @@ const settingsOpen = ref(false);
 const keyboardShortcutsOpen = ref(false);
 const settingsView = ref<{ clearSearch: () => boolean; focusSearch: () => void } | null>(null);
 let settingsTrigger: HTMLElement | null = null;
-const configuredApiBaseUrl = ref(readConfiguredApiBaseUrl());
 
 provide(TRANSLATOR_KEY, locale.t);
 
@@ -176,18 +183,12 @@ const availableRuntimes = computed<Runtime[]>(() => (usesDesktop.value
   ? localRuntimeList.value
   : runner.runtimes.value));
 const selectedRuntime = computed(() => availableRuntimes.value.find((runtime) => runtime.language === language.value));
-// The status bar names the origin the sandbox backend talks to, or the page's own
-// host when requests are same-origin. Reading the stored override through the
-// computed keeps the label in step with an endpoint change.
+// The status bar names the origin the sandbox backend talks to. The endpoint
+// composable already validated the stored override and deployment config.
 const apiHost = computed(() => {
   if (typeof window === 'undefined') return '';
-  const base = effectiveApiBaseUrl({
-    configured: configuredApiBaseUrl.value,
-    bundled: typeof globalThis.SANDKASTEN_CONFIG?.apiBaseUrl === 'string' ? globalThis.SANDKASTEN_CONFIG.apiBaseUrl : '',
-    desktop: Boolean(bridge),
-  });
   try {
-    return new URL(base || window.location.href).host;
+    return new URL(apiRuntime.apiBaseUrl.value || window.location.href).host;
   } catch {
     return '';
   }
@@ -997,6 +998,12 @@ onBeforeUnmount(() => {
       :palette-open="commandCenter.open.value"
       @quick-open="openPalette()"
     />
+    <RuntimeModeNotice
+      v-if="!setupWelcome.isGuideOpen.value"
+      :offline="apiRuntime.offline.value"
+      :t="locale.t"
+      @configure="openApiEndpoint"
+    />
     <CommandPalette
       :open="commandCenter.open.value"
       :query="commandCenter.query.value"
@@ -1168,7 +1175,7 @@ onBeforeUnmount(() => {
           :locale="locale.locale.value"
           :t="locale.t"
           :connection-state="runner.connectionState.value"
-          :api-endpoint="configuredApiBaseUrl"
+          :api-endpoint="apiRuntime.apiBaseUrl.value"
           :platform="bridge?.platform"
           :user-settings="userSettings.settings.value"
           @back="closeSettings"

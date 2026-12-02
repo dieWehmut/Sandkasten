@@ -5,6 +5,7 @@
 // installed: when it is, jsdom renders for real and this shim stays out of the
 // way.
 import { createRequire } from 'node:module';
+import { beforeEach } from 'vitest';
 
 const require = createRequire(import.meta.url);
 let canvasInstalled = true;
@@ -48,3 +49,8 @@ if (typeof Element !== 'undefined' && typeof Element.prototype.scrollIntoView !=
 }
 
 export {};
+// Most component tests exercise the API-backed runner. Individual offline-mode
+// tests override this with an empty bundled endpoint.
+beforeEach(() => {
+  globalThis.SANDKASTEN_CONFIG = { apiBaseUrl: 'https://api.test.invalid' };
+});

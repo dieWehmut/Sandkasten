@@ -215,9 +215,11 @@ npm ci
 npm run dev -- --host 127.0.0.1
 ```
 
-The Vite development server expects the Sandkasten API at the same origin, or
-behind a local reverse proxy that exposes `/v1/` and `/healthz`. Run the unit
-and component suite with:
+With an empty `apiBaseUrl`, the development server starts in editor-only mode
+and makes no API requests. To enable execution, open **Configure API endpoint**
+and enter an absolute public API URL, or provide that endpoint in a local
+`config.js`. The API origin must allow the development origin through CORS. Run
+the unit and component suite with:
 
 ```sh
 cd apps/web
@@ -317,7 +319,7 @@ the same payload works at the GitHub Pages project path `/Sandkasten/` and at an
 installer-managed site root. The four files are committed because the server
 installer copies this prebuilt payload and never installs Node.js packages.
 
-The source runtime config deliberately keeps its nullish, same-origin default:
+The source runtime config deliberately keeps a nullish, blank default:
 
 ```js
 globalThis.SANDKASTEN_CONFIG ??= { apiBaseUrl: '' };
@@ -345,8 +347,11 @@ traversal, and disables caching. It accepts `--port`, `--host`, and
 `--directory` when run as `node scripts/serve.mjs`. A plain static server
 works too, for example `python3 -m http.server 8080 --directory apps/web/dist`.
 
-Execution still needs a same-origin API or reverse proxy unless the staged
-`config.js` provides a separate public API base URL.
+A browser served from this blank config is editor-only: editing and preview
+remain available, the runner makes no same-origin request, and the workbench
+explains that execution needs the desktop app or an explicit API endpoint. The
+server installer writes an explicit current-origin `apiBaseUrl` into its staged
+copy; Electron uses its local API fallback.
 
 ## GitHub Pages
 
@@ -366,9 +371,10 @@ globalThis.SANDKASTEN_CONFIG = { apiBaseUrl: "https://runner.example.com" };
 
 Set the repository variable `SANDKASTEN_API_BASE_URL` under **Settings >
 Secrets and variables > Actions > Variables** to a public HTTPS API origin, or
-to an origin plus path prefix. An unset value remains empty and therefore uses
-same-origin requests. This value is public: never put tokens, passwords, or
-other secrets in it.
+to an origin plus path prefix. An unset value produces editor-only mode: the
+runner makes no request to `/v1/runtimes` and the bilingual workbench notice
+directs users to the desktop app or endpoint configuration. This value is
+public: never put tokens, passwords, or other secrets in it.
 
 When Pages and the API use different origins, the API must allow
 `https://diewehmut.github.io` through CORS. The CORS value is the origin only;

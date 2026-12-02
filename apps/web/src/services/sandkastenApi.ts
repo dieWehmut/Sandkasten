@@ -86,7 +86,8 @@ const defaultFetch: FetchLike = (...args) => fetch(...args);
 
 // The base URL is resolved once per call so a runtime endpoint change takes
 // effect immediately: the user override, then the bundled deployment default,
-// then the desktop local API, then same-origin relative requests.
+// then the desktop local API. An empty result means editor-only mode, so the
+// runner must not call a request function in that state.
 export function apiBaseUrlFor(config: ApiConfig | undefined = globalThis.SANDKASTEN_CONFIG): string {
   return effectiveApiBaseUrl({
     configured: readConfiguredApiBaseUrl(),

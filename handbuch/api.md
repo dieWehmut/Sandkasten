@@ -246,10 +246,12 @@ An artifact with empty output is ready; a canceled job that was never leased and
 other terminal states are also ready even without an artifact. Older API versions
 do not provide this field.
 
-The built `apps/web/dist/` client uses this same-origin surface directly. When
-installed in WebUI mode, the installer copies only `index.html`, `app.js`,
-`styles.css`, and `config.js`; it does not run npm on the server. Nginx serves
-the client from
+The built `apps/web/dist/` client uses the API endpoint in its runtime
+`config.js`. An empty endpoint starts editor-only mode and sends no `v1`
+requests. When installed in WebUI mode, the installer copies only `index.html`,
+`app.js`, `styles.css`, and `config.js`; it does not run npm on the server. It
+also writes `globalThis.location.origin` as the API endpoint. Nginx serves the
+client from
 `SANDKASTEN_WEBUI_DIR` (default `/opt/sandkasten/webui`) and forwards `/v1/`
 and `/healthz` to the API. It loads `GET /v1/runtimes`, submits source to
 `POST /v1/{language}/run`, and polls `GET /v1/jobs/{jobId}`; no cross-origin

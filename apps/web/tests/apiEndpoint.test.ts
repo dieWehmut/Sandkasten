@@ -84,7 +84,7 @@ describe('API endpoint configuration', () => {
     expect(effectiveApiBaseUrl({ desktop: true })).toBe(LOCAL_API_BASE_URL);
   });
 
-  test('keeps same-origin browser behaviour when nothing is configured', () => {
+  test('returns the editor-only sentinel when no browser backend is configured', () => {
     expect(effectiveApiBaseUrl({})).toBe('');
   });
 

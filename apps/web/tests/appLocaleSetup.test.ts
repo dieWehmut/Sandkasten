@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import App from '../src/App.vue';
 import { LOCALE_STORAGE_KEY } from '../src/i18n/locale';
 import { SETUP_WELCOME_STORAGE_KEY } from '../src/composables/useSetupWelcome';
+import { API_ENDPOINT_STORAGE_KEY } from '../src/services/apiEndpoint';
 
 const api = vi.hoisted(() => ({
   loadRuntimes: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock('../src/services/sandkastenApi', async (importOriginal) => ({
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.localStorage.setItem(API_ENDPOINT_STORAGE_KEY, 'https://api.test.invalid');
   document.documentElement.lang = '';
   api.loadRuntimes.mockReset().mockResolvedValue([]);
   api.submitJob.mockReset();
@@ -44,12 +46,35 @@ describe('App setup and locale integration', () => {
       // The header no longer carries the status line, so the run bar owns it
       // and the failure still must not add a standalone banner.
       expect(wrapper.find('.connection-error').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="runtime-mode-notice"]').exists()).toBe(false);
       expect(wrapper.get('.ide-status__badge').attributes('data-connection')).toBe('unavailable');
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'P', ctrlKey: true, shiftKey: true }));
       await flushPromises();
       await wrapper.get('[data-command="apiEndpoint.open"]').trigger('click');
       await flushPromises();
       expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  test('keeps an unconfigured browser in editor-only mode without requesting the same-origin API', async () => {
+    window.localStorage.setItem(SETUP_WELCOME_STORAGE_KEY, 'true');
+    window.localStorage.removeItem(API_ENDPOINT_STORAGE_KEY);
+    globalThis.SANDKASTEN_CONFIG = { apiBaseUrl: '' };
+    const wrapper = mount(App);
+    try {
+      await flushPromises();
+      expect(api.loadRuntimes).not.toHaveBeenCalled();
+      expect(wrapper.get('.ide-status__badge').attributes('data-connection')).toBe('offline');
+      const notice = wrapper.get('[data-testid="runtime-mode-notice"]');
+      expect(notice.text()).toContain('Editor-only static mode');
+      expect(notice.text()).toContain('desktop app or a configured API backend');
+      expect(wrapper.get('[data-action="run-source"]').attributes('disabled')).toBeDefined();
+
+      await notice.get('[data-action="configure-api-endpoint"]').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-testid="api-endpoint-dialog"]').exists()).toBe(true);
     } finally {
       wrapper.unmount();
     }

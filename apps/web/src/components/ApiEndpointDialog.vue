@@ -27,7 +27,7 @@ const input = ref<HTMLInputElement | null>(null);
 
 const defaultHint = computed(() => (props.desktop
   ? translate.value("apiEndpoint.hint.local").replace("{url}", LOCAL_API_BASE_URL)
-  : translate.value("apiEndpoint.hint.sameOrigin")));
+  : translate.value("apiEndpoint.hint.static")));
 
 function resetDraft(): void {
   draft.value = props.value;

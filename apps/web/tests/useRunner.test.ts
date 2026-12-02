@@ -1,4 +1,4 @@
-import { nextTick } from 'vue';
+import { nextTick, ref } from 'vue';
 import { describe, expect, test, vi } from 'vitest';
 import type { JobResponse, Runtime } from '../src/services/sandkastenApi';
 import { useRunner } from '../src/composables/useRunner';
@@ -34,6 +34,31 @@ describe('useRunner', () => {
       'JOB_STATUS_SYSTEM_ERROR',
     ]);
     expect(TERMINAL_STATUS_META.JOB_STATUS_SUCCEEDED).toEqual({ label: 'Succeeded', category: 'success' });
+  });
+
+  test('skips the runtime request in editor-only mode and activates after an endpoint appears', async () => {
+    const enabled = ref(false);
+    const loadRuntimes = vi.fn().mockResolvedValue(runtimes);
+    const submitJob = vi.fn();
+    const runner = useRunner({ apiEnabled: enabled, loadRuntimes, submitJob });
+
+    await runner.load();
+    expect(loadRuntimes).not.toHaveBeenCalled();
+    expect(runner.phase.value).toBe('unavailable');
+    expect(runner.connectionState.value).toBe('offline');
+    expect(runner.error.value).toBeUndefined();
+
+    runner.setSource('print("offline")');
+    await runner.submit();
+    expect(submitJob).not.toHaveBeenCalled();
+    expect(runner.phase.value).toBe('unavailable');
+
+    enabled.value = true;
+    await runner.load();
+    expect(loadRuntimes).toHaveBeenCalledTimes(1);
+    expect(runner.phase.value).toBe('ready');
+    expect(runner.connectionState.value).toBe('connected');
+    expect(runner.selectedLanguage.value).toBe('python');
   });
 
   test('loads runtimes from booting and can retry after a load failure', async () => {

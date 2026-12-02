@@ -1356,6 +1356,10 @@ button.ide-status__item:focus-visible {
   max-width: 22ch;
 }
 
+.ide-status__item--connection[data-connection="offline"] {
+  color: var(--warning);
+}
+
 .ide-status__item--dirty {
   color: var(--warning);
   font-weight: 400;
