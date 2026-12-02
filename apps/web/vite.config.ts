@@ -57,6 +57,11 @@ export default defineConfig({
     maxWorkers: 2,
     environment: 'jsdom',
     setupFiles: ['tests/setup.ts'],
-    exclude: [...configDefaults.exclude, 'tests/build-contract.test.mjs', 'tests/serve.test.mjs'],
+    exclude: [
+      ...configDefaults.exclude,
+      'tests/build-contract.test.mjs',
+      'tests/bundle-budget.test.mjs',
+      'tests/serve.test.mjs',
+    ],
   },
 });
