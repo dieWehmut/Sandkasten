@@ -4,8 +4,8 @@ const config: CapacitorConfig = {
   appName: "Sandkasten",
   loggingBehavior: "none",
   webDir: "dist",
-  server: { cleartext: true },
-  android: { allowMixedContent: true },
+  server: { cleartext: false },
+  android: { allowMixedContent: false },
   plugins: {
     SystemBars: { style: "DARK", insetsHandling: "native", initialViewportFitValueHint: "cover" },
   },
