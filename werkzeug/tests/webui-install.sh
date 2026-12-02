@@ -70,6 +70,8 @@ done
 [[ "$(stat -c '%a' "$WEBUI_ROOT/.sandkasten-webui-managed")" == 644 ]] || fail 'WebUI ownership marker has unexpected permissions'
 [[ "$(find "$WEBUI_ROOT" -mindepth 1 -maxdepth 1 -type f ! -name '.sandkasten-webui-managed' | wc -l)" -eq 4 ]] || fail 'installer copied files outside the four-file payload'
 [[ ! -e "$WEBUI_ROOT/src-placeholder.ts" ]] || fail 'installer copied WebUI source files'
+assert_contains "$WEBUI_ROOT/config.js" 'apiBaseUrl: globalThis.location.origin'
+assert_not_contains "$WEBUI_ROOT/config.js" "apiBaseUrl: ''"
 
 # Server installation consumes the prebuilt payload and never invokes Node/npm.
 npm() { fail 'installer invoked npm'; }

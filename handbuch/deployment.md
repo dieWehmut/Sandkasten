@@ -46,10 +46,11 @@ In `webui` mode the installer validates and atomically copies the checked-in
 `index.html`, `app.js`, `styles.css`, and `config.js`; missing files, extra
 entries, nested directories, and symlinks are rejected before the existing
 managed installation is replaced. Nginx serves that directory and proxies
-`/v1/` and `/healthz` to the API, so the browser client uses same-origin
-relative URLs and does not require CORS configuration. The server installer
-does not run Node/npm or download frontend packages. `cli` mode installs no
-static files or WebUI Nginx location.
+`/v1/` and `/healthz` to the API. The installer replaces the staged `config.js`
+with an explicit `globalThis.location.origin` API endpoint, so the client uses
+the same-origin backend without CORS while a blank static payload remains
+editor-only. The server installer does not run Node/npm or download frontend
+packages. `cli` mode installs no static files or WebUI Nginx location.
 
 Build and verify the Vue 3/TypeScript application before publishing a new
 distribution:
