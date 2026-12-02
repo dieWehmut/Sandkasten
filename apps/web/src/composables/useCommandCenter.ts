@@ -1,5 +1,6 @@
 import { computed, readonly, ref, type Ref } from 'vue';
 import type { Translator } from '../i18n/locale';
+import { shortcutLabel } from '../state/keyboardShortcuts';
 
 export const PALETTE_COMMAND_AREAS = ['view', 'file', 'run', 'terminal', 'help'] as const;
 export type PaletteCommandArea = typeof PALETTE_COMMAND_AREAS[number];
@@ -51,7 +52,7 @@ export function useCommandCenter(options: {
       }));
     if (value) return files;
     return [{ id: 'palette.commands', label: options.t('palette.commands'), kind: 'mode',
-      accelerator: options.platform === 'darwin' ? '⌘⇧P' : 'Ctrl+Shift+P' }, ...files];
+      accelerator: shortcutLabel('commandCenter', options.platform) }, ...files];
   });
 
   function openPalette(mode: 'files' | 'commands' = 'files'): void {
