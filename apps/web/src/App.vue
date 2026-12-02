@@ -757,7 +757,7 @@ const paletteCommands = computed<PaletteCommand[]>(() => {
     command('view.history', 'view', !ideMode.value && historyOpen.value ? 'header.history.hide' : 'header.history.show'),
     command('view.inspector', 'view', !ideMode.value && inspectorOpen.value ? 'header.inspector.hide' : 'header.inspector.show'),
     command('terminal.toggle', 'terminal', 'palette.terminal', 'Ctrl+`', Boolean(terminal)),
-    command('terminal.new', 'terminal', 'terminal.new', `${modifier}Shift+\``, Boolean(terminal?.profiles.value.length) && !terminal?.pending.value),
+    command('terminal.new', 'terminal', 'terminal.new', `${modifier}Shift+\``, Boolean(terminal) && !terminal?.pending.value),
     command('terminal.split', 'terminal', 'terminal.split', undefined, Boolean(terminal?.sessions.value.length) && !terminal?.pending.value),
     command('view.toggleSetup', 'help', 'header.setup'),
     command('apiEndpoint.open', 'help', 'apiEndpoint.open'),
@@ -954,7 +954,6 @@ watch([theme.theme, colorScheme.colorScheme, appearance.colors], () => { void ne
 if (terminal) watch([terminal.shown, ide.panelVisible, setupWelcome.isGuideOpen, settingsOpen], () => syncTerminalFocus(), { flush: 'post' });
 
 onMounted(() => {
-  void terminal?.loadProfiles();
   if (!setupWelcome.isGuideOpen.value) loadRunnerOnce();
   window.addEventListener('keydown', onKeydown);
   window.addEventListener('focusin', syncTerminalFocus);
