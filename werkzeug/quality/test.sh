@@ -44,6 +44,12 @@ if [[ -f "$ROOT/laeufer/Cargo.toml" ]]; then
   fi
 fi
 
+if [[ -f "$ROOT/werkzeug/tests/run-installer-suites.sh" ]]; then
+  run_or_fail "Installer suites" bash "$ROOT/werkzeug/tests/run-installer-suites.sh"
+else
+  missing_check "$ROOT/werkzeug/tests/run-installer-suites.sh"
+fi
+
 if [[ -f "$ROOT/apps/web/package.json" ]]; then
   if command -v npm >/dev/null 2>&1; then
     run_or_fail "WebUI dependency install" bash -c 'cd "$1" && npm ci' bash "$ROOT/apps/web"

@@ -123,7 +123,11 @@ QUALITY_SCRIPT="$ROOT_DIR/werkzeug/quality/test.sh"
 assert_contains "$QUALITY_SCRIPT" 'SANDKASTEN_QUALITY_ROOT'
 quality_root="$TMP_DIR/quality-root"
 quality_events="$TMP_DIR/quality-events.log"
-mkdir -p "$quality_root/apps/web" "$quality_root/scripts" "$quality_root/bin"
+mkdir -p \
+  "$quality_root/apps/web" \
+  "$quality_root/scripts" \
+  "$quality_root/bin" \
+  "$quality_root/werkzeug/tests"
 printf '{}\n' > "$quality_root/apps/web/package.json"
 cat > "$quality_root/bin/npm" <<'NPM'
 #!/usr/bin/env bash
@@ -141,7 +145,16 @@ cat > "$quality_root/scripts/apps-layout-test.sh" <<'LAYOUT_TEST'
 #!/usr/bin/env bash
 printf 'apps-layout:%s\n' "$*" >> "$QUALITY_EVENTS"
 LAYOUT_TEST
-chmod +x "$quality_root/bin/npm" "$quality_root/scripts/webui-build-test.sh" "$quality_root/scripts/pages-artifact-test.sh" "$quality_root/scripts/apps-layout-test.sh"
+cat > "$quality_root/werkzeug/tests/run-installer-suites.sh" <<'INSTALLER_SUITES'
+#!/usr/bin/env bash
+printf 'installer-suites\n' >> "$QUALITY_EVENTS"
+INSTALLER_SUITES
+chmod +x \
+  "$quality_root/bin/npm" \
+  "$quality_root/scripts/webui-build-test.sh" \
+  "$quality_root/scripts/pages-artifact-test.sh" \
+  "$quality_root/scripts/apps-layout-test.sh" \
+  "$quality_root/werkzeug/tests/run-installer-suites.sh"
 QUALITY_EVENTS="$quality_events" \
   SANDKASTEN_QUALITY_ROOT="$quality_root" \
   PATH="$quality_root/bin:/usr/bin:/bin" \
@@ -149,6 +162,7 @@ QUALITY_EVENTS="$quality_events" \
 assert_contains "$quality_events" "npm:$quality_root/apps/web:ci"
 assert_contains "$quality_events" "npm:$quality_root/apps/web:test"
 assert_contains "$quality_events" "npm:$quality_root/apps/web:run build"
+assert_contains "$quality_events" 'installer-suites'
 assert_contains "$quality_events" 'webui-build:'
 assert_contains "$quality_events" 'pages-artifact:--test'
 assert_contains "$quality_events" 'apps-layout:'
