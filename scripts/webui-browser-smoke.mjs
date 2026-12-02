@@ -19,6 +19,45 @@ const screenshotDirectory = path.resolve(
 );
 const distributionFiles = ['app.js', 'config.js', 'index.html', 'styles.css'];
 const SETTINGS_CHECK_VIEWPORT_WIDTHS = new Set([1440, 390]);
+const KEYBOARD_SHORTCUTS_CHECK_VIEWPORT_WIDTHS = new Set([1440, 390]);
+
+export const KEYBOARD_SHORTCUTS_SMOKE = Object.freeze({
+  openChord: Object.freeze(['Control+K', 'Control+S']),
+  editor: '[aria-label="Editor"] .cm-content',
+  dialog: '[data-testid="edge-sheet-panel"][role="dialog"]',
+  reference: '[data-testid="keyboard-shortcuts"]',
+  sections: Object.freeze([
+    Object.freeze({ area: 'view', label: 'View' }),
+    Object.freeze({ area: 'file', label: 'File' }),
+    Object.freeze({ area: 'run', label: 'Run' }),
+    Object.freeze({ area: 'terminal', label: 'Terminal' }),
+    Object.freeze({ area: 'help', label: 'Help' }),
+  ]),
+  coreCommands: Object.freeze([
+    Object.freeze({ id: 'file.new', area: 'file', label: 'New file', accelerator: 'Ctrl+N' }),
+    Object.freeze({ id: 'file.save', area: 'file', label: 'Save', accelerator: 'Ctrl+S' }),
+    Object.freeze({ id: 'run.start', area: 'run', label: 'Run Active File', accelerator: 'F5' }),
+    Object.freeze({ id: 'view.togglePanel', area: 'view', label: 'Toggle Output Panel', accelerator: 'Ctrl+J' }),
+    Object.freeze({ id: 'terminal.toggle', area: 'terminal', label: 'Toggle Terminal', accelerator: 'Ctrl+`' }),
+    Object.freeze({ id: 'help.keyboardShortcuts', area: 'help', label: 'Keyboard Shortcuts', accelerator: 'Ctrl+K Ctrl+S' }),
+  ]),
+});
+
+export function keyboardShortcutViewportIsChecked(width) {
+  return KEYBOARD_SHORTCUTS_CHECK_VIEWPORT_WIDTHS.has(width);
+}
+
+export function shortcutCommandSelector(commandId) {
+  if (typeof commandId !== 'string' || !/^[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+$/.test(commandId)) {
+    throw new Error('Invalid shortcut command id: ' + String(commandId));
+  }
+  return `${KEYBOARD_SHORTCUTS_SMOKE.reference} [data-command-id="${commandId}"]`;
+}
+
+export function assertKeyboardShortcutsConsoleClean({ consoleErrors, pageErrors }, viewportName) {
+  assert.deepEqual(consoleErrors, [], viewportName + ' shortcut reference emitted a console error');
+  assert.deepEqual(pageErrors, [], viewportName + ' shortcut reference threw during the smoke check');
+}
 
 export const SETUP_FLOW_SELECTORS = Object.freeze({
   welcome: '[data-testid="setup-welcome"]',
