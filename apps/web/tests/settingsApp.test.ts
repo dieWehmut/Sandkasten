@@ -172,7 +172,7 @@ test('settings search shortcuts focus the filter outside editable fields', async
   }
 });
 
-test('escape clears the settings search before closing the page', async () => {
+test('per-setting reset returns focus to the same setting control', async () => {
   const previousWidth = window.innerWidth;
   const previousMatchMedia = window.matchMedia;
   window.matchMedia = stubMatchMedia();
@@ -181,6 +181,36 @@ test('escape clears the settings search before closing the page', async () => {
   try {
     await flushPromises();
     await wrapper.get('[data-action="open-settings"]').trigger('click');
+    await wrapper.get('[data-section="editor"]').trigger('click');
+    const setting = wrapper.get('[data-setting="editor.fontSize"]');
+    await setting.setValue('20');
+    await flushPromises();
+
+    const reset = wrapper.get('[data-reset-setting="editor.fontSize"]');
+    (reset.element as HTMLElement).focus();
+    await reset.trigger('click');
+    await flushPromises();
+
+    expect((setting.element as HTMLInputElement).value).toBe('14');
+    expect(document.activeElement).toBe(setting.element);
+  } finally {
+    wrapper.unmount();
+    window.matchMedia = previousMatchMedia;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth });
+  }
+});
+
+test.each([1440, 1024, 390])('escape clears settings search, then closes and restores focus at width %i', async (width) => {
+  const previousWidth = window.innerWidth;
+  const previousMatchMedia = window.matchMedia;
+  window.matchMedia = stubMatchMedia();
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  const wrapper = mount(App, { attachTo: document.body });
+  try {
+    await flushPromises();
+    const opener = wrapper.get('[data-action="open-settings"]');
+    (opener.element as HTMLElement).focus();
+    await opener.trigger('click');
     await flushPromises();
 
     const search = wrapper.get('input[type="search"]');
@@ -191,12 +221,16 @@ test('escape clears the settings search before closing the page', async () => {
     expect(clear.defaultPrevented).toBe(true);
     expect((search.element as HTMLInputElement).value).toBe('');
     expect(wrapper.find('[data-testid="settings-view"]').exists()).toBe(true);
+    expect(document.activeElement).toBe(search.element);
 
     const close = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-    document.body.dispatchEvent(close);
+    search.element.dispatchEvent(close);
     await flushPromises();
     expect(close.defaultPrevented).toBe(true);
     expect(wrapper.find('[data-testid="settings-view"]').exists()).toBe(false);
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(wrapper.get('[data-action="open-settings"]').element);
+    });
   } finally {
     wrapper.unmount();
     window.matchMedia = previousMatchMedia;
