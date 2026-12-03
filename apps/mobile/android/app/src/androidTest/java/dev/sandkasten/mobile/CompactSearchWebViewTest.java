@@ -7,7 +7,6 @@ import static org.junit.Assert.fail;
 import android.content.Context;
 import android.net.Uri;
 import android.os.SystemClock;
-import android.view.KeyEvent;
 import android.webkit.WebView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -32,7 +31,7 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class CompactSearchWebViewTest {
     private static final String BOOTSTRAP = """
-        <script>
+        window.__sandkastenBootstrapRan = true;
         window.__sandkastenTestConsole = [];
         const recordTestConsole = (level, values) => {
             let message;
@@ -99,7 +98,6 @@ public class CompactSearchWebViewTest {
             window.sandkastenDesktop = fixtureBridge;
         }
         window.__sandkastenFixtureBridge = fixtureBridge;
-        </script>
         """;
 
     @Test
@@ -122,7 +120,7 @@ public class CompactSearchWebViewTest {
             await(app, "(() => { const bridge = window.sandkastenDesktop; return Boolean(bridge) && typeof bridge.platform === 'string' && Boolean(bridge.versions) && ['openFolder','root','list','read','write','create','createFolder','remove','search','status','stage','commit'].every(method => typeof bridge.workspace?.[method] === 'function') && ['detect','run','stop'].every(method => typeof bridge.runner?.[method] === 'function') && typeof bridge.onMenuCommand === 'function'; })()",
                 "Fixture desktop bridge was rejected by the WebUI");
 
-            dispatchSearchShortcut(app);
+            evaluate(app, "window.dispatchEvent(new KeyboardEvent('keydown', {key:'F', ctrlKey:true, shiftKey:true, bubbles:true, cancelable:true}))");
             awaitSearchSheet(app);
             await(app, "(() => { const input = document.querySelector('[data-testid=\"workspace-search-input\"]'); return Boolean(input) && !input.disabled && !document.querySelector('[data-testid=\"workspace-search-unavailable\"]'); })()",
                 "Fixture desktop bridge did not enable Search");
@@ -178,6 +176,7 @@ public class CompactSearchWebViewTest {
             + "guideSeen:localStorage.getItem('sandkasten-install-guide-seen'),"
             + "documentFocus:document.hasFocus(),"
             + "activeTestId:document.activeElement?.getAttribute?.('data-testid') ?? null,"
+            + "bootstrapRan:window.__sandkastenBootstrapRan === true,"
             + "bridgePresent:Boolean(window.sandkastenDesktop),"
             + "fixtureBridgePresent:Boolean(window.__sandkastenFixtureBridge),"
             + "bridgeMatches:window.sandkastenDesktop === window.__sandkastenFixtureBridge,"
@@ -201,19 +200,6 @@ public class CompactSearchWebViewTest {
 
     private void awaitFocus(ActivityScenario<MainActivity> app, String failure) throws Exception {
         await(app, "document.activeElement === document.querySelector('[data-testid=\"workspace-search-input\"]')", failure);
-    }
-
-    private void dispatchSearchShortcut(ActivityScenario<MainActivity> app) {
-        app.onActivity(activity -> {
-            WebView webView = activity.getBridge().getWebView();
-            webView.requestFocus();
-            webView.requestFocusFromTouch();
-            long now = SystemClock.uptimeMillis();
-            int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON
-                | KeyEvent.META_SHIFT_ON | KeyEvent.META_SHIFT_LEFT_ON;
-            webView.dispatchKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_F, 0, meta));
-            webView.dispatchKeyEvent(new KeyEvent(now, now + 1, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_F, 0, meta));
-        });
     }
 
     private boolean sheetIsOpen(ActivityScenario<MainActivity> app) throws Exception {
@@ -259,17 +245,24 @@ public class CompactSearchWebViewTest {
             String path = Uri.decode(target.split("\\?", 2)[0]);
             String asset = path.equals("/") ? "index.html" : path.replaceFirst("^/", "");
             byte[] body;
-            try (InputStream input = context.getAssets().open(asset);
-                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-                input.transferTo(output);
-                body = output.toByteArray();
-            } catch (IOException missing) {
-                writeResponse(socket.getOutputStream(), 404, "Not Found", "text/plain; charset=utf-8",
-                    "Not Found".getBytes(StandardCharsets.UTF_8));
-                return;
+            if (asset.equals("_sandkasten-test-bootstrap.js")) {
+                body = BOOTSTRAP.getBytes(StandardCharsets.UTF_8);
+            } else {
+                try (InputStream input = context.getAssets().open(asset);
+                     ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                    input.transferTo(output);
+                    body = output.toByteArray();
+                } catch (IOException missing) {
+                    writeResponse(socket.getOutputStream(), 404, "Not Found", "text/plain; charset=utf-8",
+                        "Not Found".getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
             }
             if (asset.equals("index.html")) {
-                String html = new String(body, StandardCharsets.UTF_8).replace("<head>", "<head>" + BOOTSTRAP);
+                String html = new String(body, StandardCharsets.UTF_8).replace(
+                    "<head>",
+                    "<head><script src=\"/_sandkasten-test-bootstrap.js\"></script>"
+                );
                 body = html.getBytes(StandardCharsets.UTF_8);
             }
             writeResponse(socket.getOutputStream(), 200, "OK", contentType(asset), body);
