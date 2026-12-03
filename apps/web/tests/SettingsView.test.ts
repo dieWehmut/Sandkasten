@@ -30,6 +30,31 @@ describe('settings view', () => {
     expect(document.activeElement).toBe(resetColors.element);
   });
 
+  test('moves focus to the system theme control when the theme reset disappears', async () => {
+    const wrapper = mount(SettingsView, {
+      props: { ...props, preference: 'dark', theme: 'dark' },
+      attachTo: document.body,
+    });
+    const reset = wrapper.get('[data-reset-setting="workbench.colorTheme"]');
+    (reset.element as HTMLElement).focus();
+    await reset.trigger('click');
+    await flushPromises();
+    expect(document.activeElement).toBe(wrapper.get('[data-theme-choice="system"]').element);
+  });
+
+  test('moves focus to English when the language reset disappears', async () => {
+    const wrapper = mount(SettingsView, {
+      props: { ...props, locale: 'zh-CN', t: createTranslator('zh-CN') },
+      attachTo: document.body,
+    });
+    await wrapper.get('[data-section="general"]').trigger('click');
+    const reset = wrapper.get('[data-reset-setting="workbench.language"]');
+    (reset.element as HTMLElement).focus();
+    await reset.trigger('click');
+    await flushPromises();
+    expect(document.activeElement).toBe(wrapper.get('[data-locale="en"]').element);
+  });
+
   test('reveals a focused section in the compact horizontal rail', async () => {
     const wrapper = mount(SettingsView, { props, attachTo: document.body });
     const section = wrapper.get('[data-section="files"]');
