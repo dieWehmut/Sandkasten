@@ -8,7 +8,7 @@ import SourceEditor from '../src/components/SourceEditor.vue';
 import { useAutoSave } from '../src/composables/useAutoSave';
 import { useIdeLayout } from '../src/composables/useIdeLayout';
 import { useWorkspace, type WorkspaceFile } from '../src/composables/useWorkspace';
-import { PREFERENCE_ROWS } from '../src/settings/preferenceRows';
+import { PREFERENCE_ROWS, type PreferenceRow } from '../src/settings/preferenceRows';
 import {
   DEFAULT_USER_SETTINGS,
   type EditorSettings,
@@ -52,6 +52,33 @@ const definitionKeys = groups.flatMap((group) => (
   Object.keys(DEFAULT_USER_SETTINGS[group]).map((key) => `${group}.${key}` as SettingKey)
 ));
 const panelKeys = PREFERENCE_ROWS.map(({ group, key }) => `${group}.${key}` as SettingKey);
+
+type SettingSurface = 'drawer' | 'layout';
+
+// A persisted setting has one canonical user-facing surface. Drawer settings are
+// registered in PREFERENCE_ROWS. Layout settings are manipulated directly by the
+// workbench sashes, so a drawer row would duplicate their owner.
+const SETTING_SURFACES = {
+  'editor.fontSize': 'drawer',
+  'editor.wordWrap': 'drawer',
+  'editor.tabSize': 'drawer',
+  'editor.insertSpaces': 'drawer',
+  'editor.lineNumbers': 'drawer',
+  'editor.minimap': 'drawer',
+  'editor.indentGuides': 'drawer',
+  'editor.quickSuggestions': 'drawer',
+  'editor.stickyScroll': 'drawer',
+  'editor.bracketPairColorization': 'drawer',
+  'editor.scrollBeyondLastLine': 'drawer',
+  'editor.renderWhitespace': 'drawer',
+  'files.autoSave': 'drawer',
+  'files.autoSaveDelay': 'drawer',
+  'workbench.sidebarVisible': 'drawer',
+  'workbench.panelVisible': 'drawer',
+  'workbench.sidebarWidth': 'layout',
+  'workbench.panelHeight': 'layout',
+  'workbench.excludeGitIgnore': 'drawer',
+} as const satisfies Record<SettingKey, SettingSurface>;
 
 // Each check deliberately passes a value opposite the production default. If a
 // component stops reading its option, the default behavior makes the assertion fail.
@@ -174,6 +201,24 @@ function missingCoverage<K extends string>(covered: readonly K[], expected: read
   return expected.filter((key) => !present.has(key));
 }
 
+function drawerSurfaceErrors(
+  rows: readonly Pick<PreferenceRow, 'group' | 'key'>[],
+  surfaces: Readonly<Record<SettingKey, SettingSurface>>,
+): string[] {
+  const expectedDrawerKeys = (Object.entries(surfaces) as [SettingKey, SettingSurface][])
+    .filter(([, surface]) => surface === 'drawer')
+    .map(([key]) => key);
+  const registeredDrawerKeys = rows.map(({ group, key }) => `${group}.${key}` as SettingKey);
+  const unexpectedDrawerKeys = [...new Set(registeredDrawerKeys)]
+    .filter((key) => surfaces[key] !== 'drawer');
+  return [
+    ...missingCoverage(registeredDrawerKeys, expectedDrawerKeys)
+      .map((key) => `${key} is modeled as a drawer setting but has no row in PREFERENCE_ROWS`),
+    ...unexpectedDrawerKeys
+      .map((key) => `${key} has a row in PREFERENCE_ROWS but is modeled as ${surfaces[key] ?? 'an unknown surface'}`),
+  ];
+}
+
 describe('settings definition and consumer contract', () => {
   test('every default and drawer key has one explicitly registered consumer check', () => {
     expect(new Set(definitionKeys).size).toBe(definitionKeys.length);
@@ -181,6 +226,28 @@ describe('settings definition and consumer contract', () => {
     expect(panelKeys.filter((key) => !definitionKeys.includes(key))).toEqual([]);
     expect(missingCoverage(Object.keys(consumers) as SettingKey[], definitionKeys)).toEqual([]);
     expect(missingCoverage(Object.keys(consumers) as SettingKey[], panelKeys)).toEqual([]);
+  });
+
+  test('every persisted setting has one declared drawer or layout surface', () => {
+    const surfaceKeys = Object.keys(SETTING_SURFACES) as SettingKey[];
+    const layoutKeys = (Object.entries(SETTING_SURFACES) as [SettingKey, SettingSurface][])
+      .filter(([, surface]) => surface === 'layout')
+      .map(([key]) => key);
+
+    expect(missingCoverage(surfaceKeys, definitionKeys)).toEqual([]);
+    expect(missingCoverage(definitionKeys, surfaceKeys)).toEqual([]);
+    expect(drawerSurfaceErrors(PREFERENCE_ROWS, SETTING_SURFACES)).toEqual([]);
+    expect(layoutKeys).toEqual(['workbench.sidebarWidth', 'workbench.panelHeight']);
+  });
+
+  test('the surface contract rejects a removed drawer row', () => {
+    const rowsWithoutStickyScroll = PREFERENCE_ROWS.filter(({ group, key }) => (
+      `${group}.${key}` !== 'editor.stickyScroll'
+    ));
+
+    expect(drawerSurfaceErrors(rowsWithoutStickyScroll, SETTING_SURFACES)).toEqual([
+      'editor.stickyScroll is modeled as a drawer setting but has no row in PREFERENCE_ROWS',
+    ]);
   });
 
   test('the contract rejects a newly defined setting without behavioral coverage', () => {
