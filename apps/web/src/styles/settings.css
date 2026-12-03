@@ -284,6 +284,11 @@
   font-size: 13px;
 }
 
+.settings-text-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .settings-row select {
   min-width: 126px;
   padding-right: 22px;
