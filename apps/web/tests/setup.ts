@@ -5,6 +5,7 @@
 // installed: when it is, jsdom renders for real and this shim stays out of the
 // way.
 import { createRequire } from 'node:module';
+import { beforeEach } from 'vitest';
 
 const require = createRequire(import.meta.url);
 let canvasInstalled = true;
@@ -48,3 +49,9 @@ if (typeof Element !== 'undefined' && typeof Element.prototype.scrollIntoView !=
 }
 
 export {};
+// Component tests exercise the API-backed runner unless a test explicitly
+// selects editor-only or desktop mode. Low-level API-client tests clear this
+// fixture when they need to assert the same-origin default.
+beforeEach(() => {
+  globalThis.SANDKASTEN_CONFIG = { apiBaseUrl: 'https://api.test.invalid' };
+});
