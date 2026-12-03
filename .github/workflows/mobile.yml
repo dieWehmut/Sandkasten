@@ -42,9 +42,9 @@ jobs:
       - name: Install dependencies and verify mobile logic
         run: |
           npm ci
-          npm test
           npm run build
           npm run sync
+          npm test
       - name: Build APK and instrumented tests, run lint
         working-directory: apps/mobile/android
         run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease
