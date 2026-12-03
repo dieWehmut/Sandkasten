@@ -3,9 +3,9 @@ name: Android mobile checks
 on:
   push:
     branches: [main, feat/android-mobile-remote]
-    paths: ['apps/mobile/**', 'schnittstelle/**', 'laeufer/**', 'speicher/schema.sql', '.github/workflows/mobile.yml', '.github/scripts/mobile-native-acceptance.sh']
+    paths: ['apps/mobile/**', 'schnittstelle/**', 'laeufer/**', 'speicher/**', 'vertrag/**', '.github/workflows/mobile.yml', '.github/scripts/mobile-native-acceptance.sh']
   pull_request:
-    paths: ['apps/mobile/**', 'schnittstelle/**', 'laeufer/**', 'speicher/schema.sql', '.github/workflows/mobile.yml', '.github/scripts/mobile-native-acceptance.sh']
+    paths: ['apps/mobile/**', 'schnittstelle/**', 'laeufer/**', 'speicher/**', 'vertrag/**', '.github/workflows/mobile.yml', '.github/scripts/mobile-native-acceptance.sh']
   workflow_dispatch:
 
 permissions:
