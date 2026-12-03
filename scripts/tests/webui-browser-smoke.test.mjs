@@ -13,11 +13,15 @@ import {
   measurePixelDifference,
 } from '../webui-browser-smoke-lib.mjs';
 import {
+  KEYBOARD_SHORTCUTS_SMOKE,
   SETUP_FLOW_SELECTORS,
+  assertKeyboardShortcutsConsoleClean,
   createPlaywrightSetupDriver,
+  keyboardShortcutViewportIsChecked,
   runFirstVisitSetupFlow,
   runReopenedSetupFlow,
   setupLocaleActionSelector,
+  shortcutCommandSelector,
 } from '../webui-browser-smoke.mjs';
 
 function crc32(buffer) {
@@ -89,6 +93,52 @@ test('builds locale action selectors only for the supported languages', () => {
     '[data-testid="locale-switcher"] [data-action="set-locale-en"]',
   );
   assert.throws(() => setupLocaleActionSelector('fr'), /Unsupported smoke locale: fr/);
+});
+
+test('defines and scopes the keyboard shortcut browser smoke to desktop and mobile', () => {
+  assert.deepEqual(KEYBOARD_SHORTCUTS_SMOKE.openChord, ['Control+K', 'Control+S']);
+  assert.equal(KEYBOARD_SHORTCUTS_SMOKE.dialog, '[data-testid="edge-sheet-panel"][role="dialog"]');
+  assert.equal(KEYBOARD_SHORTCUTS_SMOKE.reference, '[data-testid="keyboard-shortcuts"]');
+  assert.deepEqual(KEYBOARD_SHORTCUTS_SMOKE.sections, [
+    { area: 'view', label: 'View' },
+    { area: 'file', label: 'File' },
+    { area: 'run', label: 'Run' },
+    { area: 'terminal', label: 'Terminal' },
+    { area: 'help', label: 'Help' },
+  ]);
+  assert.deepEqual(KEYBOARD_SHORTCUTS_SMOKE.coreCommands, [
+    { id: 'file.new', area: 'file', label: 'New file', accelerator: 'Ctrl+N' },
+    { id: 'file.save', area: 'file', label: 'Save', accelerator: 'Ctrl+S' },
+    { id: 'run.start', area: 'run', label: 'Run Active File', accelerator: 'F5' },
+    { id: 'view.togglePanel', area: 'view', label: 'Toggle Output Panel', accelerator: 'Ctrl+J' },
+    { id: 'settings.open', area: 'help', label: 'Open Settings', accelerator: 'Ctrl+,' },
+    { id: 'help.keyboardShortcuts', area: 'help', label: 'Keyboard Shortcuts', accelerator: 'Ctrl+K Ctrl+S' },
+  ]);
+  assert.equal(keyboardShortcutViewportIsChecked(1440), true);
+  assert.equal(keyboardShortcutViewportIsChecked(390), true);
+  assert.equal(keyboardShortcutViewportIsChecked(1024), false);
+});
+
+test('builds exact shortcut row selectors and rejects malformed command ids', () => {
+  assert.equal(
+    shortcutCommandSelector('help.keyboardShortcuts'),
+    '[data-testid="keyboard-shortcuts"] [data-command-id="help.keyboardShortcuts"]',
+  );
+  for (const invalid of ['', 'save', 'file.', '.save', 'file save', 'file.save"]', null]) {
+    assert.throws(() => shortcutCommandSelector(invalid), /Invalid shortcut command id/);
+  }
+});
+
+test('requires the shortcut reference browser smoke to stay free of console and page errors', () => {
+  assert.doesNotThrow(() => assertKeyboardShortcutsConsoleClean({ consoleErrors: [], pageErrors: [] }, 'desktop'));
+  assert.throws(
+    () => assertKeyboardShortcutsConsoleClean({ consoleErrors: ['console failure'], pageErrors: [] }, 'mobile'),
+    /mobile shortcut reference emitted a console error/,
+  );
+  assert.throws(
+    () => assertKeyboardShortcutsConsoleClean({ consoleErrors: [], pageErrors: ['page failure'] }, 'desktop'),
+    /desktop shortcut reference threw during the smoke check/,
+  );
 });
 
 test('drives the first-visit setup, locale, copy, persistence, and dismissal contract', async () => {
@@ -202,7 +252,7 @@ test('adapts the setup flow contract to Playwright locators and browser state', 
     ['waitForFunction', { expectedValue: 'install command' }],
     ['evaluate', { storageKey: 'seen', expectedValue: 'true' }],
     ['overflow', 'mobile setup welcome'],
-    ['reload', { waitUntil: 'domcontentloaded' }],
+    ['reload', { waitUntil: 'networkidle' }],
     ['wait', '[aria-label="编辑器"]', { state: 'visible', timeout: 5000 }],
     ['attribute', '[aria-label="编辑器"]', 'aria-label'],
   ]);

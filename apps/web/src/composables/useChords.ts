@@ -72,6 +72,10 @@ export function createChords(bindings: Record<string, readonly ChordBinding[]> =
   }): boolean => {
     if (pending === null) return false;
     const key = event.key.toLowerCase();
+    // Browsers emit a modifier's keydown before the non-modifier key that follows
+    // it. Keep the prefix armed across that bookkeeping event so a real
+    // Ctrl+K, release, Ctrl+S sequence reaches the primary-modified S binding.
+    if (key === 'control' || key === 'meta' || key === 'alt' || key === 'shift') return true;
     const armedPrefix = pending;
     // Consume the prefix key itself so a repeated press re-arms rather than acts.
     if (key === armedPrefix && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {

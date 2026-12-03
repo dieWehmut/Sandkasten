@@ -19,6 +19,45 @@ const screenshotDirectory = path.resolve(
 );
 const distributionFiles = ['app.js', 'config.js', 'index.html', 'styles.css'];
 const SETTINGS_CHECK_VIEWPORT_WIDTHS = new Set([1440, 390]);
+const KEYBOARD_SHORTCUTS_CHECK_VIEWPORT_WIDTHS = new Set([1440, 390]);
+
+export const KEYBOARD_SHORTCUTS_SMOKE = Object.freeze({
+  openChord: Object.freeze(['Control+K', 'Control+S']),
+  editor: '[aria-label="Editor"] .cm-content',
+  dialog: '[data-testid="edge-sheet-panel"][role="dialog"]',
+  reference: '[data-testid="keyboard-shortcuts"]',
+  sections: Object.freeze([
+    Object.freeze({ area: 'view', label: 'View' }),
+    Object.freeze({ area: 'file', label: 'File' }),
+    Object.freeze({ area: 'run', label: 'Run' }),
+    Object.freeze({ area: 'terminal', label: 'Terminal' }),
+    Object.freeze({ area: 'help', label: 'Help' }),
+  ]),
+  coreCommands: Object.freeze([
+    Object.freeze({ id: 'file.new', area: 'file', label: 'New file', accelerator: 'Ctrl+N' }),
+    Object.freeze({ id: 'file.save', area: 'file', label: 'Save', accelerator: 'Ctrl+S' }),
+    Object.freeze({ id: 'run.start', area: 'run', label: 'Run Active File', accelerator: 'F5' }),
+    Object.freeze({ id: 'view.togglePanel', area: 'view', label: 'Toggle Output Panel', accelerator: 'Ctrl+J' }),
+    Object.freeze({ id: 'settings.open', area: 'help', label: 'Open Settings', accelerator: 'Ctrl+,' }),
+    Object.freeze({ id: 'help.keyboardShortcuts', area: 'help', label: 'Keyboard Shortcuts', accelerator: 'Ctrl+K Ctrl+S' }),
+  ]),
+});
+
+export function keyboardShortcutViewportIsChecked(width) {
+  return KEYBOARD_SHORTCUTS_CHECK_VIEWPORT_WIDTHS.has(width);
+}
+
+export function shortcutCommandSelector(commandId) {
+  if (typeof commandId !== 'string' || !/^[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+$/.test(commandId)) {
+    throw new Error('Invalid shortcut command id: ' + String(commandId));
+  }
+  return `${KEYBOARD_SHORTCUTS_SMOKE.reference} [data-command-id="${commandId}"]`;
+}
+
+export function assertKeyboardShortcutsConsoleClean({ consoleErrors, pageErrors }, viewportName) {
+  assert.deepEqual(consoleErrors, [], viewportName + ' shortcut reference emitted a console error');
+  assert.deepEqual(pageErrors, [], viewportName + ' shortcut reference threw during the smoke check');
+}
 
 export const SETUP_FLOW_SELECTORS = Object.freeze({
   welcome: '[data-testid="setup-welcome"]',
@@ -91,7 +130,7 @@ export function createPlaywrightSetupDriver(page, viewportName, options = {}) {
       return page.locator(selector).click();
     },
     reload() {
-      return page.reload({ waitUntil: 'domcontentloaded' });
+      return page.reload({ waitUntil: 'networkidle' });
     },
     waitForLocale(locale) {
       return page.waitForFunction((expectedLocale) => document.documentElement.lang === expectedLocale, locale);
@@ -201,6 +240,38 @@ async function assertNoClippedText(page, viewportName) {
   assert.deepEqual(clipped, [], viewportName + ' clips label text: ' + JSON.stringify(clipped));
 }
 
+async function assertShortcutReferenceHasNoHorizontalOverflow(page, viewportName) {
+  await assertNoHorizontalOverflow(page, viewportName + ' shortcut reference');
+  await assertNoClippedText(page, viewportName + ' shortcut reference');
+  const overflow = await page.evaluate(({ dialogSelector, referenceSelector }) => {
+    const dialog = document.querySelector(dialogSelector);
+    const reference = document.querySelector(referenceSelector);
+    if (!dialog || !reference) throw new Error('Keyboard shortcut smoke surfaces are not mounted');
+    const elements = [
+      dialog,
+      dialog.querySelector('.edge-sheet__body'),
+      reference,
+      ...reference.querySelectorAll('.keyboard-shortcuts__group, .keyboard-shortcuts__commands, .keyboard-shortcuts__command, .keyboard-shortcuts__details, kbd'),
+    ].filter(Boolean);
+    return elements.map((element) => {
+      const rect = element.getBoundingClientRect();
+      return {
+        className: typeof element.className === 'string' ? element.className : element.tagName.toLowerCase(),
+        clientWidth: element.clientWidth,
+        scrollWidth: element.scrollWidth,
+        left: rect.left,
+        right: rect.right,
+      };
+    }).filter((element) => (
+      element.scrollWidth > element.clientWidth + 1 || element.left < -1 || element.right > window.innerWidth + 1
+    ));
+  }, {
+    dialogSelector: KEYBOARD_SHORTCUTS_SMOKE.dialog,
+    referenceSelector: KEYBOARD_SHORTCUTS_SMOKE.reference,
+  });
+  assert.deepEqual(overflow, [], viewportName + ' shortcut reference overflows horizontally: ' + JSON.stringify(overflow));
+}
+
 async function assertMainRegions(page, viewportName) {
   // The runtime picker is a themed listbox rather than a native select, so it is
   // matched by its combobox role.
@@ -273,6 +344,80 @@ async function waitForConnected(page) {
   // from the run bar: a runnable phase appears only after the runtimes load.
   await page.getByRole('button', { name: 'Run source' }).waitFor({ state: 'visible', timeout: 5000 });
   await page.locator('[aria-label="Editor"] .cm-content').waitFor({ state: 'visible', timeout: 5000 });
+}
+
+async function inspectKeyboardShortcutsReference(page, viewport) {
+  const consoleErrors = [];
+  const pageErrors = [];
+  const recordConsoleError = (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  };
+  const recordPageError = (error) => pageErrors.push(error.message);
+  page.on('console', recordConsoleError);
+  page.on('pageerror', recordPageError);
+  try {
+    await page.locator(KEYBOARD_SHORTCUTS_SMOKE.editor).click();
+    await page.keyboard.press(KEYBOARD_SHORTCUTS_SMOKE.openChord[0]);
+    await page.keyboard.press(KEYBOARD_SHORTCUTS_SMOKE.openChord[1]);
+
+    const dialog = page.getByRole('dialog', { name: 'Keyboard Shortcuts', exact: true });
+    await dialog.waitFor({ state: 'visible', timeout: 3000 });
+    assert.equal(await dialog.getAttribute('aria-modal'), 'true', viewport.name + ' shortcut reference is not modal');
+    await dialog.locator(KEYBOARD_SHORTCUTS_SMOKE.reference).waitFor({ state: 'visible', timeout: 3000 });
+
+    const sections = await dialog.locator('[data-shortcut-area]').evaluateAll((groups) => groups.map((group) => ({
+      area: group.getAttribute('data-shortcut-area'),
+      label: group.querySelector('h3')?.textContent?.trim(),
+    })));
+    assert.deepEqual(sections, KEYBOARD_SHORTCUTS_SMOKE.sections, viewport.name + ' shortcut sections do not match');
+
+    for (const expected of KEYBOARD_SHORTCUTS_SMOKE.coreCommands) {
+      const row = page.locator(shortcutCommandSelector(expected.id));
+      assert.equal(await row.count(), 1, viewport.name + ' shortcut reference should list ' + expected.id + ' exactly once');
+      assert.equal(await row.getAttribute('data-label'), expected.label, viewport.name + ' shortcut label mismatch for ' + expected.id);
+      assert.equal(await row.getAttribute('data-accelerator'), expected.accelerator, viewport.name + ' accelerator mismatch for ' + expected.id);
+      assert.equal(await row.locator('kbd').innerText(), expected.accelerator, viewport.name + ' rendered accelerator mismatch for ' + expected.id);
+      assert.equal(
+        await row.evaluate((element) => element.closest('[data-shortcut-area]')?.getAttribute('data-shortcut-area')),
+        expected.area,
+        viewport.name + ' shortcut area mismatch for ' + expected.id,
+      );
+    }
+
+    await assertShortcutReferenceHasNoHorizontalOverflow(page, viewport.name);
+
+    const initialFocus = await page.evaluate((dialogSelector) => {
+      const active = document.activeElement;
+      const activeDialog = active?.closest?.(dialogSelector);
+      return {
+        insideDialog: Boolean(activeDialog),
+        label: active?.getAttribute?.('aria-label') ?? '',
+      };
+    }, KEYBOARD_SHORTCUTS_SMOKE.dialog);
+    assert.deepEqual(initialFocus, { insideDialog: true, label: 'Close Keyboard Shortcuts' }, viewport.name + ' shortcut reference did not receive initial focus');
+
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(
+      await page.evaluate((dialogSelector) => Boolean(document.activeElement?.closest?.(dialogSelector)), KEYBOARD_SHORTCUTS_SMOKE.dialog),
+      true,
+      viewport.name + ' shortcut reference did not trap Tab focus',
+    );
+
+    const screenshot = await assertScreenshot(page, viewport.name + '-shortcuts', viewport.width, viewport.height);
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden', timeout: 3000 });
+    await page.waitForFunction(
+      (editorSelector) => document.activeElement?.matches(editorSelector),
+      KEYBOARD_SHORTCUTS_SMOKE.editor,
+      { timeout: 3000 },
+    );
+    assertKeyboardShortcutsConsoleClean({ consoleErrors, pageErrors }, viewport.name);
+    return { screenshot, viewportName: viewport.name, width: viewport.width };
+  } finally {
+    page.off('console', recordConsoleError);
+    page.off('pageerror', recordPageError);
+  }
 }
 
 async function inspectSetupFlow(page, viewportName) {
@@ -611,8 +756,11 @@ async function inspectViewport(browser, appUrl, viewport) {
   const difference = measurePixelDifference(light.buffer, dark.buffer);
   assert.ok(difference.ratio > 0.01, viewport.name + ' theme toggle did not change screenshot pixels: ' + JSON.stringify(difference));
   const workspaceSearchSurface = await inspectWorkspaceSearch(page, viewport.name);
+  const keyboardShortcutsCheck = keyboardShortcutViewportIsChecked(viewport.width)
+    ? await inspectKeyboardShortcutsReference(page, viewport)
+    : undefined;
   await context.close();
-  return { light, dark, difference, settingsCheck, viewportName: viewport.name, workspaceSearchSurface };
+  return { light, dark, difference, settingsCheck, keyboardShortcutsCheck, viewportName: viewport.name, workspaceSearchSurface };
 }
 
 async function main() {
@@ -656,9 +804,12 @@ async function main() {
     const settingsChecks = results.map((result) => result.settingsCheck).filter(Boolean);
     assert.deepEqual(settingsChecks.map((result) => result.width), [1440, 390], 'expected settings coverage at desktop and mobile widths');
     log('checked settings at ' + settingsChecks.map((result) => `${result.width}x${result.height}`).join(' and ') + ' (open, render, search filter, theme change, back); screenshots: ' + settingsChecks.map((result) => path.basename(result.screenshotPath)).join(', '));
+    const keyboardShortcutsChecks = results.map((result) => result.keyboardShortcutsCheck).filter(Boolean);
+    assert.deepEqual(keyboardShortcutsChecks.map((result) => result.width), [1440, 390], 'expected keyboard shortcut coverage at desktop and mobile widths');
+    log('checked keyboard shortcuts at ' + keyboardShortcutsChecks.map((result) => result.width + 'px').join(' and ') + ' (open, sections, core commands, focus trap, Escape, overflow, console); screenshots: ' + keyboardShortcutsChecks.map((result) => path.basename(result.screenshot.filePath)).join(', '));
     const screenshots = await readdir(screenshotDirectory);
-    const expectedScreenshotCount = VIEWPORTS.length * 2 + settingsChecks.length;
-    assert.ok(screenshots.length >= expectedScreenshotCount, 'expected light, dark, and settings screenshots for each checked viewport');
+    const expectedScreenshotCount = VIEWPORTS.length * 2 + settingsChecks.length + keyboardShortcutsChecks.length;
+    assert.ok(screenshots.length >= expectedScreenshotCount, 'expected light, dark, settings, and keyboard shortcut screenshots for each checked viewport');
     const workspaceSearchSummary = results
       .map((result) => result.viewportName + '=' + result.workspaceSearchSurface)
       .join(', ');

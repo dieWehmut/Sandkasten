@@ -86,6 +86,20 @@ describe('chord shortcuts', () => {
     expect(run).toHaveBeenCalledOnce();
   });
 
+  test('keeps the prefix armed across the second segment modifier keydown', () => {
+    // Browser keyboard input produces another Control keydown when the user releases
+    // Ctrl after K and presses it again for S. That modifier event must not consume
+    // the armed prefix before S arrives.
+    const run = vi.fn();
+    const chords = createChords({ k: [{ key: 's', primaryModifier: true, run }] });
+    chords.arm('k');
+
+    expect(chords.handle(event('Control', { ctrlKey: true }))).toBe(true);
+    expect(chords.armed()).toBe('k');
+    expect(chords.handle(event('s', { ctrlKey: true }))).toBe(true);
+    expect(run).toHaveBeenCalledOnce();
+  });
+
   test('drops an armed prefix after the timeout', () => {
     // Without this a Ctrl+K typed minutes ago would still swallow the next keystroke.
     const run = vi.fn();
