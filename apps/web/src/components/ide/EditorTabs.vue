@@ -29,6 +29,7 @@ const t = useTranslation();
 // anywhere but the strip itself — the explorer, quick open, a breadcrumb — would
 // otherwise leave its tab off-screen behind the ones already there.
 const strip = ref<HTMLElement | null>(null);
+const tabElements = ref<HTMLButtonElement[]>([]);
 watch(() => props.activePath, async () => {
   await nextTick();
   const active = strip.value?.querySelector<HTMLElement>('.ide-tab--active');
@@ -45,6 +46,23 @@ const menuEntries = ref<ContextMenuEntry[]>([]);
 const menuPath = ref('');
 
 const paths = computed(() => props.files.map((file) => file.path));
+
+// A tablist has one tab stop. Arrow keys move both focus and selection, matching
+// the editor output tabs and the ARIA tabs pattern.
+async function move(event: KeyboardEvent, index: number): Promise<void> {
+  let next = index;
+  if (event.key === 'ArrowRight') next = (index + 1) % props.files.length;
+  else if (event.key === 'ArrowLeft') next = (index - 1 + props.files.length) % props.files.length;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = props.files.length - 1;
+  else return;
+  event.preventDefault();
+  const target = props.files[next];
+  if (!target) return;
+  emit('select', target.path);
+  await nextTick();
+  tabElements.value[next]?.focus();
+}
 
 function openTabMenu(path: string, event: MouseEvent): void {
   const index = paths.value.indexOf(path);
@@ -158,14 +176,17 @@ function middleClose(path: string, event: MouseEvent): void {
       @dragend="resetDrag"
     >
       <button
+        :ref="(element) => { if (element) tabElements[index] = element as HTMLButtonElement; }"
         type="button"
         role="tab"
         class="ide-tab__select"
         :data-action="`ide-tab-${file.path}`"
         :aria-selected="file.path === activePath"
+        :tabindex="file.path === activePath ? 0 : -1"
         :aria-label="file.dirty ? `${file.name} — ${t('ide.tabs.unsaved')}` : undefined"
         :title="file.path"
         @click="emit('select', file.path)"
+        @keydown="move($event, index)"
       >
         <FileIcon :path="file.path" :name="file.name" :theme="iconTheme" :size="15" />
         <span class="ide-tab__name">{{ file.name }}</span>

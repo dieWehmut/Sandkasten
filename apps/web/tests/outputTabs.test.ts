@@ -7,19 +7,25 @@ describe('output inspection', () => {
   test('provides four accessible tabs with arrow, Home, and End navigation', async () => {
     const wrapper = mount(OutputTabs, { props: { result: { jobId: 'job-1', status: 'JOB_STATUS_SUCCEEDED' } } });
     const tabs = wrapper.findAll('[role="tab"]');
+    const tabStops = () => wrapper.findAll('[role="tab"]').map((tab) => tab.attributes('tabindex'));
     expect(wrapper.find('[role="tablist"]').attributes('aria-label')).toBe('Job output');
     expect(tabs.map((tab) => tab.text())).toEqual(['Output', 'Errors', 'Compile', 'Diagnostics']);
     expect(tabs[0].attributes('aria-selected')).toBe('true');
+    expect(tabStops()).toEqual(['0', '-1', '-1', '-1']);
     expect(wrapper.find('[role="tabpanel"]').attributes('aria-labelledby')).toBe(tabs[0].attributes('id'));
 
     await tabs[0].trigger('keydown', { key: 'ArrowRight' });
     expect(wrapper.findAll('[role="tab"]')[1].attributes('aria-selected')).toBe('true');
+    expect(tabStops()).toEqual(['-1', '0', '-1', '-1']);
     await wrapper.findAll('[role="tab"]')[1].trigger('keydown', { key: 'End' });
     expect(wrapper.findAll('[role="tab"]')[3].attributes('aria-selected')).toBe('true');
+    expect(tabStops()).toEqual(['-1', '-1', '-1', '0']);
     await wrapper.findAll('[role="tab"]')[3].trigger('keydown', { key: 'Home' });
     expect(wrapper.findAll('[role="tab"]')[0].attributes('aria-selected')).toBe('true');
+    expect(tabStops()).toEqual(['0', '-1', '-1', '-1']);
     await wrapper.findAll('[role="tab"]')[0].trigger('keydown', { key: 'ArrowLeft' });
     expect(wrapper.findAll('[role="tab"]')[3].attributes('aria-selected')).toBe('true');
+    expect(tabStops()).toEqual(['-1', '-1', '-1', '0']);
   });
 
   test('decodes channels, preserves undecodable raw text, and shows only real truncation flags', async () => {
