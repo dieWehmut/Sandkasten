@@ -14,6 +14,30 @@ const repositoryRoot = path.resolve(appRoot, '..', '..');
 export const NSIS_ARCHIVE_FILTER = 'BCJ';
 process.env.ELECTRON_BUILDER_7Z_FILTER ??= NSIS_ARCHIVE_FILTER;
 
+// Windows runtime loading uses node-pty/lib and prebuilds/win32-<arch>. The
+// excluded package files are build inputs, test artifacts, source maps,
+// documentation, a Linux fallback binary, or binaries for other node-pty targets.
+// Keep both Windows architectures so the existing x64 + arm64 target matrix and
+// its shipped N-API prebuilds continue to work.
+export const APP_FILE_PATTERNS = Object.freeze([
+  'src/**/*',
+  'package.json',
+]);
+
+export const WINDOWS_NODE_MODULE_EXCLUDES = Object.freeze([
+  '!node_modules/node-addon-api/**/*',
+  '!node_modules/node-pty/build/**/*',
+  '!node_modules/node-pty/deps/**/*',
+  '!node_modules/node-pty/node-addon-api/**/*',
+  '!node_modules/node-pty/prebuilds/darwin-arm64/**/*',
+  '!node_modules/node-pty/prebuilds/darwin-x64/**/*',
+  '!node_modules/node-pty/scripts/**/*',
+  '!node_modules/node-pty/src/**/*',
+  '!node_modules/node-pty/third_party/**/*',
+  '!node_modules/node-pty/**/*.map',
+  '!node_modules/node-pty/**/*.test.js',
+]);
+
 export default {
   appId: 'tech.diesw.sandkasten',
   productName: 'Sandkasten',
@@ -25,10 +49,7 @@ export default {
     output: path.join(repositoryRoot, 'tmp', 'desktop-dist'),
     buildResources: path.join(appRoot, 'build'),
   },
-  files: [
-    'src/**/*',
-    'package.json',
-  ],
+  files: [...APP_FILE_PATTERNS],
   extraResources: [
     {
       from: path.join(repositoryRoot, 'apps', 'web', 'dist'),
@@ -40,6 +61,7 @@ export default {
     },
   ],
   win: {
+    files: [...APP_FILE_PATTERNS, ...WINDOWS_NODE_MODULE_EXCLUDES],
     icon: path.join(appRoot, 'build', 'icon.ico'),
     target: [
       { target: 'nsis', arch: ['x64', 'arm64'] },
