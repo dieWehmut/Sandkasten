@@ -836,6 +836,17 @@ async function inspectSettingsSurface(page, viewport) {
   }
 
   const resetColors = settingsPage.locator('[data-action="reset-colors"]');
+  const resetColorTextMetrics = await resetColors.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    clientWidth: element.clientWidth,
+    scrollHeight: element.scrollHeight,
+    scrollWidth: element.scrollWidth,
+  }));
+  assert.ok(
+    resetColorTextMetrics.scrollHeight <= resetColorTextMetrics.clientHeight + 1
+      && resetColorTextMetrics.scrollWidth <= resetColorTextMetrics.clientWidth + 1,
+    viewport.name + ' Reset colors label was clipped: ' + JSON.stringify(resetColorTextMetrics),
+  );
   if (viewport.width === 1440) {
     const settingsBox = await settingsPage.boundingBox();
     const resetBox = await resetColors.boundingBox();
