@@ -99,10 +99,46 @@ fi
 info()  { printf '%s[*]%s %s\n' "$C_BLUE"  "$C_RESET" "$*"; }
 ok()    { printf '%s[+]%s %s\n' "$C_GREEN" "$C_RESET" "$*"; }
 warn()  { printf '%s[!]%s %s\n' "$C_YELLOW" "$C_RESET" "$*" >&2; }
+
 err()   { printf '%s[x]%s %s\n' "$C_RED"   "$C_RESET" "$*" >&2; }
 die()   { err "$*"; exit 1; }
 hr()    { printf '%s────────────────────────────────────────────────────────%s\n' "$C_DIM" "$C_RESET"; }
 title() { printf '\n%s%s%s\n' "$C_BOLD" "$*" "$C_RESET"; hr; }
+
+# Restart one or more units and require each to become active. Callers only print
+# success after this function returns zero.
+restart_services() {
+  local timeout="${SANDKASTEN_SERVICE_START_TIMEOUT_SECONDS:-30}"
+  local attempt service
+  local ready
+  local -a services=("$@")
+  if (( ${#services[@]} == 0 )); then
+    err "restart_services requires at least one systemd unit"
+    return 1
+  fi
+  if [[ ! "$timeout" =~ ^[0-9]+$ ]]; then
+    err "SANDKASTEN_SERVICE_START_TIMEOUT_SECONDS must be a non-negative integer"
+    return 1
+  fi
+  if ! systemctl restart "${services[@]}"; then
+    err "service restart failed: ${services[*]}"
+    return 1
+  fi
+  for (( attempt = 0; attempt <= timeout; attempt += 1 )); do
+    ready=true
+    for service in "${services[@]}"; do
+      if ! systemctl is-active --quiet "$service"; then
+        ready=false
+        break
+      fi
+    done
+    if [[ "$ready" == true ]]; then return 0; fi
+    if (( attempt < timeout )); then sleep 1; fi
+  done
+  err "services did not become active within ${timeout}s: ${services[*]}"
+  systemctl --no-pager --full status "${services[@]}" >&2 || true
+  return 1
+}
 
 #--------------------------------------------------------
 # 下载完整性校验 / Download integrity
@@ -1068,8 +1104,7 @@ UNIT
 
   systemctl daemon-reload
   systemctl enable sandkasten-api.service sandkasten-laeufer.service >/dev/null 2>&1
-  systemctl restart sandkasten-api.service
-  systemctl restart sandkasten-laeufer.service
+  if ! restart_services sandkasten-api.service sandkasten-laeufer.service; then return 1; fi
   ok "服务已启用并启动(已设置开机自启)。"
 }
 
@@ -1222,7 +1257,7 @@ configure_domain() {
   if [[ ",$existing," != *",$origin,"* ]]; then
     sed -i "s|^SANDKASTEN_API_CORS_ORIGINS=.*|SANDKASTEN_API_CORS_ORIGINS=${existing:+$existing,}${origin}|" "$API_ENV"
   fi
-  systemctl restart sandkasten-api.service
+  if ! restart_services sandkasten-api.service; then return 1; fi
   ok "已更新 CORS 允许来源: ${origin}"
   DEPLOY_URL="${origin}/v1/runtimes"
 }
@@ -1304,7 +1339,7 @@ reconfigure_languages() {
   select_languages
   install_selected_toolchains
   write_env_files
-  systemctl restart sandkasten-api.service sandkasten-laeufer.service 2>/dev/null || true
+  if ! restart_services sandkasten-api.service sandkasten-laeufer.service; then return 1; fi
   ok "语言配置已更新并重启服务。"
 }
 
@@ -1329,7 +1364,7 @@ MENU
     2) reconfigure_languages ;;
     3) configure_domain ;;
     4) show_status ;;
-    5) systemctl restart sandkasten-api.service sandkasten-laeufer.service && ok "已重启。" ;;
+    5) if ! restart_services sandkasten-api.service sandkasten-laeufer.service; then return 1; fi; ok "已重启。" ;;
     6) uninstall_all ;;
     7) show_server_info ;;
     0) exit 0 ;;
@@ -1367,7 +1402,7 @@ main() {
     languages|reconfigure) reconfigure_languages ;;
     domain) configure_domain ;;
     status) show_status ;;
-    restart) systemctl restart sandkasten-api.service sandkasten-laeufer.service && ok "已重启。" ;;
+    restart) if ! restart_services sandkasten-api.service sandkasten-laeufer.service; then return 1; fi; ok "已重启。" ;;
     uninstall) uninstall_all ;;
     -h|--help|help) usage ;;
     *) usage; exit 2 ;;
