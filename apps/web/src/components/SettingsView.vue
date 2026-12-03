@@ -6,6 +6,7 @@ import type { Theme, ThemePreference } from '../composables/useTheme';
 import type { ConnectionState } from '../composables/useRunner';
 import { DEFAULT_LOCALE, type Locale, type Translator } from '../i18n/locale';
 import type { MessageKey } from '../i18n/messages';
+import { PREFERENCE_ROWS, type PreferenceRow } from '../settings/preferenceRows';
 import { DEFAULT_EDITOR_SETTINGS, DEFAULT_FILE_SETTINGS, DEFAULT_WORKBENCH_SETTINGS, normalizeUserSettings, type EditorSettings, type FileSettings, type UserSettings, type WorkbenchSettings } from '../state/editorSettings';
 import { DEFAULT_COLOR_SCHEME, colorSchemeOptions, type ColorScheme } from '../theme/colorScheme';
 import { ariaKeyshortcuts, SETTINGS_SEARCH_SHORTCUTS, shortcutLabel } from '../state/keyboardShortcuts';
@@ -29,53 +30,6 @@ const emit = defineEmits<{
   openApiEndpoint: []; openSetup: []; showHistory: []; showInspector: []; openGithub: [];
 }>();
 type Section = 'general' | 'appearance' | 'editor' | 'files' | 'connection' | 'workbench';
-type PreferenceGroup = 'editor' | 'files' | 'workbench';
-interface PreferenceRow {
-  group: PreferenceGroup;
-  key: keyof EditorSettings | keyof FileSettings | keyof WorkbenchSettings;
-  id: string;
-  label: MessageKey;
-  description: MessageKey;
-  kind: 'number' | 'boolean' | 'select';
-  min?: number;
-  max?: number;
-  /** Choice rows carry their own ordered options; each value names its label. */
-  options?: { value: string; label: MessageKey }[];
-}
-const row = (group: PreferenceGroup, key: PreferenceRow['key'], id: string, kind: PreferenceRow['kind'], min?: number, max?: number): PreferenceRow => ({
-  group, key, id, kind, min, max, label: `settings.${key}` as MessageKey, description: `settings.${key}Description` as MessageKey,
-});
-const preferenceRows: PreferenceRow[] = [
-  row('editor', 'fontSize', 'editor.fontSize', 'number', 10, 32),
-  row('editor', 'wordWrap', 'editor.wordWrap', 'boolean'),
-  row('editor', 'tabSize', 'editor.tabSize', 'number', 1, 8),
-  row('editor', 'insertSpaces', 'editor.insertSpaces', 'boolean'),
-  row('editor', 'lineNumbers', 'editor.lineNumbers', 'boolean'),
-  row('editor', 'minimap', 'editor.minimap.enabled', 'boolean'),
-  row('editor', 'indentGuides', 'editor.guides.indentation', 'boolean'),
-  row('editor', 'stickyScroll', 'editor.stickyScroll.enabled', 'boolean'),
-  row('editor', 'bracketPairColorization', 'editor.bracketPairColorization.enabled', 'boolean'),
-  row('editor', 'scrollBeyondLastLine', 'editor.scrollBeyondLastLine', 'boolean'),
-  row('editor', 'quickSuggestions', 'editor.quickSuggestions', 'boolean'),
-  { ...row('editor', 'renderWhitespace', 'editor.renderWhitespace', 'select'), options: [
-    { value: 'none', label: 'settings.renderWhitespaceNone' },
-    { value: 'boundary', label: 'settings.renderWhitespaceBoundary' },
-    { value: 'selection', label: 'settings.renderWhitespaceSelection' },
-    { value: 'trailing', label: 'settings.renderWhitespaceTrailing' },
-    { value: 'all', label: 'settings.renderWhitespaceAll' },
-  ] },
-  { ...row('files', 'autoSave', 'files.autoSave', 'select'), options: [
-    { value: 'off', label: 'settings.autoSaveOff' },
-    { value: 'afterDelay', label: 'settings.autoSaveAfterDelay' },
-    { value: 'onFocusChange', label: 'settings.autoSaveOnFocusChange' },
-  ] },
-  row('files', 'autoSaveDelay', 'files.autoSaveDelay', 'number', 100, 10000),
-  row('workbench', 'sidebarVisible', 'workbench.sideBar.visible', 'boolean'),
-  row('workbench', 'panelVisible', 'workbench.panel.visible', 'boolean'),
-  // Mirrors `explorer.excludeGitIgnore`, whose default is false: ignored entries
-  // stay in the Explorer and are tinted, and this hides them instead.
-  row('workbench', 'excludeGitIgnore', 'settings.excludeGitIgnore', 'boolean'),
-];
 const search = ref('');
 const searchInput = ref<HTMLInputElement>();
 const searchShortcutAria = computed(() => ariaKeyshortcuts(SETTINGS_SEARCH_SHORTCUTS, props.platform));
@@ -122,7 +76,7 @@ function valueMatchesSearch(value: string): boolean {
   return queryTerms.value.some((term) => text.includes(term));
 }
 function visibleRows(section: Section): PreferenceRow[] {
-  return preferenceRows.filter((item) => item.group === section && matches([item.label, item.description], valueOf(item) !== defaultOf(item), item.id, section, preferenceValue(item)));
+  return PREFERENCE_ROWS.filter((item) => item.group === section && matches([item.label, item.description], valueOf(item) !== defaultOf(item), item.id, section, preferenceValue(item)));
 }
 function existingCount(section: Section): number {
   if (section === 'general') return Number(matches(['locale.label'], props.locale !== 'en', 'workbench.language', section, props.t(`locale.${props.locale === 'en' ? 'english' : 'chinese'}`))) + Number(matches(['setup.guide'], false, '', section)) + Number(matches(['header.github'], false, '', section));
@@ -142,7 +96,7 @@ const drafts = ref({ ...props.colors });
 const numberDrafts = ref<Record<string, string>>({});
 watch(() => props.colors, (value) => { drafts.value = { ...value }; }, { deep: true });
 watch(values, () => {
-  for (const item of preferenceRows) if (item.kind === 'number') numberDrafts.value[item.id] = String(valueOf(item));
+  for (const item of PREFERENCE_ROWS) if (item.kind === 'number') numberDrafts.value[item.id] = String(valueOf(item));
 }, { deep: true, immediate: true });
 const validColor = (value: string) => /^#[\da-f]{6}$/i.test(value);
 function validNumber(item: PreferenceRow): boolean {

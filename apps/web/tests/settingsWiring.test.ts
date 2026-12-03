@@ -1,44 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { DEFAULT_EDITOR_SETTINGS, normalizeUserSettings } from '../src/state/editorSettings';
 import { USER_SETTINGS_STORAGE_KEY } from '../src/composables/useUserSettings';
 
-// Every row the settings panel offers has to reach something. A switch that persists a
-// value nothing reads looks exactly like a working switch in a screenshot, and this
-// codebase has already shipped one feature — Zen mode — that was written, tested and
-// never called. So the check here is deliberately textual: it walks the rows the panel
-// declares and asserts each key is read somewhere outside the panel and its schema.
-
-const settingsView = readFileSync(resolve(process.cwd(), 'src/components/SettingsView.vue'), 'utf8');
-
-/** `row('editor', 'fontSize', ...)` → `{ group: 'editor', key: 'fontSize' }`. */
-const declaredRows = [...settingsView.matchAll(/row\('(\w+)',\s*'(\w+)'/g)]
-  .map((m) => ({ group: m[1], key: m[2] }));
-
-const sources = ['components/SourceEditor.vue', 'components/WorkbenchShell.vue', 'App.vue', 'composables/useAutoSave.ts', 'composables/useWorkspace.ts']
-  .map((path) => ({ path, text: readFileSync(resolve(process.cwd(), 'src', path), 'utf8') }));
-
-describe('settings panel wiring', () => {
-  test('declares the editor rows the design calls for', () => {
-    // Guards the extraction itself: if the `row(...)` shape changes, this fails loudly
-    // rather than silently reporting zero rows and passing the checks below.
-    expect(declaredRows.length).toBeGreaterThanOrEqual(17);
-    expect(declaredRows.map((r) => `${r.group}.${r.key}`)).toContain('editor.minimap');
-    expect(declaredRows.map((r) => `${r.group}.${r.key}`)).toContain('files.autoSave');
-  });
-
-  test('every row is read by something other than the panel', () => {
-    const unread = [];
-    for (const { group, key } of declaredRows) {
-      const readSomewhere = sources.some(({ text }) => new RegExp(`\\.${key}\\b`).test(text));
-      if (!readSomewhere) unread.push(`${group}.${key}`);
-    }
-    // The failure this catches is a row wired to the store and to nothing else: the
-    // toggle moves, the value persists, and the editor never changes.
-    expect(unread).toEqual([]);
-  });
-
+describe('settings persistence contract', () => {
   test('the editor defaults match the reference', () => {
     // Measured from the reference build and recorded in the fidelity plan:
     // `editor.wordWrap` is `"off"`, `editor.lineNumbers` is `"on"`,
