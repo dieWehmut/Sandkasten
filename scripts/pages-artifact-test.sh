@@ -76,12 +76,12 @@ assert_workflow_contract() {
   grep -Eq '^  contents:[[:space:]]*read[[:space:]]*$' "$workflow" || { fail 'workflow contents permission must be read'; return 1; }
   grep -Eq '^  pages:[[:space:]]*write[[:space:]]*$' "$workflow" || { fail 'workflow pages permission must be write'; return 1; }
   grep -Eq '^  id-token:[[:space:]]*write[[:space:]]*$' "$workflow" || { fail 'workflow id-token permission must be write'; return 1; }
-  grep -Fq 'actions/configure-pages@v5' "$workflow" || { fail 'workflow must configure Pages with the official action'; return 1; }
-  grep -Fq 'actions/upload-pages-artifact@v3' "$workflow" || { fail 'workflow must upload the Pages artifact with the official action'; return 1; }
-  grep -Fq 'actions/deploy-pages@v4' "$workflow" || { fail 'workflow must deploy Pages with the official action'; return 1; }
+  grep -Fq 'actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5' "$workflow" || { fail 'workflow must configure Pages with the official action'; return 1; }
+  grep -Fq 'actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3' "$workflow" || { fail 'workflow must upload the Pages artifact with the official action'; return 1; }
+  grep -Fq 'actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4' "$workflow" || { fail 'workflow must deploy Pages with the official action'; return 1; }
   grep -Fq 'vars.SANDKASTEN_API_BASE_URL' "$workflow" || { fail 'workflow must read the repository variable'; return 1; }
   grep -Fq 'globalThis.SANDKASTEN_CONFIG' "$workflow" || { fail 'workflow must generate the runtime config contract'; return 1; }
-  grep -Fq 'actions/setup-node@v4' "$workflow" || { fail 'workflow must set up Node.js'; return 1; }
+  grep -Fq 'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4' "$workflow" || { fail 'workflow must set up Node.js'; return 1; }
   grep -Fq 'node-version: 22.18.0' "$workflow" || { fail 'workflow must pin the tested Node.js release'; return 1; }
   grep -Fq 'cache-dependency-path: apps/web/package-lock.json' "$workflow" || { fail 'workflow must cache from apps/web/package-lock.json'; return 1; }
   grep -Fq 'npm ci' "$workflow" || { fail 'workflow must install from package-lock'; return 1; }

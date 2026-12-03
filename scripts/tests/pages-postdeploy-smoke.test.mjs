@@ -32,7 +32,7 @@ function snapshotFetch(files, snapshots, requests) {
 
 test('workflow always runs the public post-deploy check after deployment', async () => {
   const workflow = await readFile(path.join(root, '.github/workflows/pages.yml'), 'utf8');
-  assert.match(workflow, /id: deployment\n\s+uses: actions\/deploy-pages@v4/);
+  assert.match(workflow, /id: deployment\n\s+uses: actions\/deploy-pages@[0-9a-f]{40} # v4/);
   const step = /- name: Verify deployed public Pages URL\n(?<body>(?:\s{8,}.+\n?)+)/.exec(workflow);
   assert.ok(step, 'the deployment job must include an explicit post-deploy step');
   assert.doesNotMatch(step.groups.body, /\bif:/, 'the public smoke must not be conditionally skipped');

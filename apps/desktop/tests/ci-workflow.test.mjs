@@ -295,7 +295,7 @@ test('the desktop E2E job builds once and runs both Electron suites under Xvfb',
   assert.match(refinement.groups.body, /npm run e2e:refinement /);
   assert.match(job, /desktop-ide-e2e\.log/);
   assert.match(job, /desktop-refinement-e2e\.log/);
-  assert.match(job, /if: always\(\)\n\s+uses: actions\/upload-artifact@v4/);
+  assert.match(job, /if: always\(\)\n\s+uses: actions\/upload-artifact@[0-9a-f]{40} # v4/);
   assert.match(job, /\.sandkasten\/desktop-ci/);
   assert.match(job, /tmp\/desktop-\*\.png/);
   assert.match(job, /tmp\/desktop-refinement-e2e\.json/);
