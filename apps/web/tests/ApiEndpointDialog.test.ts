@@ -21,7 +21,7 @@ describe("ApiEndpointDialog", () => {
     const wrapper = mountDialog({ value: "https://run.example.com" });
     const input = wrapper.get("[data-testid='api-endpoint-input']");
     expect((input.element as HTMLInputElement).value).toBe("https://run.example.com");
-    expect(wrapper.get("[data-testid='api-endpoint-hint']").text()).toContain("same origin");
+    expect(wrapper.get("[data-testid='api-endpoint-hint']").text()).toContain("editor-only mode");
   });
 
   test("reports the local desktop default when nothing is configured", () => {

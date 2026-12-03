@@ -27,8 +27,10 @@ download.
 
 Nginx keeps the client and API same-origin: static files are served from the
 installed directory, while `/v1/` and `/healthz` are reverse-proxied to the
-API. The client therefore uses relative API paths and treats returned job
-artifacts as untrusted text. Stopping polling aborts only the browser request;
+API. The installer writes that current origin into `config.js` explicitly;
+a blank browser deployment enters editor-only mode without probing the same
+origin. Returned job artifacts remain untrusted text. Stopping polling aborts
+only the browser request;
 it does not cancel the backend job, and polling can resume for a known job ID.
 CLI mode omits this static-site location.
 
@@ -43,9 +45,11 @@ The same built payload is also published as a static GitHub Pages artifact at
 <https://diewehmut.github.io/Sandkasten/>. The Pages workflow generates a
 public `config.js` from the repository variable `SANDKASTEN_API_BASE_URL`; it
 contains only the API origin/path prefix and must never contain credentials.
-When Pages and the API are hosted on different origins, the API must use HTTPS
-and allow `https://diewehmut.github.io` in `SANDKASTEN_API_CORS_ORIGINS`. The
-Pages repository path is not part of the CORS origin.
+When that variable is unset, Pages renders editor-only mode and makes no
+`/v1/runtimes` request. When Pages and the API are hosted on different origins,
+the API must use HTTPS and allow `https://diewehmut.github.io` in
+`SANDKASTEN_API_CORS_ORIGINS`. The Pages repository path is not part of the CORS
+origin.
 
 Developer tooling is organized by responsibility under
 `werkzeug/development/`, `werkzeug/quality/`, `werkzeug/security/`, and

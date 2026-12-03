@@ -79,6 +79,7 @@ const CONNECTION_KEYS = {
   connecting: 'connection.connecting',
   connected: 'connection.connected',
   unavailable: 'connection.unavailable',
+  offline: 'connection.offline',
 } as const;
 const INDENTATION_KEYS = {
   spaces: 'ide.status.indentationSpaces',

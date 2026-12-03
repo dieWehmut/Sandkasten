@@ -122,6 +122,16 @@ install_webui_assets() {
       return 1
     fi
   done
+  # A browser build with an empty endpoint is deliberately editor-only. The
+  # installed WebUI has an Nginx API peer at the same origin, so make that
+  # backend explicit instead of relying on an implicit relative request.
+  if ! printf '%s\n' "globalThis.SANDKASTEN_CONFIG = { apiBaseUrl: globalThis.location.origin };" \
+      > "$stage/config.js" \
+    || ! chmod 0644 "$stage/config.js"; then
+    rm -rf "$stage"
+    _webui_error "failed to configure the installed WebUI API origin"
+    return 1
+  fi
   if ! printf '%s\n' "managed-by=sandkasten" > "$stage/.${WEBUI_MANAGED_MARKER}" \
     || ! chmod 0644 "$stage/.${WEBUI_MANAGED_MARKER}"; then
     rm -rf "$stage"

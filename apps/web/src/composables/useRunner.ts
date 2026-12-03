@@ -1,4 +1,4 @@
-import { computed, readonly, ref, type DeepReadonly } from 'vue';
+import { computed, readonly, ref, toValue, type DeepReadonly, type MaybeRefOrGetter } from 'vue';
 import {
   loadRuntimes as loadRuntimesRequest,
   pollJob as pollJobRequest,
@@ -9,9 +9,9 @@ import {
 import { isTerminalStatus } from '../state/status';
 import { useRunHistory, type RunHistory, type RunHistoryItem } from './useRunHistory';
 
-export type RunnerPhase = 'booting' | 'ready' | 'submitting' | 'polling' | 'stopped' | 'completed' | 'error';
+export type RunnerPhase = 'booting' | 'ready' | 'submitting' | 'polling' | 'stopped' | 'completed' | 'error' | 'unavailable';
 export type OutputTab = 'output' | 'errors' | 'compile' | 'diagnostics';
-export type ConnectionState = 'connecting' | 'connected' | 'unavailable';
+export type ConnectionState = 'connecting' | 'connected' | 'unavailable' | 'offline';
 
 type LoadRuntimes = typeof loadRuntimesRequest;
 type SubmitJob = typeof submitJobRequest;
@@ -22,6 +22,8 @@ export interface RunnerDependencies {
   submitJob?: SubmitJob;
   pollJob?: PollJob;
   history?: RunHistory;
+  /** Whether an explicit API, bundled endpoint, or desktop fallback exists. */
+  apiEnabled?: MaybeRefOrGetter<boolean>;
 }
 
 interface ActiveRun {
@@ -47,6 +49,7 @@ export function useRunner(dependencies: RunnerDependencies = {}) {
   const submitJob = dependencies.submitJob ?? submitJobRequest;
   const pollJob = dependencies.pollJob ?? pollJobRequest;
   const runHistory = dependencies.history ?? useRunHistory(20);
+  const apiEnabled = computed(() => toValue(dependencies.apiEnabled ?? true));
 
   const phase = ref<RunnerPhase>('booting');
   const runtimes = ref<Runtime[]>([]);
@@ -134,15 +137,27 @@ export function useRunner(dependencies: RunnerDependencies = {}) {
     }
   }
 
+  function markOffline(): void {
+    runtimes.value = [];
+    selectedLanguage.value = '';
+    connectionState.value = 'offline';
+    error.value = undefined;
+    phase.value = 'unavailable';
+  }
+
   async function load(): Promise<void> {
     const loadGeneration = ++generation;
     pollingController?.abort();
     activeRun = undefined;
     activeJobId.value = undefined;
     selectedHistoryJobId = undefined;
+    error.value = undefined;
+    if (!apiEnabled.value) {
+      markOffline();
+      return;
+    }
     phase.value = 'booting';
     connectionState.value = 'connecting';
-    error.value = undefined;
     try {
       const loaded = await loadRuntimes();
       if (loadGeneration !== generation) return;
@@ -161,6 +176,10 @@ export function useRunner(dependencies: RunnerDependencies = {}) {
   }
 
   async function submit(): Promise<void> {
+    if (!apiEnabled.value) {
+      markOffline();
+      return;
+    }
     const owner: ActiveRun = {
       generation: ++generation,
       language: selectedLanguage.value,
@@ -220,6 +239,10 @@ export function useRunner(dependencies: RunnerDependencies = {}) {
     result.value = undefined;
     error.value = undefined;
     pollingStopped.value = false;
+    if (!apiEnabled.value) {
+      markOffline();
+      return;
+    }
     phase.value = runtimes.value.length ? 'ready' : 'booting';
   }
 

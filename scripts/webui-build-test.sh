@@ -60,7 +60,7 @@ check_repository_contract() {
 
   [[ "$(tr -d '\r\n' < "$repository_root/apps/web/public/config.js")" == \
     "globalThis.SANDKASTEN_CONFIG ??= { apiBaseUrl: '' };" ]] || {
-    fail 'public/config.js must preserve nullish assignment and the same-origin default'
+    fail 'public/config.js must preserve the nullish editor-only default'
     return 1
   }
 

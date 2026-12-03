@@ -1,0 +1,52 @@
+.runtime-mode-notice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  padding: 7px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--warning) 32%, var(--border));
+  color: var(--text);
+  background: var(--warning-soft);
+  font-size: 12px;
+}
+
+.runtime-mode-notice__copy {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 0;
+}
+
+.runtime-mode-notice strong {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.runtime-mode-notice button {
+  min-height: 26px;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--border));
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  background: var(--surface);
+}
+
+.runtime-mode-notice button:hover {
+  background: var(--surface-subtle);
+}
+
+@media (max-width: 767px) {
+  .runtime-mode-notice {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 6px 8px;
+    padding: 8px 10px;
+  }
+
+  .runtime-mode-notice button {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

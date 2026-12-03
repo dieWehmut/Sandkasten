@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   TERMINAL_STATUSES,
   decodeOutput,
@@ -8,6 +8,11 @@ import {
   resolveApiUrl,
   submitJob,
 } from '../src/services/sandkastenApi';
+
+beforeEach(() => {
+  // This suite asserts the production same-origin default directly.
+  delete globalThis.SANDKASTEN_CONFIG;
+});
 
 const response = (body: unknown, init: Partial<Response> = {}) => ({
   ok: true,

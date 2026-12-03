@@ -65,7 +65,7 @@ test('production dist has no nested files, source maps, lockfiles, tests, or sym
   assert.equal(entries.some((entry) => /(?:\.map|package-lock|test)/i.test(entry.name)), false);
 });
 
-test('source config keeps nullish same-origin semantics', () => {
+test('source config keeps a nullish blank browser default', () => {
   const source = readFileSync(resolve(webuiDirectory, 'public', 'config.js'), 'utf8').trim();
   assert.equal(source, "globalThis.SANDKASTEN_CONFIG ??= { apiBaseUrl: '' };");
 });

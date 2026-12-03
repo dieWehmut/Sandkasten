@@ -77,8 +77,8 @@ export function saveConfiguredApiBaseUrl(
 }
 
 // Precedence: the user's explicit choice, then the deployment default compiled
-// into `config.js`, then the local API when running inside the desktop app, and
-// finally same-origin relative requests.
+// into `config.js`, then the local API when running inside the desktop app. An
+// empty result is the editor-only sentinel; API-backed browsers never send it.
 export function effectiveApiBaseUrl(options: EffectiveApiBaseUrlOptions = {}): string {
   const configured = tryNormalize(options.configured);
   if (configured) return configured;

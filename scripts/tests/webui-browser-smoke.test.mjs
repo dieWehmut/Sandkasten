@@ -324,6 +324,10 @@ test('serves the built app and advances mock jobs to a text-only success result'
   assert.equal(indexResponse.status, 200);
   assert.match(await indexResponse.text(), /id="app"/);
 
+  const configResponse = await fetch(`${app.url}config.js`);
+  assert.equal(configResponse.status, 200);
+  assert.match(await configResponse.text(), new RegExp(`apiBaseUrl: ${JSON.stringify(app.url.slice(0, -1))}`));
+
   const runtimesResponse = await fetch(`${app.url}v1/runtimes`);
   const runtimes = await runtimesResponse.json();
   assert.equal(runtimes.runtimes[0].language, 'python');

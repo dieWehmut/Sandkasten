@@ -500,6 +500,10 @@
   background: var(--danger);
 }
 
+.settings-connection[data-state="offline"] i {
+  background: var(--text-muted);
+}
+
 .settings-row--endpoint {
   align-items: flex-start;
 }

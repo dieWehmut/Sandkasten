@@ -428,10 +428,12 @@ async function inspectSetupFlow(page, viewportName) {
 }
 
 async function enterSource(page) {
+  const runButton = page.getByRole('button', { name: 'Run source' });
+  await runButton.waitFor({ state: 'visible', timeout: 5000 });
   const editor = page.locator('[aria-label="Editor"] .cm-content');
   await editor.click();
   await page.keyboard.insertText('print("browser smoke")');
-  await page.getByRole('button', { name: 'Run source' }).waitFor({ state: 'visible', timeout: 2000 });
+  await runButton.waitFor({ state: 'visible', timeout: 5000 });
 }
 
 async function runAndInspectOutput(page, viewportName) {
@@ -541,6 +543,74 @@ async function inspectWorkspaceSearch(page, viewportName) {
     return 'edge-sheet';
   } finally {
     page.off('pageerror', recordPageError);
+  }
+}
+
+async function inspectStaticOffline(browser, appUrl, viewport) {
+  const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } });
+  const locale = viewport.width === 390 ? 'zh-CN' : 'en';
+  await context.addInitScript(({ locale }) => {
+    window.localStorage.setItem('sandkasten-install-guide-seen', 'true');
+    window.localStorage.setItem('sandkasten-locale', locale);
+  }, { locale });
+  const page = await context.newPage();
+  const apiRequests = [];
+  const failedRequests = [];
+  const consoleErrors = [];
+  const pageErrors = [];
+  page.on('request', (request) => {
+    const pathname = new URL(request.url()).pathname;
+    if (pathname.startsWith('/v1/')) apiRequests.push(request.url());
+  });
+  page.on('requestfailed', (request) => {
+    const pathname = new URL(request.url()).pathname;
+    if (pathname.startsWith('/v1/') || pathname === '/healthz') {
+      failedRequests.push(`${request.url()} (${request.failure()?.errorText ?? 'failed'})`);
+    }
+  });
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  try {
+    await page.goto(appUrl, { waitUntil: 'networkidle' });
+    await page.locator('[data-testid="workbench-shell"]').waitFor({ state: 'visible', timeout: 5000 });
+    const notice = page.locator('[data-testid="runtime-mode-notice"]');
+    await notice.waitFor({ state: 'visible', timeout: 5000 });
+    const noticeText = await notice.innerText();
+    if (locale === 'zh-CN') {
+      assert.match(noticeText, /静态编辑模式/);
+      assert.match(noticeText, /可在此浏览器中编辑和预览代码/);
+      assert.match(noticeText, /运行代码需要桌面应用或已配置的 API 后端/);
+    } else {
+      assert.match(noticeText, /Editor-only static mode/);
+      assert.match(noticeText, /Edit and preview code in this browser/);
+      assert.match(noticeText, /desktop app or a configured API backend/);
+    }
+    if (viewport.width === 1440) {
+      assert.equal(
+        await page.locator('.ide-status__badge').getAttribute('data-connection'),
+        'offline',
+        viewport.name + ' static mode did not report an offline connection',
+      );
+    }
+    assert.equal(
+      await page.locator('[data-action="run-source"]').first().isDisabled(),
+      true,
+      viewport.name + ' editor-only mode left the run button enabled',
+    );
+    assert.deepEqual(apiRequests, [], viewport.name + ' editor-only mode requested the API');
+    assert.deepEqual(failedRequests, [], viewport.name + ' editor-only mode attempted an API request');
+    assert.deepEqual(consoleErrors, [], viewport.name + ' editor-only mode logged a console error');
+    assert.deepEqual(pageErrors, [], viewport.name + ' editor-only mode threw during startup');
+    await assertNoHorizontalOverflow(page, viewport.name + ' editor-only mode');
+
+    const screenshot = await assertScreenshot(page, viewport.name + '-offline', viewport.width, viewport.height);
+    await notice.locator('[data-action="configure-api-endpoint"]').click();
+    await page.locator('[data-testid="api-endpoint-dialog"]').waitFor({ state: 'visible', timeout: 3000 });
+    return { viewportName: viewport.name, locale, screenshotPath: screenshot.filePath };
+  } finally {
+    await context.close();
   }
 }
 
@@ -801,6 +871,16 @@ async function main() {
     } finally {
       await failing.close();
     }
+    const offlineApp = await createMockAppServer({ distDir, runtimeConfig: 'offline' });
+    const offlineResults = [];
+    try {
+      for (const viewport of VIEWPORTS) {
+        offlineResults.push(await inspectStaticOffline(browser, offlineApp.url, viewport));
+      }
+      log('checked editor-only static mode at ' + offlineResults.map((result) => `${result.viewportName}/${result.locale}`).join(', ') + ' with no /v1 requests or console errors');
+    } finally {
+      await offlineApp.close();
+    }
     const settingsChecks = results.map((result) => result.settingsCheck).filter(Boolean);
     assert.deepEqual(settingsChecks.map((result) => result.width), [1440, 390], 'expected settings coverage at desktop and mobile widths');
     log('checked settings at ' + settingsChecks.map((result) => `${result.width}x${result.height}`).join(' and ') + ' (open, render, search filter, theme change, back); screenshots: ' + settingsChecks.map((result) => path.basename(result.screenshotPath)).join(', '));
@@ -808,8 +888,8 @@ async function main() {
     assert.deepEqual(keyboardShortcutsChecks.map((result) => result.width), [1440, 390], 'expected keyboard shortcut coverage at desktop and mobile widths');
     log('checked keyboard shortcuts at ' + keyboardShortcutsChecks.map((result) => result.width + 'px').join(' and ') + ' (open, sections, core commands, focus trap, Escape, overflow, console); screenshots: ' + keyboardShortcutsChecks.map((result) => path.basename(result.screenshot.filePath)).join(', '));
     const screenshots = await readdir(screenshotDirectory);
-    const expectedScreenshotCount = VIEWPORTS.length * 2 + settingsChecks.length + keyboardShortcutsChecks.length;
-    assert.ok(screenshots.length >= expectedScreenshotCount, 'expected light, dark, settings, and keyboard shortcut screenshots for each checked viewport');
+    const expectedScreenshotCount = VIEWPORTS.length * 2 + settingsChecks.length + keyboardShortcutsChecks.length + offlineResults.length;
+    assert.ok(screenshots.length >= expectedScreenshotCount, 'expected light, dark, settings, keyboard shortcut, and editor-only static mode screenshots for each checked viewport');
     const workspaceSearchSummary = results
       .map((result) => result.viewportName + '=' + result.workspaceSearchSurface)
       .join(', ');
