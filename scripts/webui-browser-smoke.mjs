@@ -561,6 +561,112 @@ async function inspectWorkspaceSearch(page, viewportName) {
   }
 }
 
+async function inspectKeyboardControlSemantics(page, viewportName) {
+  const outputTabs = page.locator('[aria-label="Job output"] [role="tab"]');
+  assert.equal(await outputTabs.count(), 4, viewportName + ' output tablist did not expose four tabs');
+  const outputState = async () => page.evaluate(() => {
+    const tabs = Array.from(document.querySelectorAll('[aria-label="Job output"] [role="tab"]'));
+    const selected = tabs.filter((tab) => tab.getAttribute('aria-selected') === 'true');
+    const activeIndex = tabs.indexOf(document.activeElement);
+    const panel = document.querySelector('.output-tabs [role="tabpanel"]');
+    return {
+      tabStops: tabs.map((tab) => tab.getAttribute('tabindex')),
+      selectedIndexes: selected.map((tab) => tabs.indexOf(tab)),
+      focusedIndex: activeIndex,
+      labelledBy: panel?.getAttribute('aria-labelledby') ?? null,
+      selectedId: selected[0]?.id ?? null,
+    };
+  });
+  const expectOutputIndex = async (index) => {
+    await page.waitForFunction((expected) => {
+      const tabs = Array.from(document.querySelectorAll('[aria-label="Job output"] [role="tab"]'));
+      return tabs[expected]?.getAttribute('aria-selected') === 'true' && document.activeElement === tabs[expected];
+    }, index, { timeout: 2000 });
+    const state = await outputState();
+    assert.deepEqual(state.selectedIndexes, [index], viewportName + ' output selection drifted');
+    assert.equal(state.focusedIndex, index, viewportName + ' output focus did not follow selection');
+    assert.equal(state.labelledBy, state.selectedId, viewportName + ' output panel relationship did not follow its tab');
+    assert.equal(state.tabStops[index], '0', viewportName + ' selected output tab was not the roving stop');
+    assert.equal(state.tabStops.filter((value) => value === '0').length, 1, viewportName + ' output tablist had multiple tab stops');
+  };
+
+  assert.deepEqual((await outputState()).tabStops, ['0', '-1', '-1', '-1']);
+  await outputTabs.nth(0).focus();
+  await page.keyboard.press('ArrowRight');
+  await expectOutputIndex(1);
+  await page.keyboard.press('End');
+  await expectOutputIndex(3);
+  await page.keyboard.press('Home');
+  await expectOutputIndex(0);
+  await page.keyboard.press('ArrowLeft');
+  await expectOutputIndex(3);
+  await page.keyboard.press('ArrowRight');
+  await expectOutputIndex(0);
+
+  const runtime = page.getByRole('combobox', { name: 'Runtime' });
+  const controls = await runtime.getAttribute('aria-controls');
+  assert.ok(controls, viewportName + ' runtime combobox did not expose aria-controls');
+  await runtime.click();
+  const listbox = page.locator(`#${controls}`);
+  await listbox.waitFor({ state: 'visible', timeout: 2000 });
+  assert.equal(await runtime.getAttribute('aria-expanded'), 'true');
+  assert.equal(await listbox.getByRole('option', { selected: true }).count(), 1);
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'listbox');
+  await page.keyboard.press('Escape');
+  await listbox.waitFor({ state: 'hidden', timeout: 2000 });
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'combobox');
+
+  if (viewportName !== 'desktop') return { viewportName, outputTabs: 4, editorTabs: 0 };
+
+  const createTab = async (name) => {
+    await page.keyboard.press('Control+n');
+    const input = page.locator('[data-testid="ide-new-file-form"] input[name="fileName"]');
+    await input.waitFor({ state: 'visible', timeout: 2000 });
+    await input.fill(name);
+    await page.locator('[data-action="ide-create-file"]').click();
+    await page.locator(`[data-action="ide-tab-${name}"]`).waitFor({ state: 'visible', timeout: 2000 });
+  };
+  await createTab('second.py');
+  await createTab('third.py');
+
+  const editorTabs = page.locator('[data-testid="editor-tabs"] [role="tab"]');
+  assert.equal(await editorTabs.count(), 3, 'desktop editor tablist did not expose three tabs');
+  const editorState = async () => page.evaluate(() => {
+    const tabs = Array.from(document.querySelectorAll('[data-testid="editor-tabs"] [role="tab"]'));
+    return {
+      paths: tabs.map((tab) => tab.getAttribute('data-action')?.replace('ide-tab-', '') ?? ''),
+      selectedIndexes: tabs.flatMap((tab, index) => tab.getAttribute('aria-selected') === 'true' ? [index] : []),
+      focusedIndex: tabs.indexOf(document.activeElement),
+      tabStops: tabs.map((tab) => tab.getAttribute('tabindex')),
+    };
+  });
+  const expectEditorIndex = async (index) => {
+    await page.waitForFunction((expected) => {
+      const tabs = Array.from(document.querySelectorAll('[data-testid="editor-tabs"] [role="tab"]'));
+      return tabs[expected]?.getAttribute('aria-selected') === 'true' && document.activeElement === tabs[expected];
+    }, index, { timeout: 2000 });
+    const state = await editorState();
+    assert.deepEqual(state.selectedIndexes, [index], 'editor tab selection drifted');
+    assert.equal(state.focusedIndex, index, 'editor focus did not follow selection');
+    assert.equal(state.tabStops.filter((value) => value === '0').length, 1, 'editor tablist had multiple roving tab stops');
+    assert.equal(state.tabStops[index], '0', 'selected editor tab was not the roving stop');
+  };
+
+  await page.locator('[data-action="ide-tab-main.py"]').click();
+  assert.deepEqual((await editorState()).tabStops, ['0', '-1', '-1']);
+  await page.keyboard.press('ArrowRight');
+  await expectEditorIndex(1);
+  await page.keyboard.press('End');
+  await expectEditorIndex(2);
+  await page.keyboard.press('Home');
+  await expectEditorIndex(0);
+  await page.keyboard.press('ArrowLeft');
+  await expectEditorIndex(2);
+  await page.keyboard.press('ArrowRight');
+  await expectEditorIndex(0);
+  return { viewportName, outputTabs: 4, editorTabs: 3 };
+}
+
 async function inspectStaticOffline(browser, appUrl, viewport) {
   const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } });
   const locale = viewport.width === 390 ? 'zh-CN' : 'en';
@@ -824,6 +930,7 @@ async function inspectViewport(browser, appUrl, viewport) {
   await assertNoIntersectingControls(page, viewport.name);
   await inspectColorScheme(page, viewport.name);
   await runAndInspectOutput(page, viewport.name);
+  const keyboardControlCheck = await inspectKeyboardControlSemantics(page, viewport.name);
   if (viewport.name !== 'desktop') await inspectCompactSheets(page, viewport.name);
   const light = await assertScreenshot(page, viewport.name, viewport.width, viewport.height);
   const settingsCheck = SETTINGS_CHECK_VIEWPORT_WIDTHS.has(viewport.width)
@@ -851,6 +958,7 @@ async function inspectViewport(browser, appUrl, viewport) {
     difference,
     settingsCheck,
     keyboardShortcutsCheck,
+    keyboardControlCheck,
     viewportName: viewport.name,
     workspaceSearchSurface,
   };
@@ -904,6 +1012,10 @@ async function main() {
     } finally {
       await offlineApp.close();
     }
+    const keyboardControlChecks = results.map((result) => result.keyboardControlCheck);
+    assert.deepEqual(keyboardControlChecks.map((result) => result.viewportName), ['desktop', 'tablet', 'mobile'], 'expected output-tab and dropdown coverage at all three viewports');
+    assert.equal(keyboardControlChecks[0].editorTabs, 3, 'desktop browser check did not exercise editor tabs');
+    log('checked output tabs and dropdown semantics at 1440px, 1024px, and 390px; checked editor-tab Arrow/Home/End navigation at 1440px');
     const settingsChecks = results.map((result) => result.settingsCheck).filter(Boolean);
     assert.deepEqual(settingsChecks.map((result) => result.width), [1440, 390], 'expected settings coverage at desktop and mobile widths');
     log('checked settings at ' + settingsChecks.map((result) => `${result.width}x${result.height}`).join(' and ') + ' (open, render, search filter, theme change, back); screenshots: ' + settingsChecks.map((result) => path.basename(result.screenshotPath)).join(', '));
