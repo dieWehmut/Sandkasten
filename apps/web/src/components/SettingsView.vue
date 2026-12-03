@@ -213,7 +213,7 @@ onMounted(() => heading.value?.focus());
         <section v-for="section in renderedSections" :key="section.id" :data-settings-group="section.id" class="settings-group">
           <h2 v-if="searching" class="settings-group-title">{{ t(`settings.${section.id}`) }}</h2>
           <template v-if="section.id === 'appearance'">
-            <fieldset v-if="matches(['settings.theme', 'settings.system', 'settings.light', 'settings.dark'], preference !== 'system', 'workbench.colorTheme', 'appearance')" class="settings-theme-picker"><legend>{{ t('settings.theme') }}</legend>
+            <fieldset v-if="matches(['settings.theme', 'settings.system', 'settings.light', 'settings.dark'], preference !== 'system', 'workbench.colorTheme', 'appearance')" class="settings-theme-picker" data-setting-row="workbench.colorTheme"><legend>{{ t('settings.theme') }}</legend>
               <button v-if="preference !== 'system'" type="button" class="settings-reset-setting settings-theme-reset" data-reset-setting="workbench.colorTheme" :title="t('settings.resetSetting')" :aria-label="`${t('settings.resetSetting')}: ${t('settings.theme')}`" @click="resetThemePreference"><RotateCcw :size="14" aria-hidden="true" /></button>
               <div class="settings-theme-options">
                 <button v-for="mode in modes" :key="mode" type="button" :data-theme-choice="mode" :data-action="`theme-${mode}`" :aria-pressed="preference === mode" @click="emit('changeTheme', mode)">
