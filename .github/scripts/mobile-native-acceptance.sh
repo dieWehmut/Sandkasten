@@ -9,6 +9,37 @@ apk_dir="$task_root/.sandkasten/mobile-ci/apks"
 runner_cgroup_root=/sys/fs/cgroup/sandkasten-mobile-ci
 api_pid=""
 runner_pid=""
+
+assert_background_processes_alive() {
+  local api_alive=false runner_alive=false failures=0
+  if kill -0 "$api_pid" 2>/dev/null; then api_alive=true; fi
+  if [[ "$runner_pid" =~ ^[0-9]+$ ]] && sudo -n kill -0 "$runner_pid" 2>/dev/null; then
+    runner_alive=true
+  fi
+
+  {
+    printf 'api_pid=%s api_alive=%s\n' "$api_pid" "$api_alive"
+    printf 'runner_pid=%s runner_alive=%s\n' "$runner_pid" "$runner_alive"
+  } >"$evidence/background-health.txt"
+
+  if [[ "$api_alive" != true ]]; then
+    printf 'native acceptance: API process %s exited before verification completed\n' "$api_pid" >&2
+    if [[ -s "$evidence/api.log" ]]; then cat "$evidence/api.log" >&2; fi
+    failures=1
+  fi
+  if [[ "$runner_alive" != true ]]; then
+    printf 'native acceptance: runner process %s exited before verification completed\n' "$runner_pid" >&2
+    if [[ -s "$evidence/runner.log" ]]; then cat "$evidence/runner.log" >&2; fi
+    failures=1
+  fi
+  return "$failures"
+}
+
+if [[ "${MOBILE_NATIVE_PROCESS_HEALTH_TEST_ONLY:-0}" == 1 ]]; then
+  # Unit-test boundary for the process-liveness helper.
+  return 0 2>/dev/null || exit 0
+fi
+
 mkdir -p "$evidence"
 export MOBILE_E2E_OUTPUT="$evidence/native"
 : "${DATABASE_URL:?The isolated workflow Postgres URL is required}"
@@ -150,3 +181,4 @@ assert.ok(jobs.some(job => job.status === 'JOB_STATUS_COMPILE_FAILED' && job.com
 assert.ok(jobs.some(job => job.status === 'JOB_STATUS_CANCELED' && job.stdout.includes('before stop') && !job.stdout.includes('must not run')));
 await writeFile(path.join(dir, 'verified-api-jobs.json'), JSON.stringify(jobs, null, 2));
 JS
+assert_background_processes_alive
