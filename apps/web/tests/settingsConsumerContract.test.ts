@@ -53,6 +53,8 @@ const definitionKeys = groups.flatMap((group) => (
 ));
 const panelKeys = PREFERENCE_ROWS.map(({ group, key }) => `${group}.${key}` as SettingKey);
 
+// Each check deliberately passes a value opposite the production default. If a
+// component stops reading its option, the default behavior makes the assertion fail.
 type ConsumerCheck = () => void | Promise<void>;
 const consumers: Record<SettingKey, ConsumerCheck> = {
   'editor.fontSize': () => {
@@ -72,28 +74,30 @@ const consumers: Record<SettingKey, ConsumerCheck> = {
     expect(view.state.facet(indentUnit)).toBe('\t');
   },
   'editor.lineNumbers': () => {
-    const { wrapper } = mountEditor({ lineNumbers: true });
-    expect(wrapper.find('.cm-lineNumbers').exists()).toBe(true);
+    const { wrapper } = mountEditor({ lineNumbers: false });
+    expect(wrapper.find('.cm-lineNumbers').exists()).toBe(false);
   },
   'editor.minimap': () => {
-    const { wrapper } = mountEditor({ minimap: true });
-    expect(wrapper.find('.cm-minimap-gutter').exists()).toBe(true);
+    const { wrapper } = mountEditor({ minimap: false });
+    expect(wrapper.find('.cm-minimap-gutter').exists()).toBe(false);
   },
   'editor.indentGuides': async () => {
-    const { wrapper } = mountEditor({ indentGuides: true }, 'def outer():\n    return 1\n');
-    await vi.waitFor(() => expect(wrapper.find('.cm-indent-guides').exists()).toBe(true));
+    const { wrapper } = mountEditor({ indentGuides: false }, 'def outer():\n    return 1\n');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(wrapper.find('.cm-indent-guides').exists()).toBe(false);
   },
   'editor.stickyScroll': () => {
-    const { wrapper } = mountEditor({ stickyScroll: true });
-    expect(wrapper.find('.cm-sticky').exists()).toBe(true);
+    const { wrapper } = mountEditor({ stickyScroll: false });
+    expect(wrapper.find('.cm-sticky').exists()).toBe(false);
   },
   'editor.bracketPairColorization': async () => {
-    const { wrapper } = mountEditor({ bracketPairColorization: true });
-    await vi.waitFor(() => expect(wrapper.findAll('.cm-rainbowBracket').length).toBeGreaterThan(0));
+    const { wrapper } = mountEditor({ bracketPairColorization: false });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(wrapper.findAll('.cm-rainbowBracket')).toHaveLength(0);
   },
   'editor.scrollBeyondLastLine': () => {
-    const { wrapper } = mountEditor({ scrollBeyondLastLine: true });
-    expect(wrapper.find('.cm-scrollBeyondSpacer').exists()).toBe(true);
+    const { wrapper } = mountEditor({ scrollBeyondLastLine: false });
+    expect(wrapper.find('.cm-scrollBeyondSpacer').exists()).toBe(false);
   },
   'editor.quickSuggestions': async () => {
     const disabled = mountEditor({ quickSuggestions: false });
