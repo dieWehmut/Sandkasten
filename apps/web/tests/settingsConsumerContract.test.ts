@@ -257,6 +257,7 @@ describe('settings definition and consumer contract', () => {
   });
 
   test.each(Object.entries(consumers))('%s reaches its production consumer', async (_key, check) => {
+    expect.hasAssertions();
     await check();
   });
 });
