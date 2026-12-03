@@ -32,6 +32,26 @@ import org.junit.runner.RunWith;
 public class CompactSearchWebViewTest {
     private static final String BOOTSTRAP = """
         <script>
+        window.__sandkastenTestConsole = [];
+        const recordTestConsole = (level, values) => {
+            let message;
+            try {
+                message = values.map(value => typeof value === 'string' ? value : JSON.stringify(value)).join(' ');
+            } catch {
+                message = values.map(String).join(' ');
+            }
+            window.__sandkastenTestConsole.push({level, message});
+            if (window.__sandkastenTestConsole.length > 40) window.__sandkastenTestConsole.shift();
+        };
+        for (const level of ['warn', 'error']) {
+            const original = console[level].bind(console);
+            console[level] = (...values) => {
+                recordTestConsole(level, values);
+                original(...values);
+            };
+        }
+        window.addEventListener('error', event => recordTestConsole('error', [event.message]));
+        window.addEventListener('unhandledrejection', event => recordTestConsole('error', [event.reason]));
         localStorage.setItem('sandkasten-install-guide-seen', 'true');
         window.sandkastenDesktop = {
             platform: 'android',
@@ -76,13 +96,14 @@ public class CompactSearchWebViewTest {
         try (TestAssetServer server = new TestAssetServer();
              ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
             loadProductionWebUi(app, server.url());
-            await(app, "document.readyState === 'complete' && Boolean(document.querySelector('#app')?.textContent)",
-                "Packaged WebUI did not hydrate");
-            // The injected storage bootstrap normally skips onboarding before
-            // module evaluation. Also use the production dismissal path so the
-            // test remains deterministic when the installed WebView initializes
-            // storage asynchronously.
-            evaluate(app, "document.querySelector('[data-testid=\"setup-dismiss\"]')?.click(); true");
+            // MainActivity briefly keeps its packaged first page while navigation
+            // to the fixture is pending. Wait for a view from the fixture itself
+            // before deciding whether onboarding needs to be dismissed.
+            await(app, "Boolean(document.querySelector('[data-testid=\"setup-dismiss\"]') || document.querySelector('[data-testid=\"workbench-shell\"]'))",
+                "Packaged WebUI did not mount its initial view");
+            evaluate(app, "(() => { const dismiss = document.querySelector('[data-testid=\"setup-dismiss\"]'); if (dismiss) dismiss.click(); return Boolean(dismiss); })()");
+            await(app, "localStorage.getItem('sandkasten-install-guide-seen') === 'true'",
+                "Setup dismissal did not persist");
             await(app, "Boolean(document.querySelector('[data-testid=\"workbench-shell\"]'))", "Packaged WebUI did not render");
             assertTrue("The Android WebView must use a compact WebUI layout",
                 evaluate(app, "!document.querySelector('[data-testid=\"workbench-shell\"]').classList.contains('layout-desktop')").equals("true"));
@@ -138,7 +159,9 @@ public class CompactSearchWebViewTest {
             + "readyState:document.readyState,url:location.href,title:document.title,"
             + "root:Boolean(document.querySelector('#app')),"
             + "shell:Boolean(document.querySelector('[data-testid=\"workbench-shell\"]')),"
+            + "setup:Boolean(document.querySelector('[data-testid=\"setup-welcome\"]')),"
             + "guideSeen:localStorage.getItem('sandkasten-install-guide-seen'),"
+            + "console:window.__sandkastenTestConsole ?? [],"
             + "body:(document.body?.innerText ?? '').slice(0,500)"
             + "})");
         fail(failure + ": " + diagnostics);
