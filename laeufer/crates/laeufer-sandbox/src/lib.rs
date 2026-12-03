@@ -500,8 +500,15 @@ impl CgroupGuard {
     ) -> Result<(), RunnerError> {
         self.kill_all();
         if !self.supports_kernel_kill {
-            reap_process_group_children(process_group_leader).map_err(|error| {
-                RunnerError::System(format!("reap reparented child zombies: {error}"))
+            wait_for_process_group_empty(
+                process_group_leader,
+                CGROUP_EMPTY_WAIT_TIMEOUT,
+                CGROUP_EMPTY_POLL_INTERVAL,
+                || reap_process_group_children(process_group_leader),
+            )
+            .await
+            .map_err(|error| {
+                RunnerError::System(format!("wait for process group after kill: {error}"))
             })?;
             return Ok(());
         }
@@ -739,31 +746,63 @@ fn reap_cgroup_member_children(_: &[i32]) -> io::Result<usize> {
     Ok(0)
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ProcessGroupReapState {
+    Pending,
+    Empty,
+}
+
+async fn wait_for_process_group_empty<F>(
+    process_group_leader: Option<u32>,
+    wait_timeout: Duration,
+    poll_interval: Duration,
+    mut reap: F,
+) -> io::Result<()>
+where
+    F: FnMut() -> io::Result<ProcessGroupReapState>,
+{
+    let deadline = Instant::now() + wait_timeout;
+    loop {
+        if reap()? == ProcessGroupReapState::Empty {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!(
+                    "process group {process_group_leader:?} still has member processes after kill"
+                ),
+            ));
+        }
+        time::sleep(poll_interval).await;
+    }
+}
+
 #[cfg(unix)]
-fn reap_process_group_children(process_group_leader: Option<u32>) -> io::Result<usize> {
+fn reap_process_group_children(
+    process_group_leader: Option<u32>,
+) -> io::Result<ProcessGroupReapState> {
     let Some(process_group_leader) = process_group_leader else {
-        return Ok(0);
+        return Ok(ProcessGroupReapState::Empty);
     };
     let Ok(process_group_id) = i32::try_from(process_group_leader) else {
-        return Ok(0);
+        return Ok(ProcessGroupReapState::Empty);
     };
     if process_group_id <= 1 {
-        return Ok(0);
+        return Ok(ProcessGroupReapState::Empty);
     }
-    let mut reaped = 0;
     loop {
         let mut status = 0;
         let result = unsafe { libc::waitpid(-process_group_id, &mut status, libc::WNOHANG) };
         if result > 0 {
-            reaped += 1;
             continue;
         }
         if result == 0 {
-            return Ok(reaped);
+            return Ok(ProcessGroupReapState::Pending);
         }
         let error = io::Error::last_os_error();
         match error.raw_os_error() {
-            Some(libc::ECHILD) => return Ok(reaped),
+            Some(libc::ECHILD) => return Ok(ProcessGroupReapState::Empty),
             Some(libc::EINTR) => continue,
             _ => return Err(error),
         }
@@ -771,8 +810,8 @@ fn reap_process_group_children(process_group_leader: Option<u32>) -> io::Result<
 }
 
 #[cfg(not(unix))]
-fn reap_process_group_children(_: Option<u32>) -> io::Result<usize> {
-    Ok(0)
+fn reap_process_group_children(_: Option<u32>) -> io::Result<ProcessGroupReapState> {
+    Ok(ProcessGroupReapState::Empty)
 }
 
 fn cpu_max(cpu_millis: u32) -> String {
@@ -1855,19 +1894,32 @@ mod tests {
     #[tokio::test]
     #[cfg(unix)]
     async fn timeout_reaps_background_descendant_zombies() {
-        let before = zombie_children_of_current_process();
-        let mut plan = shell_plan("sleep 30 & sleep 30", 1024);
-        plan.timeout = Duration::from_millis(50);
+        use std::os::unix::fs::PermissionsExt;
+
+        let workspace = tempfile::tempdir().expect("workspace");
+        std::fs::set_permissions(workspace.path(), std::fs::Permissions::from_mode(0o777))
+            .expect("workspace is writable by child");
+        let sleeper = workspace.path().join("reap-sleeper");
+        std::fs::copy("/bin/sleep", &sleeper).expect("copy sleep helper");
+        std::fs::set_permissions(&sleeper, std::fs::Permissions::from_mode(0o755))
+            .expect("sleep helper is executable");
+        let mut plan = shell_plan(
+            "./reap-sleeper 30 & ./reap-sleeper 30 & touch ready; wait",
+            1024,
+        );
+        plan.cwd = workspace.path().to_path_buf();
+        plan.timeout = Duration::from_secs(1);
 
         let err = execute_command_without_cgroup(&plan)
             .await
             .expect_err("command times out");
 
         assert!(matches!(err, RunnerError::TimeLimitExceeded(_)));
-        let after = zombie_children_of_current_process();
-        assert_eq!(
-            after, before,
-            "timed-out descendants were left as runner child zombies"
+        assert!(workspace.path().join("ready").exists());
+        let descendants = child_processes_matching_comm("reap-sleeper");
+        assert!(
+            descendants.is_empty(),
+            "timed-out descendants remain as runner children: {descendants:?}"
         );
     }
 
@@ -2113,6 +2165,68 @@ mod tests {
             fs::read_to_string(root.path().join("cgroup.kill")).expect("cgroup kill"),
             "1"
         );
+    }
+
+    #[tokio::test]
+    async fn process_group_wait_polls_until_empty() {
+        let mut polls = 0;
+
+        wait_for_process_group_empty(
+            None,
+            Duration::from_millis(100),
+            Duration::from_millis(1),
+            || {
+                polls += 1;
+                Ok(if polls < 3 {
+                    ProcessGroupReapState::Pending
+                } else {
+                    ProcessGroupReapState::Empty
+                })
+            },
+        )
+        .await
+        .expect("process group becomes empty");
+
+        assert_eq!(polls, 3);
+    }
+
+    #[tokio::test]
+    async fn process_group_wait_times_out_while_members_remain() {
+        let mut polls = 0;
+
+        let error =
+            wait_for_process_group_empty(None, Duration::ZERO, Duration::from_millis(1), || {
+                polls += 1;
+                Ok(ProcessGroupReapState::Pending)
+            })
+            .await
+            .expect_err("process group remains after the deadline");
+
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+        assert_eq!(polls, 1);
+        assert!(error
+            .to_string()
+            .contains("still has member processes after kill"));
+    }
+
+    #[tokio::test]
+    async fn process_group_wait_propagates_reap_errors() {
+        let error = wait_for_process_group_empty(
+            None,
+            Duration::from_millis(100),
+            Duration::from_millis(1),
+            || {
+                Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "reap failed",
+                ))
+            },
+        )
+        .await
+        .expect_err("reap failure is surfaced");
+
+        assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+        assert!(error.to_string().contains("reap failed"));
     }
 
     #[test]
@@ -2458,9 +2572,9 @@ mod tests {
     fn clear_cloexec(_: &fs::File) {}
 
     #[cfg(unix)]
-    fn zombie_children_of_current_process() -> usize {
+    fn child_processes_matching_comm(comm: &str) -> Vec<u32> {
         let output = std::process::Command::new("ps")
-            .args(["-eo", "ppid=,stat="])
+            .args(["-eo", "ppid=,pid=,comm="])
             .output()
             .expect("ps output");
         assert!(output.status.success(), "ps failed: {output:?}");
@@ -2469,9 +2583,10 @@ mod tests {
             .lines()
             .filter_map(|line| {
                 let mut parts = line.split_whitespace();
-                Some((parts.next()?, parts.next()?))
+                Some((parts.next()?, parts.next()?, parts.next()?))
             })
-            .filter(|(ppid, stat)| *ppid == current_pid && stat.starts_with('Z'))
-            .count()
+            .filter(|(ppid, _, candidate)| *ppid == current_pid && *candidate == comm)
+            .filter_map(|(_, pid, _)| pid.parse().ok())
+            .collect()
     }
 }
