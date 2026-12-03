@@ -81,6 +81,37 @@ describe('App setup and locale integration', () => {
     }
   });
 
+  test('traps endpoint-dialog focus and returns it to the configure action', async () => {
+    window.localStorage.setItem(SETUP_WELCOME_STORAGE_KEY, 'true');
+    window.localStorage.removeItem(API_ENDPOINT_STORAGE_KEY);
+    globalThis.SANDKASTEN_CONFIG = { apiBaseUrl: '' };
+    const wrapper = mount(App, { attachTo: document.body });
+    try {
+      await flushPromises();
+      const opener = wrapper.get('[data-testid="runtime-mode-notice"] [data-action="configure-api-endpoint"]');
+      (opener.element as HTMLElement).focus();
+      await opener.trigger('click');
+      await flushPromises();
+
+      const input = wrapper.get('[data-testid="api-endpoint-input"]');
+      const cancel = wrapper.get('[data-action="api-endpoint-cancel"]');
+      const save = wrapper.get('[data-action="api-endpoint-save"]');
+      expect(document.activeElement).toBe(input.element);
+
+      (save.element as HTMLElement).focus();
+      save.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+      expect(document.activeElement).toBe(input.element);
+      input.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+      expect(document.activeElement).toBe(save.element);
+
+      await cancel.trigger('click');
+      await flushPromises();
+      await vi.waitFor(() => expect(document.activeElement).toBe(opener.element));
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   test('releases the desktop viewport lock for first-visit and reopened setup', async () => {
     const previousWidth = window.innerWidth;
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 });

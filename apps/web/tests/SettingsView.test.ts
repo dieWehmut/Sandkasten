@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { DEFAULT_COLOR_SCHEME } from '../src/theme/colorScheme';
 import SettingsView from '../src/components/SettingsView.vue';
 import { createTranslator } from '../src/i18n/locale';
@@ -14,7 +14,7 @@ describe('settings view', () => {
     expect(wrapper.findAll('h1')).toHaveLength(1);
   });
   test('chooses a theme, edits validated colors and resets the active theme', async () => {
-    const wrapper = mount(SettingsView, { props });
+    const wrapper = mount(SettingsView, { props, attachTo: document.body });
     await wrapper.get('[data-theme-choice="dark"]').trigger('click');
     expect(wrapper.emitted('changeTheme')).toEqual([['dark']]);
     await wrapper.get('[data-color="background"]').setValue('#faf0ff');
@@ -22,8 +22,49 @@ describe('settings view', () => {
     await wrapper.get('[data-color="background"]').setValue('invalid');
     expect(wrapper.emitted('changeColor')).toHaveLength(1);
     expect(wrapper.get('[data-color="background"]').attributes('aria-invalid')).toBe('true');
-    await wrapper.get('[data-action="reset-colors"]').trigger('click');
+    const resetColors = wrapper.get('[data-action="reset-colors"]');
+    (resetColors.element as HTMLElement).focus();
+    await resetColors.trigger('click');
+    await flushPromises();
     expect(wrapper.emitted('resetColors')).toHaveLength(1);
+    expect(document.activeElement).toBe(resetColors.element);
+  });
+
+  test('moves focus to the system theme control when the theme reset disappears', async () => {
+    const wrapper = mount(SettingsView, {
+      props: { ...props, preference: 'dark', theme: 'dark' },
+      attachTo: document.body,
+    });
+    const reset = wrapper.get('[data-reset-setting="workbench.colorTheme"]');
+    (reset.element as HTMLElement).focus();
+    await reset.trigger('click');
+    await flushPromises();
+    expect(document.activeElement).toBe(wrapper.get('[data-theme-choice="system"]').element);
+  });
+
+  test('moves focus to English when the language reset disappears', async () => {
+    const wrapper = mount(SettingsView, {
+      props: { ...props, locale: 'zh-CN', t: createTranslator('zh-CN') },
+      attachTo: document.body,
+    });
+    await wrapper.get('[data-section="general"]').trigger('click');
+    const reset = wrapper.get('[data-reset-setting="workbench.language"]');
+    (reset.element as HTMLElement).focus();
+    await reset.trigger('click');
+    await flushPromises();
+    expect(document.activeElement).toBe(wrapper.get('[data-locale="en"]').element);
+  });
+
+  test('reveals a focused section in the compact horizontal rail', async () => {
+    const wrapper = mount(SettingsView, { props, attachTo: document.body });
+    const section = wrapper.get('[data-section="files"]');
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(section.element, 'scrollIntoView', { configurable: true, value: scrollIntoView });
+
+    (section.element as HTMLElement).focus();
+
+    expect(document.activeElement).toBe(section.element);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'center' });
   });
 
   test('search matches translated control labels and reveals the containing real section', async () => {
