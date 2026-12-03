@@ -21,6 +21,7 @@ vi.mock('../src/services/sandkastenApi', async (importOriginal) => ({
 beforeEach(() => {
   window.localStorage.clear();
   window.localStorage.setItem(API_ENDPOINT_STORAGE_KEY, 'https://api.test.invalid');
+  globalThis.SANDKASTEN_CONFIG = { apiBaseUrl: 'https://api.test.invalid' };
   document.documentElement.lang = '';
   api.loadRuntimes.mockReset().mockResolvedValue([]);
   api.submitJob.mockReset();
