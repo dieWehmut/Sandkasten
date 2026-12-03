@@ -11,6 +11,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { startE2eApiStub } from './e2e-api-stub.mjs';
+import { assertNoUnexpectedConsoleErrors } from './e2e-console-errors.mjs';
 import { selectTheme } from './e2e-theme.mjs';
 import { verifyTrayUpdate } from './e2e-tray-update.mjs';
 import { dropdownOptionState, selectDropdown } from './e2e-dropdown.mjs';
@@ -90,6 +92,7 @@ async function main() {
   await writeFile(path.join(workspace, 'notes.md'), '# notes\nchanged by the fixture\n');
   await mkdir(path.join(outputRoot), { recursive: true });
 
+  const apiStub = await startE2eApiStub();
   const packagedExecutable = process.env.SANDKASTEN_E2E_EXECUTABLE;
   const profileArgument = `--user-data-dir=${path.join(testRoot, 'profile')}`;
   // The tray update flow is driven through the app's own probe: the scripted
@@ -97,14 +100,19 @@ async function main() {
   // dialog would have shown.
   const e2eEnv = {
     ...process.env,
+    SANDKASTEN_API_BASE_URL: apiStub.url,
     SANDKASTEN_WORKSPACE_ROOT: workspace,
     SANDKASTEN_E2E_PROBE: '1',
     SANDKASTEN_E2E_RELEASE: process.env.SANDKASTEN_E2E_RELEASE ?? 'v9.9.9',
     SANDKASTEN_SSH_CONFIG: sshConfig,
   };
-  const app = packagedExecutable
-    ? await driver.launch({ executablePath: packagedExecutable, args: [profileArgument], env: e2eEnv })
-    : await driver.launch({ executablePath: electronExecutable, args: ['.', profileArgument], cwd: appRoot, env: e2eEnv });
+  const app = await (packagedExecutable
+    ? driver.launch({ executablePath: packagedExecutable, args: [profileArgument], env: e2eEnv })
+    : driver.launch({ executablePath: electronExecutable, args: ['.', profileArgument], cwd: appRoot, env: e2eEnv })
+  ).catch(async (error) => {
+    await apiStub.close();
+    throw error;
+  });
 
   const checks = { workspace, python: true, mode: packagedExecutable ? 'packaged' : 'development' };
   let failure;
@@ -113,9 +121,15 @@ async function main() {
     const waitForOutput = (marker, timeout) => page.waitForFunction((text) =>
       Array.from(document.querySelectorAll('.output-viewer pre')).some((node) => node.textContent?.includes(text)), marker, { timeout });
     const consoleMessages = [];
+    const requestFailures = [];
     page.on('console', (message) => consoleMessages.push(`${message.type()}: ${message.text()}`));
     page.on('pageerror', (error) => consoleMessages.push(`pageerror: ${error.message}`));
+    page.on('requestfailed', (request) => requestFailures.push({
+      url: request.url(),
+      errorText: request.failure()?.errorText ?? 'unknown',
+    }));
     checks.consoleMessages = consoleMessages;
+    checks.requestFailures = requestFailures;
 
     await page.waitForSelector('[data-testid="app-shell"]', { timeout: 30_000 });
     if (await page.locator('[data-testid="setup-dismiss"]').count()) {
@@ -802,10 +816,18 @@ async function main() {
     assert.equal(checks.layout?.fullHeight, true);
     assert.deepEqual(checks.rendererErrors, []);
     assert.ok(!checks.consoleMessages.some((message) => message.startsWith('pageerror:')), 'renderer must not raise uncaught errors');
+    assert.deepEqual(checks.requestFailures, [], 'renderer must not emit failed network requests');
+    assertNoUnexpectedConsoleErrors(checks.consoleMessages, { context: 'desktop IDE E2E' });
+    checks.apiStubRequests = apiStub.requests;
+    assert.ok(
+      checks.apiStubRequests.some((request) => request.method === 'GET' && request.url === '/v1/runtimes'),
+      'desktop API runner must request the stubbed runtime catalogue',
+    );
   } catch (error) {
     failure = error;
   } finally {
     await app.close().catch(() => {});
+    await apiStub.close().catch(() => {});
     await rm(testRoot, { recursive: true, force: true }).catch(() => {});
   }
 
