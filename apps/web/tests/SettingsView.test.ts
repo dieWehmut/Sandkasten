@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, test } from 'vitest';
 import { DEFAULT_COLOR_SCHEME } from '../src/theme/colorScheme';
 import SettingsView from '../src/components/SettingsView.vue';
@@ -178,15 +178,20 @@ test('search renders only the matching setting rows across groups and supports m
 
 test('numeric settings reject unusable input and changed settings can be reset individually', async () => {
   const { normalizeUserSettings } = await import('../src/state/editorSettings');
-  const wrapper = mount(SettingsView, { props: { ...props, userSettings: normalizeUserSettings({ editor: { fontSize: 20 } }) } });
+  const wrapper = mount(SettingsView, { props: { ...props, userSettings: normalizeUserSettings({ editor: { fontSize: 20 } }) }, attachTo: document.body });
   await wrapper.get('[data-section="editor"]').trigger('click');
   await wrapper.get('[data-setting="editor.fontSize"]').setValue('0');
   expect(wrapper.emitted('changeEditorSetting')).toBeUndefined();
   expect(wrapper.get('[data-setting="editor.fontSize"]').attributes('aria-invalid')).toBe('true');
   await wrapper.get('[data-setting="editor.fontSize"]').setValue('18');
   expect(wrapper.emitted('changeEditorSetting')).toEqual([['fontSize', 18]]);
-  await wrapper.get('[data-reset-setting="editor.fontSize"]').trigger('click');
+  const setting = wrapper.get('[data-setting="editor.fontSize"]');
+  const reset = wrapper.get('[data-reset-setting="editor.fontSize"]');
+  (reset.element as HTMLElement).focus();
+  await reset.trigger('click');
+  await flushPromises();
   expect(wrapper.emitted('changeEditorSetting')).toEqual([['fontSize', 18], ['fontSize', 14]]);
+  expect(document.activeElement).toBe(setting.element);
   await wrapper.get('[data-setting="editor.quickSuggestions"]').setValue(false);
   expect(wrapper.emitted('changeEditorSetting')?.at(-1)).toEqual(['quickSuggestions', false]);
   wrapper.unmount();

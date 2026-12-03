@@ -36,6 +36,7 @@ const searchShortcutAria = computed(() => ariaKeyshortcuts(SETTINGS_SEARCH_SHORT
 const searchPrimaryLabel = computed(() => shortcutLabel('focusSettingsSearch', props.platform));
 const selected = ref<Section>('appearance');
 const heading = ref<HTMLElement>();
+const root = ref<HTMLElement>();
 const sections: { id: Section; icon: typeof Settings; keys: MessageKey[] }[] = [
   { id: 'general', icon: Settings, keys: ['locale.label', 'setup.guide', 'header.github'] },
   { id: 'appearance', icon: Palette, keys: ['settings.theme', 'settings.system', 'settings.light', 'settings.dark', 'settings.accent', 'settings.background', 'settings.foreground', 'header.colorScheme'] },
@@ -129,6 +130,11 @@ function changeNumber(item: PreferenceRow, value: string): void {
 function resetPreference(item: PreferenceRow): void {
   numberDrafts.value[item.id] = String(defaultOf(item));
   changePreference(item, defaultOf(item));
+  void nextTick(() => {
+    root.value
+      ?.querySelector<HTMLElement>(`[data-setting-row="${item.id}"] input, [data-setting-row="${item.id}"] [data-dropdown-trigger]`)
+      ?.focus();
+  });
 }
 function toggleModified(): void {
   search.value = onlyModified.value ? search.value.replace(/(?:^|\s)@modified(?=\s|$)/gi, ' ').trim() : `@modified ${search.value}`.trim();
@@ -155,7 +161,7 @@ onMounted(() => heading.value?.focus());
 </script>
 
 <template>
-  <section class="settings-view" data-testid="settings-view" :aria-label="t('settings.title')">
+  <section ref="root" class="settings-view" data-testid="settings-view" :aria-label="t('settings.title')">
     <div class="settings-page">
       <header class="settings-page__header">
         <button class="settings-back" type="button" data-action="settings-back" @click="emit('back')"><ArrowLeft :size="16" aria-hidden="true" />{{ t('settings.back') }}</button>
