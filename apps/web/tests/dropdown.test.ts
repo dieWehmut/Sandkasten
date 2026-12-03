@@ -154,7 +154,19 @@ describe('themed dropdown', () => {
     expect(trigger.attributes('aria-haspopup')).toBe('listbox');
     await trigger.trigger('click');
     expect(wrapper.get('[data-dropdown-trigger]').attributes('aria-expanded')).toBe('true');
-    // The list is labelled by the same name the trigger carries.
-    expect(wrapper.get('[role="listbox"]').attributes('aria-label')).toBe('Execution');
+    const listbox = wrapper.get('[role="listbox"]');
+    // The list is labelled by the same name the trigger carries, and its
+    // aria-controls relationship resolves to the open popup.
+    expect(listbox.attributes('aria-label')).toBe('Execution');
+    expect(listbox.attributes('id')).toBe(trigger.attributes('aria-controls'));
+    expect(document.activeElement).toBe(listbox.element);
+    expect(wrapper.findAll('[role="option"]').map((row) => row.attributes('aria-selected')))
+      .toEqual(['true', 'false', 'false']);
+
+    await listbox.trigger('keydown', { key: 'ArrowDown' });
+    expect(wrapper.get('[role="option"][data-active="true"]').attributes('data-value')).toBe('api');
+    await listbox.trigger('keydown', { key: 'Escape' });
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+    expect(document.activeElement).toBe(trigger.element);
   });
 });
