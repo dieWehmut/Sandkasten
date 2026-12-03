@@ -61,7 +61,7 @@ public class CompactSearchWebViewTest {
                 openFolder: async () => ({path: '/fixture', name: 'fixture'}),
                 root: async () => ({path: '/fixture', name: 'fixture'}),
                 list: async () => [{path: 'main.py', name: 'main.py', type: 'file'}],
-                read: async () => 'print("fixture")\n',
+                read: async () => 'print("fixture")\\n',
                 write: async () => {},
                 create: async () => {},
                 createFolder: async (path) => ({path}),
