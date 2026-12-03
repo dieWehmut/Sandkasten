@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import { defineComponent, nextTick } from 'vue';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import EdgeSheet from '../src/components/EdgeSheet.vue';
 
@@ -59,6 +59,40 @@ describe('EdgeSheet dialog semantics', () => {
 });
 
 describe('EdgeSheet focus containment', () => {
+  test('moves preferred focus after the control becomes enabled during opening', async () => {
+    let afterEnter: (() => void) | undefined;
+    const ControlledTransition = defineComponent({
+      name: 'Transition',
+      props: { name: String, onAfterEnter: Function },
+      setup(props, { slots }) {
+        afterEnter = () => (props.onAfterEnter as (() => void) | undefined)?.();
+        return () => slots.default?.();
+      },
+    });
+    const wrapper = mount(EdgeSheet, {
+      attachTo: document.body,
+      props: {
+        open: true,
+        side: 'left',
+        title: 'Search',
+        initialFocus: '#preferred-action',
+      },
+      slots: { default: '<input id="preferred-action" disabled />' },
+      global: { stubs: { transition: ControlledTransition } },
+    });
+    mounted.push(wrapper);
+    const preferred = wrapper.get('#preferred-action').element as HTMLInputElement;
+    const close = wrapper.get('.edge-sheet__header button').element as HTMLButtonElement;
+
+    // Activation sees the disabled slot and temporarily focuses the close
+    // button. The enter transition then completes after the slot becomes ready.
+    expect(document.activeElement).toBe(close);
+    preferred.disabled = false;
+    afterEnter?.();
+    await nextTick();
+    expect(document.activeElement).toBe(preferred);
+  });
+
   test('keeps unhandled shell shortcuts inside the modal sheet', async () => {
     const wrapper = mountSheet({ open: true, side: 'right', title: 'Inspector' });
     await nextTick();

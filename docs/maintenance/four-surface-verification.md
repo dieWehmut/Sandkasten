@@ -286,7 +286,7 @@ CI placement in `.github/workflows/mobile.yml`:
   service, builds the Go API and Rust runner, enables `/dev/kvm`, boots an API
   36 `google_apis` x86_64 Pixel 6 emulator, and runs
   `.github/scripts/mobile-native-acceptance.sh`. That script installs both APKs,
-  runs the AndroidJUnitRunner suite (the workflow expects `OK (5 tests)`), runs
+  runs the AndroidJUnitRunner suite (the workflow expects `OK (6 tests)`), runs
   `npm run test:android-e2e`, and cross-checks the recorded job IDs against the
   API.
 

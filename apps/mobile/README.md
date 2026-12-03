@@ -45,7 +45,7 @@ Windows 验证时，在 Windows 仓库的 `apps\mobile` 目录运行 `npm ci`、
 
 配置尚未显示时，在 Project 面板打开 `app/src/androidTest/java/dev/sandkasten/mobile/NativeBridgeTest.java`，点击类名左侧绿色运行箭头运行 `NativeBridgeTest`。也可通过 Run → Edit Configurations → 新建 `Android Instrumented Tests`，Module 选择 app 对应模块，Test 选择 Class，填写 `dev.sandkasten.mobile.NativeBridgeTest`。
 
-另有共享配置 `Sandkasten SavedDeviceReconnectTest`，验证保存设备启动时目录服务暂不可用、工作栏立即恢复、网络恢复后自动补取输出，且不重放任务请求。原有桥接测试四项加上该回归测试共五项；命令行和 CI 运行完整测试包时会一起执行。测试使用模拟器内的独立 HTTP fixture，保留并恢复应用已有的本机设备与项目数据。
+另有共享配置 `Sandkasten SavedDeviceReconnectTest`，验证保存设备启动时目录服务暂不可用、工作栏立即恢复、网络恢复后自动补取输出，且不重放任务请求。`Sandkasten CompactSearchWebViewTest` 则把提交的 WebUI 生产包提供给安装版 WebView，验证 compact Search sheet 的快捷键/按钮打开、输入聚焦、Escape 与系统返回关闭。原有桥接测试四项加上两项回归共六项；命令行和 CI 运行完整测试包时会一起执行。测试使用模拟器内或 Android test APK 内的独立 HTTP fixture，保留并恢复应用已有的本机设备与项目数据。
 
 Vitest 使用隔离 HTTP/凭据 fixture 覆盖请求契约、多设备与草稿隔离、异步重连、取消输出补取和本机恢复。原生测试使用安装版 WebView 验证 Keystore 加密、凭据重建、HTTP bearer 请求、主题与系统返回。以下命令用于 WSL/Linux 的原生命令行验证：
 

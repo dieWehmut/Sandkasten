@@ -18,6 +18,8 @@ const props = withDefaults(defineProps<{
    */
   dismissLabel?: string;
   closeLabel?: string;
+  /** Selector for the control that should receive focus instead of the close button. */
+  initialFocus?: string;
 }>(), { side: 'right' });
 const emit = defineEmits<{ close: [] }>();
 const { containKeydown } = useModalSurface(() => props.open, 'edge-sheet');
@@ -46,6 +48,23 @@ function close(): void {
   emit('close');
 }
 
+function focusInitial(): void {
+  if (!activePanel || activePanel !== panel.value) return;
+  const focusable = focusableElements();
+  const selector = props.initialFocus;
+  const preferred = selector
+    ? focusable.find((element) => element.matches(selector))
+    : undefined;
+  if (preferred) {
+    if (document.activeElement !== preferred) preferred.focus();
+    return;
+  }
+  if (activePanel.contains(document.activeElement)) return;
+  const firstFocusable = focusable[0];
+  if (firstFocusable) firstFocusable.focus();
+  else panel.value?.focus();
+}
+
 function activate(): void {
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   activePanel = panel.value ?? null;
@@ -53,9 +72,7 @@ function activate(): void {
     ? retainSheetReturnFocus(activePanel, focused)
     : focused?.isConnected ? focused : null;
   lockBody();
-  const firstFocusable = focusableElements()[0];
-  if (firstFocusable) firstFocusable.focus();
-  else panel.value?.focus();
+  focusInitial();
 }
 
 function deactivate(): void {
@@ -120,7 +137,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Transition name="edge-sheet">
+  <Transition name="edge-sheet" @after-enter="focusInitial">
     <div v-if="open" class="edge-sheet-layer" :class="`edge-sheet-layer--${side}`">
       <button class="edge-sheet__backdrop" type="button" tabindex="-1" :aria-label="dismissLabel ?? (side === 'left' ? t('sheet.history.dismiss') : t('sheet.inspector.dismiss'))" @click="close" />
       <section
