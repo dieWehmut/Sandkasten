@@ -41,6 +41,17 @@ describe('mobile workflow contract', () => {
     expect(triggerPaths('push')).toEqual(expectedPaths)
   })
 
+  it('preserves nonzero backend test status through tee pipelines', () => {
+    const backendStep = workflow.match(
+      /      - name: Verify backend cancellation and output persistence\n([\s\S]*?)(?=\n      - name:)/,
+    )?.[1]
+    expect(backendStep, 'mobile workflow must define the backend verification step').toBeDefined()
+    expect(backendStep).toContain('set -euo pipefail')
+    expect(backendStep).toMatch(
+      /^          rustup run stable cargo test .* 2>&1 \| tee \.sandkasten\/mobile-ci\/evidence\/runner-tests\.log$/m,
+    )
+  })
+
   it('syncs Capacitor assets before running Vitest', () => {
     const verificationStep = workflow.match(
       /      - name: Install dependencies and verify mobile logic\n        run: \|\n((?:          .*\n?)+)/,
