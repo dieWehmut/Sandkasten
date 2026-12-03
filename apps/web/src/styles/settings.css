@@ -174,6 +174,9 @@
   line-height: 22px;
   text-align: left;
   opacity: 0.9;
+  /* Keyboard focus can move horizontally past the compact rail's visible edge.
+     Leave room for the focus ring when the focus handler centers the button. */
+  scroll-margin-inline: 4px;
 }
 
 .settings-sections button > svg {
@@ -658,7 +661,7 @@
 .settings-reset-setting:hover { color: var(--text); background: var(--surface-subtle); }
 .settings-row__actions { display: flex; min-width: 0; align-items: center; justify-content: flex-end; gap: 4px; }
 .settings-content__inner { max-width: 1400px; margin: 0 auto; padding: 6px 0 48px; }
-.settings-theme-picker { position: relative; border: 0; padding: 0; margin: 18px 0 28px; min-width: 0; }
+.settings-theme-picker { position: relative; border: 0; padding: 0; margin: 18px 0 8px; min-width: 0; }
 .settings-theme-picker legend { margin-bottom: 12px; font-size: 18px; font-weight: 600; }
 .settings-theme-reset { position: absolute; top: -5px; right: 0; }
 .settings-theme-options button > span:last-child { display: block; margin-top: 12px; }

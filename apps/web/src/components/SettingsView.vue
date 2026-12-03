@@ -111,12 +111,25 @@ function changeColor(key: AppearanceColor, value: string): void {
 }
 function resetThemePreference(): void {
   emit('changeTheme', 'system');
+  void nextTick(() => root.value?.querySelector<HTMLElement>('[data-theme-choice="system"]')?.focus());
+}
+function resetColors(): void {
+  emit('resetColors');
+  void nextTick(() => {
+    (root.value?.querySelector<HTMLElement>('[data-action="reset-colors"]') ?? heading.value)?.focus();
+  });
+}
+function resetColor(key: AppearanceColor): void {
+  emit('resetColor', key);
+  void nextTick(() => root.value?.querySelector<HTMLElement>(`[data-color="${key}"]`)?.focus());
 }
 function resetColorScheme(): void {
   emit('changeColorScheme', DEFAULT_COLOR_SCHEME);
+  void nextTick(() => root.value?.querySelector<HTMLElement>('[data-testid="settings-color-scheme"] [data-dropdown-trigger]')?.focus());
 }
 function resetLanguage(): void {
   emit('changeLocale', DEFAULT_LOCALE);
+  void nextTick(() => root.value?.querySelector<HTMLElement>(`[data-locale="${DEFAULT_LOCALE}"]`)?.focus());
 }
 function changePreference(item: PreferenceRow, value: number | boolean | string): void {
   if (item.group === 'editor') emit('changeEditorSetting', item.key as keyof EditorSettings, value as number | boolean);
@@ -131,9 +144,10 @@ function resetPreference(item: PreferenceRow): void {
   numberDrafts.value[item.id] = String(defaultOf(item));
   changePreference(item, defaultOf(item));
   void nextTick(() => {
-    root.value
-      ?.querySelector<HTMLElement>(`[data-setting-row="${item.id}"] input, [data-setting-row="${item.id}"] [data-dropdown-trigger]`)
-      ?.focus();
+    const control = root.value?.querySelector<HTMLElement>(
+      `[data-setting-row="${item.id}"] input, [data-setting-row="${item.id}"] [data-dropdown-trigger]`,
+    );
+    (control ?? searchInput.value ?? heading.value)?.focus();
   });
 }
 function toggleModified(): void {
@@ -146,6 +160,12 @@ function selectSection(id: Section): void {
   selected.value = id;
   if (searching.value) document.querySelector<HTMLElement>(`[data-settings-group="${id}"]`)?.scrollIntoView?.({ block: 'start' });
   else void nextTick(() => heading.value?.focus());
+}
+
+function revealSection(event: FocusEvent): void {
+  const button = event.currentTarget;
+  if (!(button instanceof HTMLElement)) return;
+  button.scrollIntoView?.({ block: 'nearest', inline: 'center' });
 }
 function focusSearch(): void {
   searchInput.value?.focus();
@@ -175,7 +195,7 @@ onMounted(() => heading.value?.focus());
 
       <aside class="settings-sidebar">
         <nav :aria-label="t('settings.sections')" class="settings-sections">
-          <button v-for="section in visibleSections" :key="section.id" type="button" :data-section="section.id" :data-action="`settings-section-${section.id}`" :aria-current="current?.id === section.id ? 'page' : undefined" @click="selectSection(section.id)">
+          <button v-for="section in visibleSections" :key="section.id" type="button" :data-section="section.id" :data-action="`settings-section-${section.id}`" :aria-current="current?.id === section.id ? 'page' : undefined" @focus="revealSection" @click="selectSection(section.id)">
             <component :is="section.icon" :size="17" aria-hidden="true" />{{ t(`settings.${section.id}`) }}
           </button>
         </nav>
@@ -202,9 +222,9 @@ onMounted(() => heading.value?.focus());
               </div>
             </fieldset>
               <section v-if="existingCount('appearance') > Number(matches(['settings.theme', 'settings.system', 'settings.light', 'settings.dark'], preference !== 'system', 'workbench.colorTheme', 'appearance', t(`settings.${preference}`)))" class="settings-card" :aria-label="t('settings.colors')">
-              <header class="settings-card__header"><div><h2>{{ t(theme === 'light' ? 'settings.lightColors' : 'settings.darkColors') }}</h2><p>{{ t('settings.perTheme') }}</p></div><button type="button" class="settings-text-button" data-action="reset-colors" @click="emit('resetColors')">{{ t('settings.reset') }}</button></header>
+              <header class="settings-card__header"><div><h2>{{ t(theme === 'light' ? 'settings.lightColors' : 'settings.darkColors') }}</h2><p>{{ t('settings.perTheme') }}</p></div><button type="button" class="settings-text-button" data-action="reset-colors" @click="resetColors">{{ t('settings.reset') }}</button></header>
               <div v-if="matches(['header.colorScheme'], colorScheme !== DEFAULT_COLOR_SCHEME, 'workbench.colorScheme', 'appearance', t(`colorScheme.${colorScheme}`))" class="settings-row" :class="{ 'settings-row--modified': colorScheme !== DEFAULT_COLOR_SCHEME }"><span :id="'settings-color-scheme-label'">{{ t('header.colorScheme') }}</span><div class="settings-row__actions"><DropdownSelect :model-value="colorScheme" :options="colorSchemeDropdown" :label="t('header.colorScheme')" data-testid="settings-color-scheme" @update:model-value="emit('changeColorScheme', $event as ColorScheme)" /><button v-if="colorScheme !== DEFAULT_COLOR_SCHEME" type="button" class="settings-reset-setting" data-reset-setting="workbench.colorScheme" :title="t('settings.resetSetting')" :aria-label="`${t('settings.resetSetting')}: ${t('header.colorScheme')}`" @click="resetColorScheme"><RotateCcw :size="14" aria-hidden="true" /></button></div></div>
-              <template v-for="key in colorKeys" :key="key"><div v-if="matches([`settings.${key}`], Boolean(customized?.[key]), `workbench.colorCustomizations.${key}`, 'appearance', colors[key])" class="settings-row" :class="{ 'settings-row--modified': customized?.[key] }"><label :for="`settings-${key}`">{{ t(`settings.${key}`) }}</label><div class="settings-row__actions"><div class="settings-color-control"><input type="color" :value="colors[key]" :aria-label="t(`settings.${key}`)" @input="changeColor(key, ($event.target as HTMLInputElement).value)" /><input :id="`settings-${key}`" :data-color="key" :value="drafts[key]" :aria-invalid="!validColor(drafts[key])" :aria-describedby="!validColor(drafts[key]) ? 'settings-color-error' : undefined" spellcheck="false" maxlength="7" @input="changeColor(key, ($event.target as HTMLInputElement).value)" /></div><button v-if="customized?.[key]" type="button" class="settings-reset-setting" :data-reset-setting="`workbench.colorCustomizations.${key}`" :title="t('settings.resetSetting')" :aria-label="`${t('settings.resetSetting')}: ${t(`settings.${key}`)}`" @click="emit('resetColor', key)"><RotateCcw :size="14" aria-hidden="true" /></button></div></div></template>
+              <template v-for="key in colorKeys" :key="key"><div v-if="matches([`settings.${key}`], Boolean(customized?.[key]), `workbench.colorCustomizations.${key}`, 'appearance', colors[key])" class="settings-row" :class="{ 'settings-row--modified': customized?.[key] }"><label :for="`settings-${key}`">{{ t(`settings.${key}`) }}</label><div class="settings-row__actions"><div class="settings-color-control"><input type="color" :value="colors[key]" :aria-label="t(`settings.${key}`)" @input="changeColor(key, ($event.target as HTMLInputElement).value)" /><input :id="`settings-${key}`" :data-color="key" :value="drafts[key]" :aria-invalid="!validColor(drafts[key])" :aria-describedby="!validColor(drafts[key]) ? 'settings-color-error' : undefined" spellcheck="false" maxlength="7" @input="changeColor(key, ($event.target as HTMLInputElement).value)" /></div><button v-if="customized?.[key]" type="button" class="settings-reset-setting" :data-reset-setting="`workbench.colorCustomizations.${key}`" :title="t('settings.resetSetting')" :aria-label="`${t('settings.resetSetting')}: ${t(`settings.${key}`)}`" @click="resetColor(key)"><RotateCcw :size="14" aria-hidden="true" /></button></div></div></template>
               <p v-if="colorKeys.some((key) => !validColor(drafts[key]))" id="settings-color-error" class="settings-error" role="alert">{{ t('settings.invalidColor') }}</p><p class="settings-card__note">{{ t('settings.contrast') }}</p>
             </section>
           </template>

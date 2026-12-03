@@ -1,4 +1,5 @@
-import { mount } from "@vue/test-utils";
+import { enableAutoUnmount, mount } from "@vue/test-utils";
+import { nextTick } from "vue";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import ApiEndpointDialog from "../src/components/ApiEndpointDialog.vue";
 import { createTranslator } from "../src/i18n/locale";
@@ -6,6 +7,7 @@ import { createTranslator } from "../src/i18n/locale";
 afterEach(() => {
   document.body.innerHTML = "";
 });
+enableAutoUnmount(afterEach);
 
 const t = createTranslator("en");
 
@@ -92,6 +94,50 @@ describe("ApiEndpointDialog", () => {
       dialog.element.dispatchEvent(escape);
       expect(escape.defaultPrevented).toBe(true);
       expect(wrapper.emitted("close")).toHaveLength(1);
+    } finally {
+      window.removeEventListener("keydown", onWindowKeydown);
+    }
+  });
+
+  test("traps Tab and Shift+Tab between the dialog controls", async () => {
+    const wrapper = mountDialog();
+    const input = wrapper.get("[data-testid='api-endpoint-input']");
+    const save = wrapper.get("[data-action='api-endpoint-save']");
+
+    (save.element as HTMLElement).focus();
+    await save.trigger("keydown", { key: "Tab" });
+    expect(document.activeElement).toBe(input.element);
+
+    (input.element as HTMLElement).focus();
+    await input.trigger("keydown", { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(save.element);
+  });
+
+  test("restores focus to the opener when closed", async () => {
+    const opener = document.createElement("button");
+    opener.textContent = "Configure API endpoint";
+    document.body.append(opener);
+    opener.focus();
+
+    const wrapper = mountDialog({ open: false });
+    await wrapper.setProps({ open: true });
+    await nextTick();
+    expect(document.activeElement).toBe(wrapper.get("[data-testid='api-endpoint-input']").element);
+
+    await wrapper.setProps({ open: false });
+    await nextTick();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  test("does not intercept shell shortcuts while closed", () => {
+    mountDialog({ open: false });
+    const onWindowKeydown = vi.fn();
+    window.addEventListener("keydown", onWindowKeydown);
+    try {
+      document.body.dispatchEvent(new KeyboardEvent("keydown", {
+        key: "s", ctrlKey: true, bubbles: true, cancelable: true,
+      }));
+      expect(onWindowKeydown).toHaveBeenCalledOnce();
     } finally {
       window.removeEventListener("keydown", onWindowKeydown);
     }

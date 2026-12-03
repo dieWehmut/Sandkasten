@@ -18,7 +18,7 @@ const screenshotDirectory = path.resolve(
   process.env.SANDKASTEN_SMOKE_OUTPUT_DIR || path.join(repositoryRoot, 'tmp', 'webui-browser-smoke'),
 );
 const distributionFiles = ['app.js', 'config.js', 'index.html', 'styles.css'];
-const SETTINGS_CHECK_VIEWPORT_WIDTHS = new Set([1440, 390]);
+const SETTINGS_CHECK_VIEWPORT_WIDTHS = new Set([1440, 1024, 390]);
 const KEYBOARD_SHORTCUTS_CHECK_VIEWPORT_WIDTHS = new Set([1440, 1024, 390]);
 
 export const KEYBOARD_SHORTCUTS_SMOKE = Object.freeze({
@@ -726,6 +726,35 @@ async function inspectStaticOffline(browser, appUrl, viewport) {
     assert.deepEqual(pageErrors, [], viewport.name + ' editor-only mode threw during startup');
     await assertNoHorizontalOverflow(page, viewport.name + ' editor-only mode');
 
+    const configure = notice.locator('[data-action="configure-api-endpoint"]');
+    const dialog = page.locator('[data-testid="api-endpoint-dialog"]');
+    await configure.click();
+    await dialog.waitFor({ state: 'visible', timeout: 3000 });
+    await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'api-endpoint-input');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.getAttribute('data-testid')),
+      'api-endpoint-input',
+      viewport.name + ' endpoint dialog did not wrap Tab at the last control',
+    );
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.getAttribute('data-action')),
+      'api-endpoint-save',
+      viewport.name + ' endpoint dialog did not wrap Shift+Tab at the first control',
+    );
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden', timeout: 3000 });
+    await page.waitForFunction(() => document.activeElement?.getAttribute('data-action') === 'configure-api-endpoint');
+
+    await configure.click();
+    await dialog.waitFor({ state: 'visible', timeout: 3000 });
+    await page.locator('[data-action="api-endpoint-cancel"]').click();
+    await dialog.waitFor({ state: 'hidden', timeout: 3000 });
+    await page.waitForFunction(() => document.activeElement?.getAttribute('data-action') === 'configure-api-endpoint');
+
     const screenshot = await assertScreenshot(page, viewport.name + '-offline', viewport.width, viewport.height);
     await notice.locator('[data-action="configure-api-endpoint"]').click();
     await page.locator('[data-testid="api-endpoint-dialog"]').waitFor({ state: 'visible', timeout: 3000 });
@@ -789,6 +818,34 @@ async function inspectSettingsSurface(page, viewport) {
   assert.equal(await settingsPage.locator('[data-section]').count(), 6, viewport.name + ' settings should expose all six sections');
   await assertNoHorizontalOverflow(page, viewport.name + ' settings');
   const screenshot = await assertScreenshot(page, viewport.name + '-settings', viewport.width, viewport.height);
+
+  if (viewport.width === 390) {
+    const rail = settingsPage.locator('.settings-sections');
+    const files = settingsPage.locator('[data-section="files"]');
+    await settingsPage.locator('[data-section="appearance"]').focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-section')), 'files', viewport.name + ' keyboard traversal did not reach the Files section');
+    const railBox = await rail.boundingBox();
+    const filesBox = await files.boundingBox();
+    assert.ok(railBox && filesBox, viewport.name + ' settings rail geometry is unavailable');
+    assert.ok(filesBox.x >= railBox.x - 1 && filesBox.x + filesBox.width <= railBox.x + railBox.width + 1, viewport.name + ' focused Files section remained clipped by the horizontal rail');
+    assert.equal(await files.evaluate((element) => element.matches(':focus-visible')), true, viewport.name + ' focused Files section has no keyboard focus indicator');
+    await settingsPage.locator('[data-section="appearance"]').focus();
+  }
+
+  const resetColors = settingsPage.locator('[data-action="reset-colors"]');
+  if (viewport.width === 1440) {
+    const settingsBox = await settingsPage.boundingBox();
+    const resetBox = await resetColors.boundingBox();
+    assert.ok(settingsBox && resetBox, viewport.name + ' Reset colors geometry is unavailable');
+    assert.ok(resetBox.y >= settingsBox.y - 1 && resetBox.y + resetBox.height <= settingsBox.y + settingsBox.height + 1, viewport.name + ' Reset colors was initially clipped by the Settings viewport');
+  }
+  await resetColors.scrollIntoViewIfNeeded();
+  await resetColors.focus();
+  await resetColors.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-action') === 'reset-colors');
 
   const search = settingsPage.getByRole('searchbox', { name: 'Search settings...' });
   await search.fill('minimap');
@@ -1017,8 +1074,8 @@ async function main() {
     assert.equal(keyboardControlChecks[0].editorTabs, 3, 'desktop browser check did not exercise editor tabs');
     log('checked output tabs and dropdown semantics at 1440px, 1024px, and 390px; checked editor-tab Arrow/Home/End navigation at 1440px');
     const settingsChecks = results.map((result) => result.settingsCheck).filter(Boolean);
-    assert.deepEqual(settingsChecks.map((result) => result.width), [1440, 390], 'expected settings coverage at desktop and mobile widths');
-    log('checked settings at ' + settingsChecks.map((result) => `${result.width}x${result.height}`).join(' and ') + ' (open, render, search filter, theme change, back); screenshots: ' + settingsChecks.map((result) => path.basename(result.screenshotPath)).join(', '));
+    assert.deepEqual(settingsChecks.map((result) => result.width), [1440, 1024, 390], 'expected settings coverage at desktop, tablet, and mobile widths');
+    log('checked settings at ' + settingsChecks.map((result) => `${result.width}x${result.height}`).join(' and ') + ' (open, render, focused section reveal, Reset colors focus, search filter, theme change, back); screenshots: ' + settingsChecks.map((result) => path.basename(result.screenshotPath)).join(', '));
     const keyboardShortcutsChecks = results.map((result) => result.keyboardShortcutsCheck).filter(Boolean);
     assert.deepEqual(keyboardShortcutsChecks.map((result) => result.width), [1440, 1024, 390], 'expected keyboard shortcut coverage at desktop, tablet, and mobile widths');
     log('checked keyboard shortcuts at ' + keyboardShortcutsChecks.map((result) => result.width + 'px').join(' and ') + ' (open, sections, core commands, shortcut isolation, focus trap, Escape, overflow, console); screenshots: ' + keyboardShortcutsChecks.map((result) => path.basename(result.screenshot.filePath)).join(', '));

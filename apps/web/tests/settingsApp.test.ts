@@ -237,3 +237,27 @@ test.each([1440, 1024, 390])('escape clears settings search, then closes and res
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth });
   }
 });
+
+test.each([1440, 1024, 390])('Reset colors keeps keyboard focus local at width %i', async (width) => {
+  const previousWidth = window.innerWidth;
+  const previousMatchMedia = window.matchMedia;
+  window.matchMedia = stubMatchMedia();
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  const wrapper = mount(App, { attachTo: document.body });
+  try {
+    await flushPromises();
+    await wrapper.get('[data-action="open-settings"]').trigger('click');
+    await flushPromises();
+
+    const reset = wrapper.get('[data-action="reset-colors"]');
+    (reset.element as HTMLButtonElement).focus();
+    await reset.trigger('click');
+    await flushPromises();
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(reset.element));
+  } finally {
+    wrapper.unmount();
+    window.matchMedia = previousMatchMedia;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth });
+  }
+});
