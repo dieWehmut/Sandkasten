@@ -4,9 +4,11 @@ import type { Locale, Translator } from '../i18n/locale';
 import type { InstallMode, RuntimePreset } from '../setup/installGuide';
 import LocaleSwitcher from './LocaleSwitcher.vue';
 import SetupGuide from './SetupGuide.vue';
+import { useModalSurface } from '../composables/useModalSurface';
 
 withDefaults(defineProps<{ t: Translator; locale?: Locale }>(), { locale: 'en' });
 const emit = defineEmits<{ dismiss: []; changeLocale: [locale: Locale] }>();
+const { containKeydown } = useModalSurface(() => true, 'setup-welcome');
 const mode = ref<InstallMode>('cli');
 const runtimePreset = ref<RuntimePreset>('core');
 const title = ref<HTMLElement | null>(null);
@@ -17,7 +19,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="setup-welcome" data-testid="setup-welcome">
+  <main class="setup-welcome" data-testid="setup-welcome" @keydown="containKeydown">
     <header class="setup-welcome__intro">
       <div class="setup-welcome__toolbar">
         <p class="eyebrow">{{ t('brand.name') }}</p>

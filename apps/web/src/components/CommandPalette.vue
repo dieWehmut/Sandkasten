@@ -4,10 +4,12 @@ import { ChevronRight } from '@lucide/vue';
 import FileIcon from './FileIcon.vue';
 import type { PaletteItem } from '../composables/useCommandCenter';
 import { createTranslator, type Translator } from '../i18n/locale';
+import { useModalSurface } from '../composables/useModalSurface';
 
 const props = defineProps<{ open: boolean; query: string; items: readonly PaletteItem[]; t?: Translator; error?: string }>();
 const emit = defineEmits<{ close: []; 'update:query': [value: string]; select: [id: string] }>();
 const t = computed(() => props.t ?? createTranslator('en'));
+const { containKeydown } = useModalSurface(() => props.open, 'command-palette');
 const id = useId();
 const input = ref<HTMLInputElement>();
 const panel = ref<HTMLElement>();
@@ -39,6 +41,7 @@ watch(selected, async () => {
 });
 
 function onKeydown(event: KeyboardEvent): void {
+  containKeydown(event);
   if (['ArrowDown', 'ArrowUp', 'Enter', 'Escape', 'Tab'].includes(event.key)) {
     event.preventDefault();
     event.stopPropagation();

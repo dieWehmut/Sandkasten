@@ -171,13 +171,11 @@ describe('EdgeSheet', () => {
     wrapper.unmount();
   });
 
-  test('wires the compact history and inspector commands to one active sheet at a time', async () => {
+  test('opening the palette does not stack another modal over a compact sheet', async () => {
     vi.stubGlobal('matchMedia', vi.fn((query: string) => mediaQuery(query.includes('max-width: 767px'))));
     const wrapper = mount(App, { attachTo: document.body });
     await flushPromises();
 
-    // The compact title row no longer carries the sheet buttons, so the
-    // palette commands are the user's route to the same panels.
     const runCommand = async (id: string) => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'P', ctrlKey: true, shiftKey: true }));
       await flushPromises();
@@ -188,6 +186,15 @@ describe('EdgeSheet', () => {
     await runCommand('view.history');
     expect(wrapper.get('[role="dialog"]').text()).toContain('Recent runs');
 
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'P', ctrlKey: true, shiftKey: true }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="command-palette"]').exists()).toBe(false);
+    expect(wrapper.findAll('[role="dialog"]')).toHaveLength(1);
+
+    // Close the modal before routing to another one through the palette.
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    wrapper.get('[role="dialog"]').element.dispatchEvent(escape);
+    await flushPromises();
     await runCommand('view.inspector');
     expect(wrapper.findAll('[role="dialog"]')).toHaveLength(1);
     const inspectorSheet = wrapper.get('[role="dialog"]');
@@ -199,7 +206,7 @@ describe('EdgeSheet', () => {
     wrapper.unmount();
   });
 
-  test('keeps the body locked and focus inside when switching inspector back to history', async () => {
+  test('keeps the body locked and focus inside when reopening sheets through the palette', async () => {
     vi.stubGlobal('matchMedia', vi.fn((query: string) => mediaQuery(query.includes('max-width: 767px'))));
     const wrapper = mount(App, { attachTo: document.body });
     await flushPromises();
@@ -214,6 +221,11 @@ describe('EdgeSheet', () => {
     await runCommand('view.inspector');
     expect(wrapper.get('[role="dialog"]').text()).toContain('Inspector');
     expect(document.body.style.overflow).toBe('hidden');
+
+    const firstEscape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    wrapper.get('[role="dialog"]').element.dispatchEvent(firstEscape);
+    await flushPromises();
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
 
     await runCommand('view.history');
     expect(wrapper.findAll('[role="dialog"]')).toHaveLength(1);

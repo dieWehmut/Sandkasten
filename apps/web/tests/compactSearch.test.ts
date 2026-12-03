@@ -171,8 +171,15 @@ describe('workspace search in the compact layouts', () => {
     expect(wrapper.get('[data-testid="edge-sheet-panel"]').text()).toContain('Search');
 
     await openCommands(wrapper);
+    expect(wrapper.find('[data-testid="command-palette"]').exists()).toBe(false);
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    wrapper.get('[data-testid="edge-sheet-panel"]').element.dispatchEvent(escape);
+    await flushPromises();
+
+    await openCommands(wrapper);
     await wrapper.get('[data-command="view.history"]').trigger('click');
-    await nextTick();
+    await flushPromises();
 
     expect(wrapper.findAll('[data-testid="edge-sheet-panel"]')).toHaveLength(1);
     expect(wrapper.get('[data-testid="edge-sheet-panel"]').text()).toContain('Recent runs');

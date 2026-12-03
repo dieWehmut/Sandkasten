@@ -404,6 +404,21 @@ async function inspectKeyboardShortcutsReference(page, viewport) {
       viewport.name + ' shortcut reference did not trap Tab focus',
     );
 
+    // The dialog must keep shell shortcuts inert whether the event starts on
+    // modal content or on a background control reached programmatically.
+    await page.keyboard.press('Control+Shift+P');
+    assert.equal(await page.locator('[data-testid="command-palette"]').count(), 0, viewport.name + ' opened the palette behind a modal');
+
+    await page.locator(KEYBOARD_SHORTCUTS_SMOKE.editor).focus();
+    await page.keyboard.press('Control+Shift+P');
+    await page.keyboard.press('Control+Shift+F');
+    await page.keyboard.press('Control+,');
+    assert.equal(await page.locator('[data-testid="command-palette"]').count(), 0, viewport.name + ' background shortcut opened the palette behind a modal');
+    assert.equal(await page.locator('[data-testid="workspace-search"]').count(), 0, viewport.name + ' background shortcut opened workspace search behind a modal');
+    assert.equal(await page.locator('[data-testid="settings-view"]').count(), 0, viewport.name + ' background shortcut opened settings behind a modal');
+    assert.equal(await page.locator('[aria-modal="true"]').count(), 1, viewport.name + ' background shortcuts changed the modal stack');
+    await dialog.getByRole('button', { name: 'Close Keyboard Shortcuts' }).focus();
+
     const screenshot = await assertScreenshot(page, viewport.name + '-shortcuts', viewport.width, viewport.height);
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden', timeout: 3000 });
@@ -825,12 +840,20 @@ async function inspectViewport(browser, appUrl, viewport) {
   const dark = await assertScreenshot(page, viewport.name + '-dark', viewport.width, viewport.height);
   const difference = measurePixelDifference(light.buffer, dark.buffer);
   assert.ok(difference.ratio > 0.01, viewport.name + ' theme toggle did not change screenshot pixels: ' + JSON.stringify(difference));
-  const workspaceSearchSurface = await inspectWorkspaceSearch(page, viewport.name);
   const keyboardShortcutsCheck = keyboardShortcutViewportIsChecked(viewport.width)
     ? await inspectKeyboardShortcutsReference(page, viewport)
     : undefined;
+  const workspaceSearchSurface = await inspectWorkspaceSearch(page, viewport.name);
   await context.close();
-  return { light, dark, difference, settingsCheck, keyboardShortcutsCheck, viewportName: viewport.name, workspaceSearchSurface };
+  return {
+    light,
+    dark,
+    difference,
+    settingsCheck,
+    keyboardShortcutsCheck,
+    viewportName: viewport.name,
+    workspaceSearchSurface,
+  };
 }
 
 async function main() {
@@ -886,7 +909,7 @@ async function main() {
     log('checked settings at ' + settingsChecks.map((result) => `${result.width}x${result.height}`).join(' and ') + ' (open, render, search filter, theme change, back); screenshots: ' + settingsChecks.map((result) => path.basename(result.screenshotPath)).join(', '));
     const keyboardShortcutsChecks = results.map((result) => result.keyboardShortcutsCheck).filter(Boolean);
     assert.deepEqual(keyboardShortcutsChecks.map((result) => result.width), [1440, 1024, 390], 'expected keyboard shortcut coverage at desktop, tablet, and mobile widths');
-    log('checked keyboard shortcuts at ' + keyboardShortcutsChecks.map((result) => result.width + 'px').join(' and ') + ' (open, sections, core commands, focus trap, Escape, overflow, console); screenshots: ' + keyboardShortcutsChecks.map((result) => path.basename(result.screenshot.filePath)).join(', '));
+    log('checked keyboard shortcuts at ' + keyboardShortcutsChecks.map((result) => result.width + 'px').join(' and ') + ' (open, sections, core commands, shortcut isolation, focus trap, Escape, overflow, console); screenshots: ' + keyboardShortcutsChecks.map((result) => path.basename(result.screenshot.filePath)).join(', '));
     const screenshots = await readdir(screenshotDirectory);
     const expectedScreenshotCount = VIEWPORTS.length * 2 + settingsChecks.length + keyboardShortcutsChecks.length + offlineResults.length;
     assert.ok(screenshots.length >= expectedScreenshotCount, 'expected light, dark, settings, keyboard shortcut, and editor-only static mode screenshots for each checked viewport');

@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import type { Translator } from "../i18n/locale";
 import { createTranslator } from "../i18n/locale";
 import { LOCAL_API_BASE_URL, normalizeApiBaseUrl } from "../services/apiEndpoint";
+import { useModalSurface } from "../composables/useModalSurface";
 
 // A small modal for the runtime API endpoint. The value is stored per browser
 // profile by the caller; this component only owns the draft, validation, and
@@ -18,6 +19,7 @@ const emit = defineEmits<{
   save: [value: string];
   close: [];
 }>();
+const { containKeydown } = useModalSurface(() => props.open, "api-endpoint");
 
 const englishTranslator = createTranslator("en");
 const translate = computed(() => props.t ?? englishTranslator);
@@ -39,6 +41,13 @@ watch(() => props.open, (open) => {
   resetDraft();
   void nextTick(() => input.value?.focus());
 }, { immediate: true });
+
+function onKeydown(event: KeyboardEvent): void {
+  containKeydown(event);
+  if (event.key !== "Escape") return;
+  event.preventDefault();
+  emit("close");
+}
 
 function submit(): void {
   try {
@@ -70,7 +79,7 @@ function submit(): void {
       aria-labelledby="api-endpoint-title"
       tabindex="-1"
       data-testid="api-endpoint-dialog"
-      @keydown.escape.prevent="emit('close')"
+      @keydown="onKeydown"
     >
       <h2 id="api-endpoint-title">{{ translate('apiEndpoint.title') }}</h2>
       <p class="api-endpoint__hint" data-testid="api-endpoint-hint">{{ defaultHint }}</p>

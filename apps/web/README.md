@@ -238,8 +238,8 @@ npm run test:browser
 The smoke reuses an installed Chrome or Edge executable and never downloads a
 browser. It checks the desktop (1440x900), tablet (1024x768), and mobile
 (390x844) layouts, including overflow, compact panels, theme switching, run
-success, resume polling, color scheme switching, and output/error text
-rendering. Screenshots are
+success, resume polling, color scheme switching, output/error text,
+modal shortcut isolation, and keyboard focus restoration. Screenshots are
 written to the ignored `tmp/webui-browser-smoke/` directory. Set
 `SANDKASTEN_BROWSER_PATH` to override executable discovery when needed.
 

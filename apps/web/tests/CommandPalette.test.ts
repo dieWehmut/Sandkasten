@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import CommandPalette from '../src/components/CommandPalette.vue';
 
 afterEach(() => { document.body.innerHTML = ''; });
@@ -45,5 +45,25 @@ test('closes with Escape or an outside press and resets selection when the query
   expect(wrapper.emitted('close')).toHaveLength(1);
   document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
   expect(wrapper.emitted('close')).toHaveLength(2);
+  wrapper.unmount();
+});
+
+test('keeps unhandled shell shortcuts inside the modal palette', async () => {
+  const wrapper = mount(CommandPalette, { attachTo: document.body, props: {
+    open: true, query: '', items: [{ id: 'a', label: 'a', kind: 'file' }],
+  } });
+  await nextTick();
+  const onWindowKeydown = vi.fn();
+  window.addEventListener('keydown', onWindowKeydown);
+  try {
+    const shortcut = new KeyboardEvent('keydown', {
+      key: 'w', ctrlKey: true, bubbles: true, cancelable: true,
+    });
+    wrapper.get('[role="dialog"]').element.dispatchEvent(shortcut);
+    expect(onWindowKeydown).not.toHaveBeenCalled();
+    expect(shortcut.defaultPrevented).toBe(false);
+  } finally {
+    window.removeEventListener('keydown', onWindowKeydown);
+  }
   wrapper.unmount();
 });

@@ -3,6 +3,7 @@ import { X } from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { lockBodyScroll, releaseSheetReturnFocus, retainSheetReturnFocus, unlockBodyScroll } from './edgeSheetState';
 import { useTranslation } from '../i18n/useTranslation';
+import { useModalSurface } from '../composables/useModalSurface';
 
 const props = withDefaults(defineProps<{
   open: boolean;
@@ -19,6 +20,7 @@ const props = withDefaults(defineProps<{
   closeLabel?: string;
 }>(), { side: 'right' });
 const emit = defineEmits<{ close: [] }>();
+const { containKeydown } = useModalSurface(() => props.open, 'edge-sheet');
 const panel = ref<HTMLElement>();
 const titleId = `edge-sheet-title-${Math.random().toString(36).slice(2)}`;
 const t = useTranslation();
@@ -73,6 +75,7 @@ function deactivate(): void {
 }
 
 function handleKeydown(event: KeyboardEvent): void {
+  containKeydown(event);
   if (event.key === 'Escape') {
     event.preventDefault();
     close();

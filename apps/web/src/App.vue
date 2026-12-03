@@ -29,6 +29,7 @@ import { useZenMode } from './composables/useZenMode';
 import { createChords } from './composables/useChords';
 import { useNotifications } from './composables/useNotifications';
 import { useApiRuntimeMode } from './composables/useApiRuntimeMode';
+import { provideModalSurfaceRegistry } from './composables/useModalSurface';
 import { isExecutionBusy, type ExecutionBackend, type ExecutionPhase } from './composables/execution';
 import { useTheme } from './composables/useTheme';
 import { useColorScheme } from './composables/useColorScheme';
@@ -120,6 +121,7 @@ const settingsView = ref<{ clearSearch: () => boolean; focusSearch: () => void }
 let settingsTrigger: HTMLElement | null = null;
 
 provide(TRANSLATOR_KEY, locale.t);
+const modalSurfaces = provideModalSurfaceRegistry();
 
 const PHASE_KEYS: Readonly<Record<ExecutionPhase, MessageKey>> = {
   booting: 'phase.booting',
@@ -805,7 +807,11 @@ async function selectPaletteItem(id: string): Promise<void> {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (settingsOpen.value && !apiEndpointOpen.value) {
+  // A dialog owns the keyboard while it is mounted. Its local Escape/Tab/
+  // selection handling runs before this window listener, but every other
+  // shortcut must leave the shell underneath untouched.
+  if (event.defaultPrevented || modalSurfaces.active.value) return;
+  if (settingsOpen.value) {
     const searchShortcut = matchesAnyShortcut(event, SETTINGS_SEARCH_SHORTCUTS, bridge?.platform);
     const editable = event.target instanceof HTMLElement
       && (event.target.isContentEditable || event.target.closest('input, textarea, select') !== null);
@@ -823,7 +829,6 @@ function onKeydown(event: KeyboardEvent): void {
       return;
     }
   }
-  if (event.defaultPrevented) return;
   // Chord shortcuts are checked before everything else that reads a bare key,
   // because an armed prefix has to swallow the next keypress. Zen mode's binding is a
   // chord in the reference — Ctrl+K then Z, packed as one number, `Do(2089, 56)` —
