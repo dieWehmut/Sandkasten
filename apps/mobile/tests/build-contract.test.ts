@@ -353,8 +353,13 @@ describe('mobile WebUI build contract', () => {
     expect(builtFavicon.equals(committedFavicon)).toBe(true)
   }, 30_000)
 
-  it('matches copied Android assets byte-for-byte when they are present', (context) => {
+  it('matches copied Android assets byte-for-byte and fails CI when they are absent', (context) => {
     if (!existsSync(packagedDirectory)) {
+      assert.equal(
+        process.env.CI,
+        undefined,
+        'Android packaged assets are absent in CI; the mobile workflow must run npm run sync before npm test.',
+      )
       context.skip(
         'Skipped Android asset comparison: apps/mobile/android/app/src/main/assets/public is absent because Capacitor copies are git-ignored; run npm run sync to create and verify them.',
       )

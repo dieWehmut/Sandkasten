@@ -32,13 +32,32 @@ const expectedPaths = [
   '.github/scripts/mobile-native-acceptance.sh',
 ]
 
-describe('mobile workflow path contract', () => {
+describe('mobile workflow contract', () => {
   it('keeps push and pull_request triggers synchronized', () => {
     expect(triggerPaths('pull_request')).toEqual(triggerPaths('push'))
   })
 
   it('triggers all mobile, API, runner, schema, and protocol contract sources', () => {
     expect(triggerPaths('push')).toEqual(expectedPaths)
+  })
+
+  it('syncs Capacitor assets before running Vitest', () => {
+    const verificationStep = workflow.match(
+      /      - name: Install dependencies and verify mobile logic\n        run: \|\n((?:          .*\n?)+)/,
+    )?.[1]
+    expect(verificationStep, 'mobile workflow must define the verification command block').toBeDefined()
+
+    const commands = verificationStep!
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+
+    expect(commands).toEqual([
+      'npm ci',
+      'npm run build',
+      'npm run sync',
+      'npm test',
+    ])
   })
 
   it('keeps the current host-built native acceptance separate from container inputs', () => {
