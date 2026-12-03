@@ -7,6 +7,7 @@ import static org.junit.Assert.fail;
 import android.content.Context;
 import android.net.Uri;
 import android.os.SystemClock;
+import android.view.KeyEvent;
 import android.webkit.WebView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -109,9 +110,9 @@ public class CompactSearchWebViewTest {
                 evaluate(app, "!document.querySelector('[data-testid=\"workbench-shell\"]').classList.contains('layout-desktop')").equals("true"));
             assertFalse("Search sheet unexpectedly rendered at startup", sheetIsOpen(app));
 
-            evaluate(app, "window.dispatchEvent(new KeyboardEvent('keydown', {key:'F', ctrlKey:true, shiftKey:true, bubbles:true, cancelable:true}))");
+            dispatchSearchShortcut(app);
             awaitSearchSheet(app);
-            assertTrue("Opening Search with Ctrl+Shift+F must focus its query input", searchInputIsFocused(app));
+            awaitFocus(app, "Opening Search with Ctrl+Shift+F must focus its query input");
 
             evaluate(app, "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true, cancelable:true}))");
             awaitClosed(app);
@@ -122,7 +123,7 @@ public class CompactSearchWebViewTest {
             await(app, "Boolean(document.querySelector('[data-command=\"view.showSearch\"]'))", "Search command is missing from the palette");
             evaluate(app, "document.querySelector('[data-command=\"view.showSearch\"]').click()");
             awaitSearchSheet(app);
-            assertTrue("Opening Search through the button and palette must focus its query input", searchInputIsFocused(app));
+            awaitFocus(app, "Opening Search through the button and palette must focus its query input");
 
             app.onActivity(activity -> activity.getOnBackPressedDispatcher().onBackPressed());
             awaitClosed(app);
@@ -161,6 +162,8 @@ public class CompactSearchWebViewTest {
             + "shell:Boolean(document.querySelector('[data-testid=\"workbench-shell\"]')),"
             + "setup:Boolean(document.querySelector('[data-testid=\"setup-welcome\"]')),"
             + "guideSeen:localStorage.getItem('sandkasten-install-guide-seen'),"
+            + "documentFocus:document.hasFocus(),"
+            + "activeTestId:document.activeElement?.getAttribute?.('data-testid') ?? null,"
             + "console:window.__sandkastenTestConsole ?? [],"
             + "body:(document.body?.innerText ?? '').slice(0,500)"
             + "})");
@@ -176,12 +179,25 @@ public class CompactSearchWebViewTest {
         await(app, "!document.querySelector('[data-testid=\"edge-sheet-panel\"]')", "Compact Search sheet remained open");
     }
 
-    private boolean sheetIsOpen(ActivityScenario<MainActivity> app) throws Exception {
-        return evaluate(app, "Boolean(document.querySelector('[data-testid=\"edge-sheet-panel\"]'))").equals("true");
+    private void awaitFocus(ActivityScenario<MainActivity> app, String failure) throws Exception {
+        await(app, "document.activeElement === document.querySelector('[data-testid=\"workspace-search-input\"]')", failure);
     }
 
-    private boolean searchInputIsFocused(ActivityScenario<MainActivity> app) throws Exception {
-        return evaluate(app, "document.activeElement === document.querySelector('[data-testid=\"workspace-search-input\"]')").equals("true");
+    private void dispatchSearchShortcut(ActivityScenario<MainActivity> app) {
+        app.onActivity(activity -> {
+            WebView webView = activity.getBridge().getWebView();
+            webView.requestFocus();
+            webView.requestFocusFromTouch();
+            long now = SystemClock.uptimeMillis();
+            int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON
+                | KeyEvent.META_SHIFT_ON | KeyEvent.META_SHIFT_LEFT_ON;
+            webView.dispatchKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_F, 0, meta));
+            webView.dispatchKeyEvent(new KeyEvent(now, now + 1, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_F, 0, meta));
+        });
+    }
+
+    private boolean sheetIsOpen(ActivityScenario<MainActivity> app) throws Exception {
+        return evaluate(app, "Boolean(document.querySelector('[data-testid=\"edge-sheet-panel\"]'))").equals("true");
     }
 
     private static final class TestAssetServer implements Closeable {
