@@ -54,7 +54,7 @@ public class CompactSearchWebViewTest {
         window.addEventListener('error', event => recordTestConsole('error', [event.message]));
         window.addEventListener('unhandledrejection', event => recordTestConsole('error', [event.reason]));
         localStorage.setItem('sandkasten-install-guide-seen', 'true');
-        window.sandkastenDesktop = {
+        const fixtureBridge = {
             platform: 'android',
             versions: {},
             workspace: {
@@ -89,6 +89,16 @@ public class CompactSearchWebViewTest {
             },
             onMenuCommand: () => {},
         };
+        try {
+            Object.defineProperty(window, 'sandkastenDesktop', {
+                value: fixtureBridge,
+                configurable: false,
+                writable: false,
+            });
+        } catch {
+            window.sandkastenDesktop = fixtureBridge;
+        }
+        window.__sandkastenFixtureBridge = fixtureBridge;
         </script>
         """;
 
@@ -109,9 +119,13 @@ public class CompactSearchWebViewTest {
             assertTrue("The Android WebView must use a compact WebUI layout",
                 evaluate(app, "!document.querySelector('[data-testid=\"workbench-shell\"]').classList.contains('layout-desktop')").equals("true"));
             assertFalse("Search sheet unexpectedly rendered at startup", sheetIsOpen(app));
+            await(app, "(() => { const bridge = window.sandkastenDesktop; return Boolean(bridge) && typeof bridge.platform === 'string' && Boolean(bridge.versions) && ['openFolder','root','list','read','write','create','createFolder','remove','search','status','stage','commit'].every(method => typeof bridge.workspace?.[method] === 'function') && ['detect','run','stop'].every(method => typeof bridge.runner?.[method] === 'function') && typeof bridge.onMenuCommand === 'function'; })()",
+                "Fixture desktop bridge was rejected by the WebUI");
 
             dispatchSearchShortcut(app);
             awaitSearchSheet(app);
+            await(app, "(() => { const input = document.querySelector('[data-testid=\"workspace-search-input\"]'); return Boolean(input) && !input.disabled && !document.querySelector('[data-testid=\"workspace-search-unavailable\"]'); })()",
+                "Fixture desktop bridge did not enable Search");
             awaitFocus(app, "Opening Search with Ctrl+Shift+F must focus its query input");
 
             evaluate(app, "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true, cancelable:true}))");
@@ -164,6 +178,12 @@ public class CompactSearchWebViewTest {
             + "guideSeen:localStorage.getItem('sandkasten-install-guide-seen'),"
             + "documentFocus:document.hasFocus(),"
             + "activeTestId:document.activeElement?.getAttribute?.('data-testid') ?? null,"
+            + "bridgePresent:Boolean(window.sandkastenDesktop),"
+            + "fixtureBridgePresent:Boolean(window.__sandkastenFixtureBridge),"
+            + "bridgeMatches:window.sandkastenDesktop === window.__sandkastenFixtureBridge,"
+            + "bridgePlatform:window.sandkastenDesktop?.platform ?? null,"
+            + "missingWorkspaceMethods:['openFolder','root','list','read','write','create','createFolder','remove','search','status','stage','commit'].filter(method => typeof window.sandkastenDesktop?.workspace?.[method] !== 'function'),"
+            + "missingRunnerMethods:['detect','run','stop'].filter(method => typeof window.sandkastenDesktop?.runner?.[method] !== 'function'),"
             + "console:window.__sandkastenTestConsole ?? [],"
             + "body:(document.body?.innerText ?? '').slice(0,500)"
             + "})");
