@@ -95,7 +95,7 @@ test('builds locale action selectors only for the supported languages', () => {
   assert.throws(() => setupLocaleActionSelector('fr'), /Unsupported smoke locale: fr/);
 });
 
-test('defines and scopes the keyboard shortcut browser smoke to desktop and mobile', () => {
+test('defines and scopes the keyboard shortcut browser smoke to desktop, tablet, and mobile', () => {
   assert.deepEqual(KEYBOARD_SHORTCUTS_SMOKE.openChord, ['Control+K', 'Control+S']);
   assert.equal(KEYBOARD_SHORTCUTS_SMOKE.dialog, '[data-testid="edge-sheet-panel"][role="dialog"]');
   assert.equal(KEYBOARD_SHORTCUTS_SMOKE.reference, '[data-testid="keyboard-shortcuts"]');
@@ -116,7 +116,7 @@ test('defines and scopes the keyboard shortcut browser smoke to desktop and mobi
   ]);
   assert.equal(keyboardShortcutViewportIsChecked(1440), true);
   assert.equal(keyboardShortcutViewportIsChecked(390), true);
-  assert.equal(keyboardShortcutViewportIsChecked(1024), false);
+  assert.equal(keyboardShortcutViewportIsChecked(1024), true);
 });
 
 test('builds exact shortcut row selectors and rejects malformed command ids', () => {

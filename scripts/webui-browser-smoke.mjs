@@ -19,7 +19,7 @@ const screenshotDirectory = path.resolve(
 );
 const distributionFiles = ['app.js', 'config.js', 'index.html', 'styles.css'];
 const SETTINGS_CHECK_VIEWPORT_WIDTHS = new Set([1440, 390]);
-const KEYBOARD_SHORTCUTS_CHECK_VIEWPORT_WIDTHS = new Set([1440, 390]);
+const KEYBOARD_SHORTCUTS_CHECK_VIEWPORT_WIDTHS = new Set([1440, 1024, 390]);
 
 export const KEYBOARD_SHORTCUTS_SMOKE = Object.freeze({
   openChord: Object.freeze(['Control+K', 'Control+S']),
@@ -885,7 +885,7 @@ async function main() {
     assert.deepEqual(settingsChecks.map((result) => result.width), [1440, 390], 'expected settings coverage at desktop and mobile widths');
     log('checked settings at ' + settingsChecks.map((result) => `${result.width}x${result.height}`).join(' and ') + ' (open, render, search filter, theme change, back); screenshots: ' + settingsChecks.map((result) => path.basename(result.screenshotPath)).join(', '));
     const keyboardShortcutsChecks = results.map((result) => result.keyboardShortcutsCheck).filter(Boolean);
-    assert.deepEqual(keyboardShortcutsChecks.map((result) => result.width), [1440, 390], 'expected keyboard shortcut coverage at desktop and mobile widths');
+    assert.deepEqual(keyboardShortcutsChecks.map((result) => result.width), [1440, 1024, 390], 'expected keyboard shortcut coverage at desktop, tablet, and mobile widths');
     log('checked keyboard shortcuts at ' + keyboardShortcutsChecks.map((result) => result.width + 'px').join(' and ') + ' (open, sections, core commands, focus trap, Escape, overflow, console); screenshots: ' + keyboardShortcutsChecks.map((result) => path.basename(result.screenshot.filePath)).join(', '));
     const screenshots = await readdir(screenshotDirectory);
     const expectedScreenshotCount = VIEWPORTS.length * 2 + settingsChecks.length + keyboardShortcutsChecks.length + offlineResults.length;
