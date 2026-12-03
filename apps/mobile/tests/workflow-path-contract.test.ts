@@ -22,6 +22,29 @@ function triggerPaths(event: 'push' | 'pull_request') {
   return pathList!.split(',').map((entry) => entry.trim().replace(/^['"]|['"]$/g, ''))
 }
 
+type WorkflowRunStep = { name: string; commands: string }
+
+function runSteps(source: string): WorkflowRunStep[] {
+  const lines = source.split('\n')
+  const steps: WorkflowRunStep[] = []
+  for (let start = 0; start < lines.length; start += 1) {
+    if (!/^      - /.test(lines[start]!)) continue
+    let end = start + 1
+    while (
+      end < lines.length
+      && !/^      - /.test(lines[end]!)
+      && !/^  [A-Za-z_]/.test(lines[end]!)
+    ) end += 1
+    const block = lines.slice(start, end).join('\n')
+    const name = block.match(/^      - name: (.+)$/m)?.[1]
+    const commands = block.match(/^        run: \|\n((?:          .*\n?)+)/m)?.[1]
+      ?? block.match(/^      - run: \|\n((?:          .*\n?)+)/m)?.[1]
+    if (commands) steps.push({ name: name ?? '<unnamed run step>', commands })
+    start = end - 1
+  }
+  return steps
+}
+
 const expectedPaths = [
   'apps/mobile/**',
   'schnittstelle/**',
@@ -41,15 +64,44 @@ describe('mobile workflow contract', () => {
     expect(triggerPaths('push')).toEqual(expectedPaths)
   })
 
-  it('preserves nonzero backend test status through tee pipelines', () => {
-    const backendStep = workflow.match(
-      /      - name: Verify backend cancellation and output persistence\n([\s\S]*?)(?=\n      - name:)/,
-    )?.[1]
-    expect(backendStep, 'mobile workflow must define the backend verification step').toBeDefined()
-    expect(backendStep).toContain('set -euo pipefail')
-    expect(backendStep).toMatch(
+  it('guards every run step that can hide a pipe or process-substitution failure', () => {
+    expect(workflow).toMatch(/^defaults:\n  run:\n    shell: bash --noprofile --norc -euo pipefail \{0\}$/m)
+    expect(workflow, 'run steps must not bypass the guarded workflow shell').not.toMatch(/^        shell:/m)
+    expect(workflow, 'the emulator action must retain its script input').toContain(
+      'script: timeout --signal=TERM --kill-after=20s 12m bash .github/scripts/mobile-native-acceptance.sh',
+    )
+
+    const guardedSteps = runSteps(workflow).filter((step) =>
+      /\|\s*[^\n|]*\btee\b|>\s*>\s*\(/.test(step.commands),
+    )
+    expect(guardedSteps.map((step) => step.name)).toEqual([
+      'Build the real API and Rust sandbox runner',
+      'Verify backend cancellation and output persistence',
+      'Enable KVM for the test emulator',
+    ])
+
+    for (const step of guardedSteps) {
+      expect(
+        step.commands.split('\n')[0]?.trim(),
+        `${step.name} must enable pipefail before its first command`,
+      ).toBe('set -euo pipefail')
+    }
+    expect(guardedSteps[1]?.commands).toMatch(
       /^          rustup run stable cargo test .* 2>&1 \| tee \.sandkasten\/mobile-ci\/evidence\/runner-tests\.log$/m,
     )
+  })
+
+  it('rechecks background processes after the native acceptance assertions', () => {
+    const assertionsEnd = nativeAcceptance.lastIndexOf('verified-api-jobs.json')
+    const finalHealthCheck = nativeAcceptance.lastIndexOf('assert_background_processes_alive')
+    expect(assertionsEnd).toBeGreaterThanOrEqual(0)
+    expect(finalHealthCheck).toBeGreaterThan(assertionsEnd)
+    expect(nativeAcceptance.trimEnd().endsWith('assert_background_processes_alive')).toBe(true)
+    expect(nativeAcceptance).toContain('kill -0 "$api_pid"')
+    expect(nativeAcceptance).toContain('sudo -n kill -0 "$runner_pid"')
+    expect(nativeAcceptance).toContain('background-health.txt')
+    expect(nativeAcceptance).toContain('cat "$evidence/api.log"')
+    expect(nativeAcceptance).toContain('cat "$evidence/runner.log"')
   })
 
   it('syncs Capacitor assets before running Vitest', () => {

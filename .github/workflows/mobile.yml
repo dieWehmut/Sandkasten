@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
 concurrency:
   group: mobile-${{ github.ref }}
   cancel-in-progress: true
@@ -135,6 +139,7 @@ jobs:
       - name: Build the real API and Rust sandbox runner
         timeout-minutes: 12
         run: |
+          set -euo pipefail
           mkdir -p .sandkasten/mobile-ci/evidence
           (cd schnittstelle && go build -trimpath -o ../.sandkasten/mobile-ci/sandkasten-api ./cmd/sandkasten-api) 2>&1 | tee .sandkasten/mobile-ci/evidence/api-build.log
           rustup toolchain install stable --profile minimal
@@ -161,6 +166,7 @@ jobs:
           LAEUFER_STORE_TEST_DATABASE_URL="$DATABASE_URL" rustup run stable cargo test --locked --manifest-path laeufer/Cargo.toml -p laeufer-store --test cancellation_races -- --ignored --nocapture 2>&1 | tee .sandkasten/mobile-ci/evidence/cancellation-race-postgres.log
       - name: Enable KVM for the test emulator
         run: |
+          set -euo pipefail
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
