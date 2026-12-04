@@ -103,10 +103,8 @@ async fn main() -> Result<()> {
                 break;
             }
             joined = running.join_next() => {
-                if let Some(joined) = joined {
-                    if let Err(error) = joined {
-                        eprintln!("job task failed: {error}");
-                    }
+                if let Some(Err(error)) = joined {
+                    eprintln!("job task failed: {error}");
                 }
             }
             _ = wait_for_queue_notification(&mut queue_notifications), if running.len() < max_concurrent_jobs => {}
