@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"io"
 	"io/fs"
 	"net/http"
 	"path"
@@ -146,7 +147,16 @@ func (s *Server) handleRunWithLanguage(w http.ResponseWriter, r *http.Request, p
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 512*1024))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&req); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeHTTPError(w, http.StatusRequestEntityTooLarge, "request_too_large", "request body exceeds 512 KiB")
+			return
+		}
 		writeHTTPError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	if decoder.Decode(&struct{}{}) != io.EOF {
+		writeHTTPError(w, http.StatusBadRequest, "invalid_json", "request body must contain a single JSON object")
 		return
 	}
 
@@ -310,7 +320,7 @@ func (s *Server) writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, jobs.ErrResourceExhausted):
 		writeHTTPError(w, http.StatusServiceUnavailable, "resource_exhausted", err.Error())
 	default:
-		writeHTTPError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		writeHTTPError(w, http.StatusInternalServerError, "internal_error", "internal server error")
 	}
 }
 

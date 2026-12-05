@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -23,6 +24,7 @@ type fakeService struct {
 	job       *pb.Job
 	submitErr error
 	cancelErr error
+	jobErr    error
 }
 
 func (f *fakeService) SubmitGoProject(ctx context.Context, req *pb.SubmitGoProjectRequest) (*pb.SubmitGoProjectResponse, error) {
@@ -34,6 +36,9 @@ func (f *fakeService) SubmitGoProject(ctx context.Context, req *pb.SubmitGoProje
 }
 
 func (f *fakeService) GetJob(ctx context.Context, req *pb.GetJobRequest) (*pb.Job, error) {
+	if f.jobErr != nil {
+		return nil, f.jobErr
+	}
 	if f.job != nil {
 		return f.job, nil
 	}
@@ -837,5 +842,62 @@ func TestCancelJobMapsServiceErrors(t *testing.T) {
 
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestRunRejectsOversizedRequestBody(t *testing.T) {
+	service := &fakeService{}
+	rec := httptest.NewRecorder()
+	body := `{"source":"` + strings.Repeat("x", 512*1024) + `"}`
+
+	New(service, "", nil).Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/go/run", strings.NewReader(body)))
+
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, want %d, body = %s", rec.Code, http.StatusRequestEntityTooLarge, rec.Body.String())
+	}
+	if service.submitted != nil {
+		t.Fatal("oversized request was submitted")
+	}
+	var response errorResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.Error != "request_too_large" {
+		t.Fatalf("error response = %+v", response)
+	}
+}
+
+func TestRunRejectsTrailingJSON(t *testing.T) {
+	for _, body := range []string{`{"source":"package main"} {}`, `{"source":"package main"} trailing`} {
+		service := &fakeService{}
+		rec := httptest.NewRecorder()
+
+		New(service, "", nil).Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/go/run", strings.NewReader(body)))
+
+		if rec.Code != http.StatusBadRequest || service.submitted != nil {
+			t.Fatalf("status = %d, submitted = %v, body = %s", rec.Code, service.submitted != nil, rec.Body.String())
+		}
+	}
+}
+
+func TestGetJobRedactsInternalErrors(t *testing.T) {
+	const sensitiveDetail = "pq: connection failed at 10.0.0.12:5432"
+	service := &fakeService{jobErr: errors.New(sensitiveDetail)}
+	rec := httptest.NewRecorder()
+
+	New(service, "", nil).Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/jobs/job-1", nil))
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+	}
+	if strings.Contains(rec.Body.String(), sensitiveDetail) {
+		t.Fatalf("response leaked sensitive detail: %s", rec.Body.String())
+	}
+	var response errorResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.Error != "internal_error" || response.Message != "internal server error" {
+		t.Fatalf("response = %+v", response)
 	}
 }

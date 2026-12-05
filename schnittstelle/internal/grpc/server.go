@@ -87,6 +87,12 @@ func grpcError(err error) error {
 		return nil
 	}
 	switch {
+	case errors.Is(err, context.Canceled):
+		return status.Error(codes.Canceled, "request canceled")
+	case errors.Is(err, context.DeadlineExceeded):
+		return status.Error(codes.DeadlineExceeded, err.Error())
+	case status.Code(err) != codes.Unknown:
+		return err
 	case errors.Is(err, jobs.ErrInvalidArgument):
 		return status.Error(codes.InvalidArgument, err.Error())
 	case errors.Is(err, jobs.ErrNotFound):
@@ -94,6 +100,6 @@ func grpcError(err error) error {
 	case errors.Is(err, jobs.ErrResourceExhausted):
 		return status.Error(codes.ResourceExhausted, err.Error())
 	default:
-		return status.Error(codes.Internal, err.Error())
+		return status.Error(codes.Internal, "internal server error")
 	}
 }

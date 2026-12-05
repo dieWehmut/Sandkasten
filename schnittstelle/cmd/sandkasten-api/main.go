@@ -71,10 +71,7 @@ func run() error {
 		},
 	)
 
-	grpcServer := grpc.NewServer(
-		grpc.UnaryInterceptor(auth.UnaryInterceptor(cfg.AuthToken)),
-		grpc.StreamInterceptor(auth.StreamInterceptor(cfg.AuthToken)),
-	)
+	grpcServer := newGRPCServer(cfg.AuthToken)
 	api.Register(grpcServer, service)
 
 	lis, err := net.Listen("tcp", cfg.GRPCListenAddr)
@@ -113,4 +110,13 @@ func run() error {
 		}
 		return err
 	}
+}
+
+func newGRPCServer(authToken string) *grpc.Server {
+	return grpc.NewServer(
+		grpc.UnaryInterceptor(auth.UnaryInterceptor(authToken)),
+		grpc.StreamInterceptor(auth.StreamInterceptor(authToken)),
+		grpc.MaxRecvMsgSize(64*1024*1024+1024*1024),
+		grpc.MaxSendMsgSize(32*1024*1024),
+	)
 }
