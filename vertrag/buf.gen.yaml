@@ -11,5 +11,7 @@ plugins:
       - require_unimplemented_servers=false
   - remote: buf.build/community/neoeinstein-prost:v0.5.0
     out: ../laeufer/crates/laeufer-core/src/pb
+    opt:
+      - flat_output_dir
   - remote: buf.build/community/neoeinstein-tonic:v0.4.1
     out: ../laeufer/crates/laeufer-core/src/pb
