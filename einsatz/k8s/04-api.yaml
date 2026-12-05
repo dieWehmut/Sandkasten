@@ -41,13 +41,20 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: api
-          image: ghcr.io/diewehmut/sandkasten-api:dev
-          imagePullPolicy: IfNotPresent
+          image: ghcr.io/diewehmut/sandkasten-api:v0.0.0
+          imagePullPolicy: Always
           ports:
             - name: grpc
               containerPort: 50051
             - name: http
               containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 12
           envFrom:
             - configMapRef:
                 name: sandkasten-config
@@ -63,15 +70,19 @@ spec:
                   name: sandkasten-secret
                   key: SANDKASTEN_API_TOKEN
           readinessProbe:
-            tcpSocket:
-              port: grpc
-            initialDelaySeconds: 5
+            httpGet:
+              path: /healthz
+              port: http
             periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
           livenessProbe:
-            tcpSocket:
-              port: grpc
-            initialDelaySeconds: 15
+            httpGet:
+              path: /healthz
+              port: http
             periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 6
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

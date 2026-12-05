@@ -28,8 +28,8 @@ spec:
           effect: NoSchedule
       containers:
         - name: laeufer
-          image: ghcr.io/diewehmut/sandkasten-laeufer:dev
-          imagePullPolicy: IfNotPresent
+          image: ghcr.io/diewehmut/sandkasten-laeufer:v0.0.0
+          imagePullPolicy: Always
           envFrom:
             - configMapRef:
                 name: sandkasten-config
@@ -43,6 +43,24 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: spec.nodeName
+          startupProbe:
+            exec:
+              command: ["/usr/bin/pg_isready", "-d", "$(DATABASE_URL)", "-t", "3"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 12
+          readinessProbe:
+            exec:
+              command: ["/usr/bin/pg_isready", "-d", "$(DATABASE_URL)", "-t", "3"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: ["/usr/bin/pg_isready", "-d", "$(DATABASE_URL)", "-t", "3"]
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
           securityContext:
             privileged: true
             readOnlyRootFilesystem: false

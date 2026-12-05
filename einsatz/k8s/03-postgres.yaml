@@ -36,7 +36,7 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: postgres:16
+          image: postgres:16.11
           imagePullPolicy: IfNotPresent
           ports:
             - name: postgres
@@ -61,14 +61,18 @@ spec:
                   key: POSTGRES_PASSWORD
           readinessProbe:
             exec:
-              command:
-                - pg_isready
-                - -U
-                - sandkasten
-                - -d
-                - sandkasten
+              command: ["/usr/bin/pg_isready", "-U", "$(POSTGRES_USER)", "-d", "$(POSTGRES_DB)", "-t", "3"]
             initialDelaySeconds: 5
             periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          livenessProbe:
+            exec:
+              command: ["/usr/bin/pg_isready", "-U", "$(POSTGRES_USER)", "-d", "$(POSTGRES_DB)", "-t", "3"]
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 6
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
