@@ -226,11 +226,16 @@ const KNOWN_JOB_STATUSES = new Set([
   'JOB_STATUS_SYSTEM_ERROR',
 ]);
 
+const DEFAULT_RUNTIMES = [
+  { language: 'python', version: '3.13', image: 'python:3.13', status: 'ready', compile_phase: { enabled: false }, run_phase: { enabled: true } },
+];
+
 export async function createMockAppServer({
   distDir,
   jobSequence = ['JOB_STATUS_RUNNING', 'JOB_STATUS_SUCCEEDED'],
   jobPollDelayMs = 0,
   runtimeConfig = 'same-origin',
+  runtimes = DEFAULT_RUNTIMES,
 } = {}) {
   if (!distDir) throw new Error('distDir is required');
   if (runtimeConfig !== 'same-origin' && runtimeConfig !== 'offline') {
@@ -251,9 +256,7 @@ export async function createMockAppServer({
       return;
     }
     if (requestUrl.pathname === '/v1/runtimes') {
-      json(response, 200, {
-        runtimes: [{ language: 'python', version: '3.13', image: 'python:3.13', status: 'ready', compile_phase: { enabled: false }, run_phase: { enabled: true } }],
-      });
+      json(response, 200, { runtimes });
       return;
     }
     const runMatch = requestUrl.pathname.match(/^\/v1\/([^/]+)\/run$/);

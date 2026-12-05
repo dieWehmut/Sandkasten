@@ -112,6 +112,50 @@ describe('App setup and locale integration', () => {
     }
   });
 
+  test('persists, reloads, and clears a configured endpoint', async () => {
+    window.localStorage.setItem(SETUP_WELCOME_STORAGE_KEY, 'true');
+    window.localStorage.removeItem(API_ENDPOINT_STORAGE_KEY);
+    globalThis.SANDKASTEN_CONFIG = { apiBaseUrl: '' };
+    api.loadRuntimes.mockResolvedValue([
+      { language: 'python', version: '3.13', status: 'ready' },
+      { language: 'rust', version: '1.93', status: 'ready' },
+    ]);
+    let wrapper = mount(App, { attachTo: document.body });
+    try {
+      expect(wrapper.get('[data-testid="runtime-mode-notice"]').text()).toContain('Editor-only static mode');
+      await wrapper.get('[data-action="configure-api-endpoint"]').trigger('click');
+      await wrapper.get('[data-testid="api-endpoint-input"]').setValue(' https://run.example.com/ ');
+      await wrapper.get('[data-testid="api-endpoint-form"]').trigger('submit');
+      await flushPromises();
+      expect(window.localStorage.getItem(API_ENDPOINT_STORAGE_KEY)).toBe('https://run.example.com');
+      expect(wrapper.find('[data-testid="api-endpoint-dialog"]').exists()).toBe(false);
+      expect(api.loadRuntimes).toHaveBeenCalledOnce();
+      expect(wrapper.get('[role="combobox"][aria-label="Runtime"]').text()).toContain('python 3.13');
+    } finally {
+      wrapper.unmount();
+    }
+
+    wrapper = mount(App, { attachTo: document.body });
+    try {
+      await flushPromises();
+      expect(wrapper.get('[role="combobox"][aria-label="Runtime"]').text()).toContain('python 3.13');
+      await wrapper.get('[role="combobox"][aria-label="Runtime"]').trigger('click');
+      await wrapper.get('[role="option"][data-value="rust"]').trigger('click');
+      expect(wrapper.get('[role="combobox"][aria-label="Runtime"]').text()).toContain('rust 1.93');
+
+      await wrapper.get('[data-action="open-settings"]').trigger('click');
+      await wrapper.get('[data-section="connection"]').trigger('click');
+      await wrapper.get('[data-action="open-api-endpoint"]').trigger('click');
+      await wrapper.get('[data-testid="api-endpoint-input"]').setValue('');
+      await wrapper.get('[data-testid="api-endpoint-form"]').trigger('submit');
+      await flushPromises();
+      expect(window.localStorage.getItem(API_ENDPOINT_STORAGE_KEY)).toBeNull();
+      expect(wrapper.get('[data-testid="runtime-mode-notice"]').text()).toContain('Editor-only static mode');
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   test('releases the desktop viewport lock for first-visit and reopened setup', async () => {
     const previousWidth = window.innerWidth;
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 });
