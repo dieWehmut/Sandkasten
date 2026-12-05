@@ -52,17 +52,26 @@ jobs:
       - name: Build APK and instrumented tests, run lint
         working-directory: apps/mobile/android
         run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease
+      - name: Record APK identities
+        working-directory: apps/mobile/android/app/build/outputs/apk
+        run: |
+          (cd debug && sha256sum app-debug.apk > app-debug.apk.sha256)
+          (cd androidTest/debug && sha256sum app-debug-androidTest.apk > app-debug-androidTest.apk.sha256)
       - name: Upload debug installation package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sandkasten-android-debug
-          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk.sha256
           if-no-files-found: error
       - name: Upload instrumented test package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sandkasten-android-tests
-          path: apps/mobile/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          path: |
+            apps/mobile/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            apps/mobile/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk.sha256
           if-no-files-found: error
       - name: Upload Android lint reports
         if: always()

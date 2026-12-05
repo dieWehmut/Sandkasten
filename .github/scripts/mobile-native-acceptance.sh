@@ -35,8 +35,14 @@ assert_background_processes_alive() {
   return "$failures"
 }
 
-if [[ "${MOBILE_NATIVE_PROCESS_HEALTH_TEST_ONLY:-0}" == 1 ]]; then
-  # Unit-test boundary for the process-liveness helper.
+verify_downloaded_apks() {
+  (cd "$apk_dir" && sha256sum --check app-debug.apk.sha256 app-debug-androidTest.apk.sha256) |
+    tee "$evidence/apk-identity.txt"
+}
+
+if [[ "${MOBILE_NATIVE_PROCESS_HEALTH_TEST_ONLY:-0}" == 1 ||
+      "${MOBILE_NATIVE_APK_IDENTITY_TEST_ONLY:-0}" == 1 ]]; then
+  # Unit-test boundary for process liveness and downloaded artifact identity.
   return 0 2>/dev/null || exit 0
 fi
 
@@ -85,6 +91,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$task_root/speicher/schema.sql" >"$evidence/database-schema.log" 2>&1
+verify_downloaded_apks
 sha256sum "$apk_dir/app-debug.apk" "$apk_dir/app-debug-androidTest.apk" >"$evidence/apk-sha256.txt"
 git -C "$task_root" rev-parse HEAD >"$evidence/source-commit.txt"
 adb -s "$MOBILE_E2E_DEVICE" shell getprop ro.build.version.sdk >"$evidence/android-api.txt"
