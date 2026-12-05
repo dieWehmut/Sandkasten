@@ -11,6 +11,7 @@ const repositoryRoot = resolve(webuiDirectory, '..', '..');
 const distributionDirectory = resolve(webuiDirectory, 'dist');
 const expectedFiles = ['app.js', 'config.js', 'index.html', 'styles.css'];
 const expectedTrackedFiles = expectedFiles.map((fileName) => `apps/web/dist/${fileName}`);
+const offlineBoundary = 'does not cache application files for offline startup or reloads';
 const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 function run(command, args, cwd) {
@@ -39,6 +40,11 @@ function assertRegularFile(fileName) {
   assert.equal(existsSync(filePath), true, `${fileName} must exist`);
   assert.equal(lstatSync(filePath).isFile(), true, `${fileName} must be a regular file`);
 }
+
+test('static-mode documentation distinguishes local editing from offline delivery', () => {
+  const readme = readFileSync(resolve(webuiDirectory, 'README.md'), 'utf8');
+  assert.ok(readme.includes(offlineBoundary));
+});
 
 test('a clean production build emits exactly four regular runtime files', { timeout: 120_000 }, () => {
   if (process.env.SANDKASTEN_BUILD_ALREADY_RUN !== '1') {

@@ -81,7 +81,8 @@ check_repository_contract() {
     'apps/web/dist' \
     'globalThis.SANDKASTEN_CONFIG ??=' \
     'globalThis.SANDKASTEN_CONFIG =' \
-    'SANDKASTEN_API_BASE_URL'; do
+    'SANDKASTEN_API_BASE_URL' \
+    'does not cache application files for offline startup or reloads'; do
     grep -Fq "$required_text" "$readme" || {
       fail "apps/web/README.md must document: $required_text"
       return 1
