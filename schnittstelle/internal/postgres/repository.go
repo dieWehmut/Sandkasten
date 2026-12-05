@@ -206,8 +206,16 @@ func (r *Repository) GetJob(ctx context.Context, jobID string) (*pb.Job, error) 
 }
 
 func (r *Repository) CancelJob(ctx context.Context, jobID string) (*pb.CancelJobResponse, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
+
 	var statusText string
-	err := r.db.QueryRowContext(ctx, `
+	err = tx.QueryRowContext(ctx, `
 		UPDATE jobs
 		SET status = 'CANCELED'::job_status,
 			error_message = CASE WHEN error_message = '' THEN 'canceled by client' ELSE error_message END,
@@ -242,7 +250,10 @@ func (r *Repository) CancelJob(ctx context.Context, jobID string) (*pb.CancelJob
 	if err != nil {
 		return nil, err
 	}
-	if err := r.insertEvent(ctx, jobID, statusText, "job canceled by client"); err != nil {
+	if err := r.insertEventTx(ctx, tx, jobID, statusText, "job canceled by client"); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return &pb.CancelJobResponse{JobId: jobID, Status: statusFromDB(statusText)}, nil

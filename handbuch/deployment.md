@@ -185,7 +185,7 @@ kubectl taint node <node> sandkasten.dev/runner=true:NoSchedule
 kubectl apply -k einsatz/k8s
 ```
 
-6. The `sandkasten-migrate` Job loads `speicher/schema.sql` through a generated ConfigMap. Re-run or recreate that Job after schema changes.
+6. The `sandkasten-migrate` Job loads `speicher/schema.sql` through a generated ConfigMap. The bootstrap runs in one transaction with an advisory lock. A completed v1 Job cannot be replayed against the same database because its schema objects already exist. Start from an empty database, or restore and separately apply versioned migrations after taking a backup. See [Database operations](database-operations.md).
 
 ## Kubernetes Components
 

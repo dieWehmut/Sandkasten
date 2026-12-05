@@ -33,7 +33,9 @@ spec:
               until pg_isready -d "$DATABASE_URL"; do
                 sleep 2
               done
-              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f /schema/schema.sql
+              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 \
+                -c 'SELECT pg_advisory_xact_lock(7642613762743426388)' \
+                -f /schema/schema.sql
           volumeMounts:
             - name: schema
               mountPath: /schema

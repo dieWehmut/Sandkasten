@@ -6,6 +6,7 @@ suites=(
   installer.sh
   installer-bootstrap.sh
   installer-readme.sh
+  deploy-database-bootstrap.sh
   deploy-service-health.sh
   script-layout.sh
   webui-install.sh
