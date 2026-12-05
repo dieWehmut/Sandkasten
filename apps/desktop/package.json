@@ -14,6 +14,7 @@
     "verify": "node scripts/verify.mjs",
     "smoke": "node scripts/smoke.mjs",
     "e2e": "node scripts/e2e-ide.mjs",
+    "e2e:flows": "node scripts/e2e-flows.mjs",
     "e2e:refinement": "node scripts/e2e-refinement.mjs",
     "package:dir": "electron-builder --dir --config electron-builder.config.mjs",
     "package:win": "electron-builder --win --config electron-builder.config.mjs",
