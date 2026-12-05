@@ -80,6 +80,6 @@ export default {
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
     shortcutName: 'Sandkasten',
-    artifactName: 'Sandkasten-${version}-Setup.${ext}',
+    artifactName: 'Sandkasten-${version}-${arch}-Setup.${ext}',
   },
 };

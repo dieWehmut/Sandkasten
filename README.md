@@ -191,7 +191,8 @@ cd apps/web && npm ci && npm run build && cd ../desktop && npm install && npm st
 桌面端沿用同一 `config.js` 运行时配置,外部链接交给系统浏览器,且不会读取或保存任何
 API 凭据。工作区路径全部限制在已打开的文件夹内。打包(未签名)使用 `npm run package:dir`
 (解包目录)或 `npm run package:win`(x64 + arm64 的 NSIS 安装程序,含桌面与开始菜单快捷方式),
-产物位于 `tmp/desktop-dist`。发布前先运行 `npm run verify:installer` 校验安装程序载荷完整,再用
+产物位于 `tmp/desktop-dist`,文件名分别包含 `x64` 和 `arm64` 架构标识。发布前先运行
+`npm run verify:installer` 校验两个安装程序载荷完整,再用
 `npm run release:desktop` 上传到 GitHub Release(`GH_TOKEN`/`GITHUB_TOKEN` 需要 `repo`
 权限)。端到端校验 `npm run e2e` 会真实启动应用:打开临时工作区、编辑保存、本地运行并截图。
 详见 `apps/desktop/README.md`。

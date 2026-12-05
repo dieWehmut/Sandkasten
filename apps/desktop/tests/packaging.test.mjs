@@ -15,7 +15,7 @@ test('the installer creates desktop and start menu shortcuts', () => {
   assert.equal(config.nsis.oneClick, false);
   assert.equal(config.nsis.perMachine, false);
   assert.equal(config.nsis.allowToChangeInstallationDirectory, true);
-  assert.equal(config.nsis.artifactName, 'Sandkasten-${version}-Setup.${ext}');
+  assert.equal(config.nsis.artifactName, 'Sandkasten-${version}-${arch}-Setup.${ext}');
 });
 
 test('pins a 7-Zip filter the bundled NSIS plugin can decompress', () => {
