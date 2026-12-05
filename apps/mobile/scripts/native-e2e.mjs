@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { assertNoUnexpectedPageErrors, collectPageErrors } from '../../desktop/scripts/e2e-console-errors.mjs';
 import { attachAndroidWebView } from './android-webview.mjs';
 
 const serial = process.env.MOBILE_E2E_DEVICE ?? execFileSync('adb', ['devices'], { encoding: 'utf8' }).match(/^(emulator-\d+)\s+device$/m)?.[1];
@@ -31,7 +32,7 @@ async function attach() {
     if (error.diagnostics) results.attachments.push(error.diagnostics);
     throw error;
   }
-  page.on('pageerror', error => errors.push(error.message));
+  errors.push(...collectPageErrors(page));
   await page.waitForSelector('nav[aria-label="主导航"]');
   await until(() => page.evaluate(() => !document.querySelector('.launch-screen')), 'launch presentation');
   await until(() => page.evaluate(() => document.documentElement.dataset.appearanceReady === 'true'), 'native theme restored');
@@ -173,7 +174,7 @@ try {
   await until(() => python.locator('.source-output').allTextContents().then(items => items.join('').includes('before stop')), 'output restored from real API');
   await screenshot('restored-after-force-stop', python);
   results.checks.push({ name: 'Keystore, panel, theme, column and output restoration', status: 'passed' });
-  assert.deepEqual(errors, [], 'WebView page errors');
+  assertNoUnexpectedPageErrors(errors, { context: 'native E2E WebView' });
   results.passed = true;
   console.log(`Native E2E passed: ${results.checks.length} checks; ${results.screenshots.length} screenshots; ${output}`);
 } catch (error) {
