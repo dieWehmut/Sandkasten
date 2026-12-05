@@ -18,6 +18,7 @@ node apps/cli/bin/sandkasten.mjs job <jobId> --api http://127.0.0.1:8080
 
 Options:
 
+- `-v`, `--version`: print the CLI package version.
 - `--language <lang>`: runtime name or alias for `run`.
 - `--entrypoint <path>`: override the language entrypoint.
 - `--poll-interval <ms>`: polling interval, default `1000`.

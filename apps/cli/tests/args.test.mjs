@@ -25,6 +25,12 @@ test('parses runtimes and job commands', () => {
   assert.equal(job.jobId, 'abc-123');
 });
 
+test('parses version aliases and rejects trailing arguments', () => {
+  assert.equal(parseArgs(['--version']).command, '--version');
+  assert.equal(parseArgs(['-v']).command, '-v');
+  assert.throws(() => parseArgs(['--version', 'extra']), /does not accept arguments/i);
+});
+
 test('requires a file for run and a job id for job', () => {
   assert.throws(() => parseArgs(['run']), /usage/i);
   assert.throws(() => parseArgs(['job']), /usage/i);
@@ -50,7 +56,7 @@ test('rejects unknown commands, flags, and missing values', () => {
 
 test('usage names every supported command', () => {
   const text = usage();
-  for (const fragment of ['run', 'runtimes', 'job', '--language', '--api', '--token', '--json']) {
+  for (const fragment of ['run', 'runtimes', 'job', '--language', '--api', '--token', '--json', '--version']) {
     assert.ok(text.includes(fragment), `usage must mention ${fragment}`);
   }
 });

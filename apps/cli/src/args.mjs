@@ -25,6 +25,7 @@ export function usage() {
     '  --api <url>             API origin (or SANDKASTEN_API_BASE_URL)',
     '  --token <token>         API bearer token (or SANDKASTEN_API_TOKEN)',
     '  --json                  Emit machine-readable JSON',
+    '  -v, --version           Print the CLI version',
     '  --help                  Show this message',
     '',
     'Exit codes: 0 success, 1 failed job, 2 usage error, 3 API or network error.',
@@ -56,6 +57,11 @@ export function parseArgs(argv, environment = process.env) {
       json: false,
     },
   };
+
+  if (command === '--version' || command === '-v') {
+    if (args.length > 0) throw new UsageError(`${command} does not accept arguments`);
+    return parsed;
+  }
 
   if (command === 'run' || command === 'job') {
     const target = args.shift();

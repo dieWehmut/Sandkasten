@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 const binPath = fileURLToPath(new URL('../bin/sandkasten.mjs', import.meta.url));
+const packagePath = new URL('../package.json', import.meta.url);
 
 function createMockApi({ jobSequence = ['JOB_STATUS_RUNNING', 'JOB_STATUS_SUCCEEDED'] } = {}) {
   const requests = [];
@@ -57,8 +58,8 @@ async function startMockApi(options) {
   return mock;
 }
 
-function runCli(args, environment = {}) {
-  const child = spawn(process.execPath, [binPath, ...args], {
+function runCli(args, environment = {}, executable = binPath) {
+  const child = spawn(process.execPath, [executable, ...args], {
     env: { ...process.env, ...environment },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -80,6 +81,29 @@ test('runtimes prints a table and exits 0', async () => {
     assert.match(result.stdout, /py/);
   } finally {
     mock.server.close();
+  }
+});
+
+test('--version prints the package version and exits 0', async () => {
+  const packageJson = JSON.parse(await readFile(packagePath, 'utf8'));
+  const result = await runCli(['--version']);
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(result.stdout, `${packageJson.version}\n`);
+  assert.equal(result.stderr, '');
+});
+
+test('--version runs through an installed package symlink', async () => {
+  const packageJson = JSON.parse(await readFile(packagePath, 'utf8'));
+  const directory = await mkdtemp(path.join(tmpdir(), 'sandkasten-cli-link-'));
+  const installedBin = path.join(directory, 'sandkasten');
+  try {
+    await symlink(binPath, installedBin);
+    const result = await runCli(['--version'], {}, installedBin);
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(result.stdout, `${packageJson.version}\n`);
+    assert.equal(result.stderr, '');
+  } finally {
+    await rm(directory, { recursive: true, force: true });
   }
 });
 
