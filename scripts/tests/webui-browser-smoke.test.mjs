@@ -348,6 +348,22 @@ test('serves the built app and advances mock jobs to a text-only success result'
   assert.equal(succeeded.stderr, 'browser smoke stderr');
 });
 
+test('serves scenario-specific runtime choices', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'sandkasten-browser-smoke-runtimes-'));
+  const distDir = path.join(root, 'dist');
+  await mkdir(distDir);
+  for (const name of ['index.html', 'app.js', 'styles.css', 'config.js']) {
+    await writeFile(path.join(distDir, name), '');
+  }
+  const app = await createMockAppServer({ distDir, runtimes: [
+    { language: 'python', version: '3.13', status: 'ready' },
+    { language: 'rust', version: '1.93', status: 'ready' },
+  ] });
+  t.after(() => app.close());
+  const { runtimes } = await fetch(`${app.url}v1/runtimes`).then((response) => response.json());
+  assert.deepEqual(runtimes.map((runtime) => runtime.language), ['python', 'rust']);
+});
+
 test('can delay mock job polling for deterministic stop and resume coverage', async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), 'sandkasten-browser-smoke-delay-'));
   const distDir = path.join(root, 'dist');
