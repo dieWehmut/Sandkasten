@@ -52,11 +52,13 @@ jobs:
       - name: Build APK and instrumented tests, run lint
         working-directory: apps/mobile/android
         run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease
+      - name: Verify packaged WebUI assets and APK signature
+        run: npm run test:apk-assets
       - name: Upload debug installation package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sandkasten-android-debug
-          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk*
           if-no-files-found: error
       - name: Upload instrumented test package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
