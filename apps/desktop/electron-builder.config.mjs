@@ -62,9 +62,9 @@ export const LINUX_NODE_MODULE_EXCLUDES = Object.freeze([
 export default {
   appId: 'tech.diesw.sandkasten',
   productName: 'Sandkasten',
-  // Windows packages use the two N-API prebuilds shipped by node-pty. Linux
-  // builds the host binary instead of shipping unrelated platform binaries.
-  npmRebuild: process.platform === 'linux',
+  // Keep host-native rebuilds for Linux and macOS. Windows overrides this for
+  // both native and cross-hosted packaging to retain node-pty's N-API prebuilds.
+  npmRebuild: process.platform !== 'win32',
   asarUnpack: ['node_modules/node-pty/**/*', 'src/terminal-worker.mjs'],
   directories: {
     output: path.join(repositoryRoot, 'tmp', 'desktop-dist'),
@@ -82,6 +82,7 @@ export default {
     },
   ],
   win: {
+    npmRebuild: false,
     files: [...APP_FILE_PATTERNS, ...WINDOWS_NODE_MODULE_EXCLUDES],
     icon: path.join(appRoot, 'build', 'icon.ico'),
     target: [

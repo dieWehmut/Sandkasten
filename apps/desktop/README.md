@@ -204,6 +204,18 @@ without `Sandkasten.exe`. The filter is pinned in
 `electron-builder.config.mjs`; keep it pinned when touching the packaging
 configuration.
 
+### Packaging verification
+
+| Check | Build host | Package target | Required verification |
+| --- | --- | --- | --- |
+| Native-module configuration | Any supported Node.js 22.18+ host | Windows x64 + arm64 | `node --test tests/packaging.test.mjs tests/app-icon.test.mjs` confirms `win.npmRebuild` is `false`; Linux and macOS retain host-native rebuilds. |
+| Windows installer payload | Windows, or a configured Linux cross-build host | Windows x64 + arm64 | `npm run package:win` and `npm run verify:installer` |
+| Windows runtime | Windows x64 and Windows arm64 | Matching architecture | Run `npm run e2e` and `npm run e2e:refinement` against the packaged executable to verify native terminals and the packaged UI. |
+
+Configuration tests do not replace building and installing both Windows
+packages. Verify installer creation, application launch, and an interactive
+terminal on a Windows runner for each architecture before publishing.
+
 Verify a built installer before publishing it:
 
 ```sh

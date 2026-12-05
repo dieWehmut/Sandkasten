@@ -126,5 +126,14 @@ test('Windows packaging removes node_modules build residue while retaining runti
 test('native PTY modules and helper executables remain outside asar', () => {
   assert.ok(config.asarUnpack.includes('node_modules/node-pty/**/*'));
   assert.ok(config.asarUnpack.includes('src/terminal-worker.mjs'), 'native Workers must start from a real unpacked path');
-  if (process.platform === 'win32') assert.equal(config.npmRebuild, false, 'use shipped N-API x64 and ARM64 binaries instead of rebuilding for the host');
+});
+
+test('Windows packaging uses node-pty prebuilds regardless of the build host', () => {
+  assert.equal(config.win.npmRebuild, false);
+});
+
+test('Linux and macOS preserve host-native module rebuilds', () => {
+  assert.equal(config.npmRebuild, process.platform !== 'win32');
+  assert.equal(config.linux.npmRebuild, undefined, 'Linux inherits the host-native rebuild setting');
+  assert.equal(config.mac.npmRebuild, undefined, 'macOS inherits the host-native rebuild setting');
 });
