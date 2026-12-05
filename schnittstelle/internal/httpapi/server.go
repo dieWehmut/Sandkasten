@@ -760,16 +760,16 @@ func normalizeRunFileName(name string) (string, error) {
 	if normalized == "" {
 		return "", errors.New("file name is required")
 	}
-	if strings.ContainsRune(normalized, 0) {
-		return "", fmt.Errorf("file name %q contains a null byte", name)
+	if strings.ContainsRune(normalized, 0) || strings.HasPrefix(normalized, "/") {
+		return "", fmt.Errorf("file name %q must be a relative path inside the source directory", name)
 	}
 
 	clean := path.Clean(normalized)
-	if clean == "." || clean == ".." || path.IsAbs(clean) || strings.HasPrefix(clean, "../") {
+	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
 		return "", fmt.Errorf("file name %q must be a relative path inside the source directory", name)
 	}
-	for _, part := range strings.Split(clean, "/") {
-		if part == "" || part == "." || part == ".." {
+	for _, part := range strings.Split(normalized, "/") {
+		if part == ".." {
 			return "", fmt.Errorf("file name %q must be a relative path inside the source directory", name)
 		}
 		if strings.HasPrefix(part, ".laeufer-") {

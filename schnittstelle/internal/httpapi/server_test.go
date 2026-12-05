@@ -254,26 +254,33 @@ func TestRunGoSourceRejectsInvalidEntrypoints(t *testing.T) {
 }
 
 func TestRunRejectsUnsafeFileName(t *testing.T) {
-	service := &fakeService{}
-	server := New(service, "", nil).Handler()
-	body := strings.NewReader(`{"source":"package main\nfunc main(){}","files":[{"name":"../test.txt","content":"bad"}],"wait":false}`)
-	req := httptest.NewRequest(http.MethodPost, "/v1/go/run", body)
-	rec := httptest.NewRecorder()
+	for _, name := range []string{
+		"../test.txt", "safe/../../outside.txt", "safe/../../../outside.txt", "/tmp/outside.txt", "//tmp/outside.txt", `safe\..\..\outside.txt`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			service := &fakeService{}
+			body, err := json.Marshal(runRequest{Source: "package main\nfunc main() {}\n", Files: []runFile{{Name: name, Content: "bad"}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
 
-	server.ServeHTTP(rec, req)
+			New(service, "", nil).Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/go/run", bytes.NewReader(body)))
 
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
-	}
-	if service.submitted != nil {
-		t.Fatal("unsafe request was submitted")
-	}
-	var response errorResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
-		t.Fatal(err)
-	}
-	if response.Error != "invalid_request" || !strings.Contains(response.Message, "relative path") {
-		t.Fatalf("response = %+v", response)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+			}
+			if service.submitted != nil {
+				t.Fatal("unsafe file name was submitted")
+			}
+			var response errorResponse
+			if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+				t.Fatal(err)
+			}
+			if response.Error != "invalid_request" || !strings.Contains(response.Message, "relative path") {
+				t.Fatalf("response = %+v", response)
+			}
+		})
 	}
 }
 
