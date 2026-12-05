@@ -97,6 +97,9 @@ case "${1:---test}" in
     printf 'webui build check: ok\n'
     ;;
   --test)
+    if command -v node >/dev/null 2>&1; then
+      node --test "$repository_root/scripts/tests/documentation-contract.test.mjs"
+    fi
     if command -v npm >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
       (cd "$repository_root/apps/web" && node --test tests/build-contract.test.mjs)
     fi
