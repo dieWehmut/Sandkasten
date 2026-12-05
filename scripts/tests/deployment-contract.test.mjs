@@ -89,7 +89,7 @@ test('restore drains every API and runner writer before modifying the database',
   const restore = runbookSection('Rollback and restore');
   const terminate = restore.indexOf('SELECT pg_terminate_backend(pid)');
   const pgRestore = restore.indexOf('pg_restore -U');
-  const restart = restore.indexOf('kubectl apply -f /tmp/sandkasten-laeufer-before-restore.yaml');
+  const restart = restore.indexOf('kubectl -n sandkasten patch daemonset sandkasten-laeufer --type=json');
   assert.match(restore, /scale deployment\/sandkasten-api --replicas=0/);
   assert.match(restore, /patch daemonset sandkasten-laeufer/);
   assert.match(restore, /nodeSelector.*sandkasten\.dev\/maintenance.*restore/);
@@ -103,6 +103,8 @@ test('restore drains every API and runner writer before modifying the database',
   assert.match(restore, /RAISE EXCEPTION 'database connections remain after drain'/);
   assert.match(restore, /--exit-on-error/);
   assert.ok(restart > restore.indexOf('SELECT count(*) AS job_artifacts'), 'verification precedes restart');
+  assert.match(restore, /\{"op":"remove","path":"\/spec\/template\/spec\/nodeSelector\/sandkasten\.dev~1maintenance"\}/);
+  assert.ok(restart > restore.indexOf('-f /path/to/vA.B.C/06-laeufer.yaml'), 'rollback runner manifest precedes selector removal');
   assert.ok(restore.indexOf('rollout status') > restart, 'rollout verification follows restart');
   assert.doesNotMatch(restore, /(?:delete|create) job|recreate the migration Job/);
 });

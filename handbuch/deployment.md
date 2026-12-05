@@ -171,11 +171,10 @@ A rollback without a forward migration restores the `vA.B.C` API and runner mani
 
 If a migration changed or removed data required by the old version, stop every API and runner writer and restore the pre-upgrade backup. This discards writes made after the backup. Confirm the backup file, source database, and recovery point before proceeding. Schedule maintenance because this procedure takes the service offline. Run each command from a shell with `set -e` enabled so a failed drain or restore prevents the remaining steps.
 
-Stop the API and remove all runner pods with a maintenance-only node selector. Wait for both workload types to terminate before touching database sessions. Saving and later restoring a runner manifest is required because `kubectl rollout undo` cannot undo this node selector. After the API is stopped, cancel or quiesce any remaining active jobs according to the operator's recovery plan. Their recorded `RUNNING` state cannot prove that execution is still safe, and the restore will discard their later writes. If restoring the saved DaemonSet manifest fails, remove the maintenance node selector explicitly before starting any runner.
+Stop the API and remove all runner pods with a maintenance-only node selector. Wait for both workload types to terminate before touching database sessions. `kubectl rollout undo` cannot undo this node selector, so recovery must remove it explicitly after applying the rollback manifest. After the API is stopped, cancel or quiesce any remaining active jobs according to the operator's recovery plan. Their recorded `RUNNING` state cannot prove that execution is still safe, and the restore will discard their later writes. Do not restart a runner until the rollback manifest is applied and the maintenance node selector is removed.
 
 ```sh
 set -e
-kubectl -n sandkasten get daemonset sandkasten-laeufer -o yaml > /tmp/sandkasten-laeufer-before-restore.yaml
 kubectl -n sandkasten scale deployment/sandkasten-api --replicas=0
 kubectl -n sandkasten patch daemonset sandkasten-laeufer --type merge \
   -p '{"spec":{"template":{"spec":{"nodeSelector":{"sandkasten.dev/maintenance":"restore"}}}}}'
@@ -229,11 +228,13 @@ SELECT status, count(*) FROM jobs GROUP BY status ORDER BY status;
 SQL
 ```
 
-Only after those checks pass, restore the saved runner DaemonSet manifest to remove the maintenance selector and apply the `vA.B.C` API manifest. Do not apply the old bootstrap Job. Check both image versions, wait for rollout completion, then verify `/healthz`, runner `pg_isready` probes, and a job submission with its result before reopening traffic.
+Only after those checks pass, apply the `vA.B.C` API and runner manifests, then explicitly remove the maintenance node selector. Applying a manifest alone can retain that added field through Kubernetes three-way apply. Do not apply the old bootstrap Job. Check both image versions, wait for rollout completion, then verify `/healthz`, runner `pg_isready` probes, and a job submission with its result before reopening traffic.
 
 ```sh
-kubectl apply -f /tmp/sandkasten-laeufer-before-restore.yaml
-kubectl apply -f /path/to/vA.B.C/04-api.yaml
+kubectl apply -f /path/to/vA.B.C/04-api.yaml \
+  -f /path/to/vA.B.C/06-laeufer.yaml
+kubectl -n sandkasten patch daemonset sandkasten-laeufer --type=json \
+  -p '[{"op":"remove","path":"/spec/template/spec/nodeSelector/sandkasten.dev~1maintenance"}]'
 kubectl -n sandkasten rollout status deployment/sandkasten-api --timeout=5m
 kubectl -n sandkasten rollout status daemonset/sandkasten-laeufer --timeout=5m
 ```
