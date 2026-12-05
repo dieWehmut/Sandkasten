@@ -7,6 +7,20 @@ import { fileURLToPath } from 'node:url';
 
 const distributionFiles = new Set(['index.html', 'app.js', 'styles.css', 'config.js']);
 
+// The bundle is self-hosted, while the endpoint setting permits explicit HTTP
+// API overrides. Preview documents stay scriptable in their opaque iframe
+// origins, so inline scripts are unnecessary in the workbench document itself.
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' http: https:",
+  "object-src 'none'",
+  "base-uri 'self'",
+].join('; ');
+
 export function resolveOptions(argv, environment = process.env) {
   let directory = environment.SANDKASTEN_PREVIEW_DIR ?? null;
   let host = '127.0.0.1';
@@ -69,6 +83,7 @@ export async function createPreviewServer({ directory } = {}) {
     const body = await readFile(target);
     response.writeHead(200, {
       'cache-control': 'no-store',
+      'content-security-policy': contentSecurityPolicy,
       'content-length': body.length,
       'content-type': contentTypes[name],
     });

@@ -39,6 +39,14 @@ test('serves the four distribution files with no-store caching', async () => {
     }
     const index = await fetch(`${origin}/`).then((response) => response.text());
     assert.match(index, /id="app"/);
+    const response = await fetch(`${origin}/index.html`);
+    const policy = response.headers.get('content-security-policy') ?? '';
+    assert.match(policy, /(?:^|;)\s*default-src 'self'(?:;|$)/);
+    assert.match(policy, /(?:^|;)\s*script-src 'self'(?:;|$)/);
+    assert.doesNotMatch(policy, /script-src[^;]*unsafe-inline/);
+    assert.match(policy, /(?:^|;)\s*object-src 'none'(?:;|$)/);
+    assert.match(policy, /(?:^|;)\s*base-uri 'self'(?:;|$)/);
+    assert.match(policy, /(?:^|;)\s*connect-src 'self' http: https:(?:;|$)/);
   } finally {
     server.close();
     await rm(directory, { recursive: true, force: true });
