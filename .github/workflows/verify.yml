@@ -88,6 +88,7 @@ jobs:
       - name: Repository contracts
         shell: bash
         run: |
+          node --test scripts/tests/deployment-contract.test.mjs
           bash scripts/apps-layout-test.sh
           bash scripts/pages-artifact-test.sh --test
           bash scripts/repository-path-test.sh

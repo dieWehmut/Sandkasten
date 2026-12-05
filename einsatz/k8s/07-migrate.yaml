@@ -18,7 +18,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: migrate
-          image: postgres:16
+          image: postgres:16.11
           imagePullPolicy: IfNotPresent
           env:
             - name: DATABASE_URL
@@ -47,6 +47,13 @@ spec:
             capabilities:
               drop:
                 - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
       volumes:
         - name: schema
           configMap:
