@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -255,7 +256,7 @@ func TestRunGoSourceRejectsInvalidEntrypoints(t *testing.T) {
 
 func TestRunRejectsUnsafeFileName(t *testing.T) {
 	for _, name := range []string{
-		"../test.txt", "safe/../../outside.txt", "safe/../../../outside.txt", "/tmp/outside.txt", "//tmp/outside.txt", `safe\..\..\outside.txt`,
+		"../test.txt", "safe/../../outside.txt", "safe/../../../outside.txt", "/tmp/outside.txt", "//tmp/outside.txt", `\\server\share\outside.txt`, `\\?\C:\outside.txt`, "C:/tmp/outside.txt", `C:..\outside.txt`, "C:relative.txt", `safe\..\..\outside.txt`, "data\x00.txt",
 	} {
 		t.Run(name, func(t *testing.T) {
 			service := &fakeService{}
@@ -279,6 +280,56 @@ func TestRunRejectsUnsafeFileName(t *testing.T) {
 			}
 			if response.Error != "invalid_request" || !strings.Contains(response.Message, "relative path") {
 				t.Fatalf("response = %+v", response)
+			}
+		})
+	}
+}
+
+func TestRunRejectsReservedFileName(t *testing.T) {
+	service := &fakeService{}
+	body, err := json.Marshal(runRequest{Source: "package main\nfunc main() {}\n", Files: []runFile{{Name: "safe/.laeufer-bin/main", Content: "bad"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+
+	New(service, "", nil).Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/go/run", bytes.NewReader(body)))
+
+	if rec.Code != http.StatusBadRequest || service.submitted != nil {
+		t.Fatalf("status = %d, submitted = %v, body = %s", rec.Code, service.submitted != nil, rec.Body.String())
+	}
+	var response errorResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.Error != "invalid_request" || !strings.Contains(response.Message, "reserved") {
+		t.Fatalf("response = %+v", response)
+	}
+}
+
+func TestRunAcceptsCleanableRelativeFileNames(t *testing.T) {
+	for input, want := range map[string]string{
+		"data.txt":               "data.txt",
+		`safe\nested\data.txt`:   "safe/nested/data.txt",
+		"safe//nested/data.txt":  "safe/nested/data.txt",
+		"safe/./nested/data.txt": "safe/nested/data.txt",
+	} {
+		t.Run(input, func(t *testing.T) {
+			service := &fakeService{}
+			body, err := json.Marshal(runRequest{Source: "package main\nfunc main() {}\n", Files: []runFile{{Name: input, Content: "data"}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
+
+			New(service, "", nil).Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/go/run", bytes.NewReader(body)))
+
+			if rec.Code != http.StatusAccepted {
+				t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+			}
+			files := readArchiveFiles(t, service.submitted.GetArchiveTargz())
+			if got := string(files[want]); got != "data" {
+				t.Fatalf("archive file %q = %q", want, got)
 			}
 		})
 	}
@@ -874,6 +925,18 @@ func TestRunRejectsOversizedRequestBody(t *testing.T) {
 	}
 }
 
+func TestRunRejectsOversizedTrailingData(t *testing.T) {
+	body := `{"source":"package main"}` + strings.Repeat(" ", 512*1024)
+	service := &fakeService{}
+	rec := httptest.NewRecorder()
+
+	New(service, "", nil).Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/go/run", strings.NewReader(body)))
+
+	if rec.Code != http.StatusRequestEntityTooLarge || service.submitted != nil {
+		t.Fatalf("status = %d, submitted = %v, body = %s", rec.Code, service.submitted != nil, rec.Body.String())
+	}
+}
+
 func TestRunRejectsTrailingJSON(t *testing.T) {
 	for _, body := range []string{`{"source":"package main"} {}`, `{"source":"package main"} trailing`} {
 		service := &fakeService{}
@@ -906,5 +969,32 @@ func TestGetJobRedactsInternalErrors(t *testing.T) {
 	}
 	if response.Error != "internal_error" || response.Message != "internal server error" {
 		t.Fatalf("response = %+v", response)
+	}
+}
+
+func TestInternalErrorIsLoggedWithoutLeakingToClient(t *testing.T) {
+	var logs bytes.Buffer
+	api := New(&fakeService{submitErr: errors.New("database connection refused")}, "", nil)
+	api.logger = log.New(&logs, "", 0)
+	rec := httptest.NewRecorder()
+
+	api.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/run?token=secret", strings.NewReader(`{"language":"go","source":"package main"}`)))
+
+	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "database connection refused") {
+		t.Fatalf("response = %d %s", rec.Code, rec.Body.String())
+	}
+	var response errorResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.Error != "internal_error" || response.Message != "internal server error" {
+		t.Fatalf("response = %+v", response)
+	}
+	got := logs.String()
+	if !strings.Contains(got, `method=POST path=/v1/run status=500`) || !strings.Contains(got, "database connection refused") || strings.Contains(got, "token=secret") {
+		t.Fatalf("server log = %q", got)
+	}
+	if strings.Contains(got, "token=") {
+		t.Fatalf("query key leaked to server log: %q", got)
 	}
 }

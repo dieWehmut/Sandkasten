@@ -13,6 +13,7 @@ import (
 	"html/template"
 	"io"
 	"io/fs"
+	"log"
 	"net/http"
 	"path"
 	"regexp"
@@ -63,6 +64,7 @@ type Server struct {
 	authToken      string
 	allowedOrigins map[string]struct{}
 	allowAnyOrigin bool
+	logger         *log.Logger
 }
 
 func New(service jobService, authToken string, allowedOrigins []string) *Server {
@@ -84,6 +86,7 @@ func New(service jobService, authToken string, allowedOrigins []string) *Server 
 		authToken:      authToken,
 		allowedOrigins: allowed,
 		allowAnyOrigin: allowAny,
+		logger:         log.Default(),
 	}
 }
 
@@ -117,7 +120,7 @@ func (s *Server) handleRuntimes(w http.ResponseWriter, r *http.Request) {
 	}
 	resp, err := s.service.ListRuntimes(r.Context(), &pb.ListRuntimesRequest{})
 	if err != nil {
-		s.writeError(w, err)
+		s.writeError(w, r, err)
 		return
 	}
 	if acceptsHTML(r) {
@@ -155,7 +158,12 @@ func (s *Server) handleRunWithLanguage(w http.ResponseWriter, r *http.Request, p
 		writeHTTPError(w, http.StatusBadRequest, "invalid_json", err.Error())
 		return
 	}
-	if decoder.Decode(&struct{}{}) != io.EOF {
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeHTTPError(w, http.StatusRequestEntityTooLarge, "request_too_large", "request body exceeds 512 KiB")
+			return
+		}
 		writeHTTPError(w, http.StatusBadRequest, "invalid_json", "request body must contain a single JSON object")
 		return
 	}
@@ -176,7 +184,7 @@ func (s *Server) handleRunWithLanguage(w http.ResponseWriter, r *http.Request, p
 	}
 	resp, err := s.service.SubmitGoProject(r.Context(), submit)
 	if err != nil {
-		s.writeError(w, err)
+		s.writeError(w, r, err)
 		return
 	}
 
@@ -195,7 +203,7 @@ func (s *Server) handleRunWithLanguage(w http.ResponseWriter, r *http.Request, p
 	}
 	job, err := s.waitForJob(r.Context(), resp.JobId, timeout)
 	if err != nil {
-		s.writeError(w, err)
+		s.writeError(w, r, err)
 		return
 	}
 	response, err := jobResponseFromProto(job, req.OutputEncoding)
@@ -217,7 +225,7 @@ func (s *Server) handleGetJob(w http.ResponseWriter, r *http.Request) {
 	}
 	job, err := s.service.GetJob(r.Context(), &pb.GetJobRequest{JobId: jobID})
 	if err != nil {
-		s.writeError(w, err)
+		s.writeError(w, r, err)
 		return
 	}
 	response, err := jobResponseFromProto(job, r.URL.Query().Get("outputEncoding"))
@@ -239,7 +247,7 @@ func (s *Server) handleCancelJob(w http.ResponseWriter, r *http.Request) {
 	}
 	resp, err := s.service.CancelJob(r.Context(), &pb.CancelJobRequest{JobId: jobID})
 	if err != nil {
-		s.writeError(w, err)
+		s.writeError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, submitResponse{JobID: resp.JobId, Status: resp.Status.String()})
@@ -311,7 +319,7 @@ func (s *Server) isOriginAllowed(origin string) bool {
 	return ok
 }
 
-func (s *Server) writeError(w http.ResponseWriter, err error) {
+func (s *Server) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, jobs.ErrInvalidArgument):
 		writeHTTPError(w, http.StatusBadRequest, "invalid_request", err.Error())
@@ -320,6 +328,7 @@ func (s *Server) writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, jobs.ErrResourceExhausted):
 		writeHTTPError(w, http.StatusServiceUnavailable, "resource_exhausted", err.Error())
 	default:
+		s.logger.Printf("request failed: method=%s path=%s status=%d error=%v", r.Method, r.URL.EscapedPath(), http.StatusInternalServerError, err)
 		writeHTTPError(w, http.StatusInternalServerError, "internal_error", "internal server error")
 	}
 }
@@ -760,7 +769,7 @@ func normalizeRunFileName(name string) (string, error) {
 	if normalized == "" {
 		return "", errors.New("file name is required")
 	}
-	if strings.ContainsRune(normalized, 0) || strings.HasPrefix(normalized, "/") {
+	if strings.ContainsRune(normalized, 0) || strings.HasPrefix(normalized, "/") || (len(normalized) >= 2 && normalized[1] == ':') {
 		return "", fmt.Errorf("file name %q must be a relative path inside the source directory", name)
 	}
 
