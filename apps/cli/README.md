@@ -20,8 +20,9 @@ Options:
 
 - `--language <lang>`: runtime name or alias for `run`.
 - `--entrypoint <path>`: override the language entrypoint.
+- `--stdin <file>`: read standard input for the program from a file.
 - `--poll-interval <ms>`: polling interval, default `1000`.
-- `--api <url>`: API origin, defaults to `SANDKASTEN_API_BASE_URL` or same-origin paths.
+- `--api <url>`: API origin or origin plus path prefix. Defaults to `SANDKASTEN_API_BASE_URL`; set one of these when using the Node.js CLI so requests have an absolute URL.
 - `--token <token>`: bearer token, defaults to `SANDKASTEN_API_TOKEN`.
 - `--json`: print the raw JSON payload instead of the human summary.
 

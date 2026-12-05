@@ -21,10 +21,14 @@ The desktop build adds these things the browser cannot do:
 1. **A real workspace folder.** `File > Open Folder…` (or the explorer button)
    picks a directory with the native dialog; files are listed, opened, edited,
    created, and deleted on disk, and `Ctrl+S` writes the buffer back.
-2. **Local execution.** `Run` executes the active file with the toolchain
-   installed on this computer (`python`, `node`, `go`, `rustc`/`gcc`/`g++`,
-   `java`, `ruby`, `php`, `bash`, `lua`, `perl`), unsandboxed, with a 20 s
-   default timeout and a 1 MiB output cap. The status bar always shows which
+2. **Local execution.** `Run` executes the active file with a toolchain
+   installed on this computer, unsandboxed, with a 20 s default timeout and a
+   1 MiB output cap. The catalog exposes the API's 58 language runtimes,
+   including SQL, Markdown, Mermaid, Graphviz, Typst, LaTeX, HTML, SCSS,
+   Tailwind CSS, TSX/React, Vue, Next.js, TypeScript, Python, Go, Rust, C/C++,
+   Java, Ruby, PHP, Bash, Lua, and Perl. Toolchain-specific notes are in
+   `src/local-runner-tools.mjs`; entries without an executable are listed but
+   cannot be run locally. The status bar always shows which
    backend ran the code (`Local run` vs `Sandbox API`); the same strip also
    reports the connection, the open file, the problems of the last run, the
    cursor, the detected indentation and line ending, the encoding, and the
