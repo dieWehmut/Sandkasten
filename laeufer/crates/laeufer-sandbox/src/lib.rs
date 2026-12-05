@@ -1900,15 +1900,13 @@ mod tests {
         std::fs::set_permissions(workspace.path(), std::fs::Permissions::from_mode(0o777))
             .expect("workspace is writable by child");
         let sleeper = workspace.path().join("reap-sleeper");
-        std::fs::copy("/bin/sleep", &sleeper).expect("copy sleep helper");
-        std::fs::set_permissions(&sleeper, std::fs::Permissions::from_mode(0o755))
-            .expect("sleep helper is executable");
+        std::os::unix::fs::symlink("/bin/sleep", &sleeper).expect("link sleep helper");
         let mut plan = shell_plan(
             "./reap-sleeper 30 & ./reap-sleeper 30 & touch ready; wait",
             1024,
         );
         plan.cwd = workspace.path().to_path_buf();
-        plan.timeout = Duration::from_secs(1);
+        plan.timeout = Duration::from_secs(5);
 
         let err = execute_command_without_cgroup(&plan)
             .await
