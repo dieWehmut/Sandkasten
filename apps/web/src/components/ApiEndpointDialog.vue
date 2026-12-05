@@ -19,7 +19,7 @@ const emit = defineEmits<{
   save: [value: string];
   close: [];
 }>();
-const { containKeydown, trapFocus } = useModalSurface(() => props.open, "api-endpoint");
+const { containKeydown, trapFocus, focusInitial, isTopmost } = useModalSurface(() => props.open, "api-endpoint", true);
 
 const englishTranslator = createTranslator("en");
 const translate = computed(() => props.t ?? englishTranslator);
@@ -27,8 +27,6 @@ const draft = ref(props.value);
 const validationError = ref("");
 const input = ref<HTMLInputElement | null>(null);
 const dialog = ref<HTMLElement | null>(null);
-let returnFocus: HTMLElement | null = null;
-let wasOpen = false;
 
 const defaultHint = computed(() => (props.desktop
   ? translate.value("apiEndpoint.hint.local").replace("{url}", LOCAL_API_BASE_URL)
@@ -39,26 +37,18 @@ function resetDraft(): void {
   validationError.value = "";
 }
 
-watch(() => props.open, (open) => {
-  if (open) {
-    if (!wasOpen) {
-      const active = document.activeElement;
-      returnFocus = active instanceof HTMLElement && active !== document.body ? active : null;
-    }
-    resetDraft();
-    void nextTick(() => input.value?.focus());
-  } else if (wasOpen) {
-    const target = returnFocus;
-    returnFocus = null;
-    void nextTick(() => {
-      if (target?.isConnected) target.focus();
-    });
+watch(() => props.open, async (open) => {
+  if (!open) {
+    validationError.value = "";
+    return;
   }
-  wasOpen = open;
+  resetDraft();
+  await nextTick();
+  focusInitial(input.value);
 }, { immediate: true });
 
 function onKeydown(event: KeyboardEvent): void {
-  if (!props.open) return;
+  if (!props.open || !isTopmost.value) return;
   containKeydown(event);
   if (event.key === "Escape") {
     event.preventDefault();
@@ -69,10 +59,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 onMounted(() => document.addEventListener("keydown", onKeydown));
-onBeforeUnmount(() => {
-  document.removeEventListener("keydown", onKeydown);
-  if (wasOpen && returnFocus?.isConnected) returnFocus.focus();
-});
+onBeforeUnmount(() => document.removeEventListener("keydown", onKeydown));
 
 function submit(): void {
   try {
