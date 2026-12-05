@@ -923,9 +923,11 @@ SQL
   # 载入 schema
   if [[ -f "${REPO_ROOT}/speicher/schema.sql" ]]; then
     info "载入 speicher/schema.sql ..."
-    PGPASSWORD="${DB_PASS}" psql -h "${DB_HOST}" -p "${DB_PORT}" -U "${DB_USER}" -d "${DB_NAME}" \
-      -v ON_ERROR_STOP=0 -f "${REPO_ROOT}/speicher/schema.sql" >/dev/null 2>&1 \
-      && ok "schema 已载入。" || warn "schema 载入出现告警(可能已存在),请核对。"
+    if ! PGPASSWORD="${DB_PASS}" psql -h "${DB_HOST}" -p "${DB_PORT}" -U "${DB_USER}" -d "${DB_NAME}" \
+      -v ON_ERROR_STOP=1 -1 -f "${REPO_ROOT}/speicher/schema.sql"; then
+      die "数据库 schema 载入失败。请修正错误后重试;重复执行 v1 bootstrap 会报告已存在的对象。"
+    fi
+    ok "schema 已载入。"
   else
     warn "未找到 speicher/schema.sql,跳过 schema 载入。"
   fi
