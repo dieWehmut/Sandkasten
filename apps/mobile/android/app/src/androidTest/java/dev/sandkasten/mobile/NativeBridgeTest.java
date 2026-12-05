@@ -34,6 +34,25 @@ public class NativeBridgeTest {
     private static final String TOKEN = "native-qa-only-token-not-a-real-credential";
 
     @Test
+    public void compactDashboardKeepsDeviceManagementAndTouchTargetsReachable() throws Exception {
+        try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
+            awaitBridge(app);
+            app.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+                    "localStorage.setItem('sandkasten.devices', JSON.stringify([{name:'Saved workstation',address:'http://127.0.0.1:1'}])); location.reload()", null));
+            awaitCondition(app, "document.querySelector('.launch-screen') === null && document.querySelector('button[aria-label=\"管理 Saved workstation\"]') !== null", "Saved device management did not appear");
+            JSONObject layout = new JSONObject(evaluate(app,
+                    "JSON.stringify((() => { const refresh = document.querySelector('button[aria-label=\"刷新所有设备\"]').getBoundingClientRect(); const nav = document.querySelector('.bottom-navigation').getBoundingClientRect(); return {refreshWidth:refresh.width,refreshHeight:refresh.height,navBottom:nav.bottom,viewportHeight:innerHeight,contentWidth:document.documentElement.scrollWidth,viewportWidth:innerWidth}; })())"));
+            assertTrue("Refresh target must be at least 48 CSS px wide", layout.getDouble("refreshWidth") >= 48);
+            assertTrue("Refresh target must be at least 48 CSS px tall", layout.getDouble("refreshHeight") >= 48);
+            assertTrue("Compact navigation must fit the WebView width", layout.getInt("contentWidth") <= layout.getInt("viewportWidth"));
+            assertTrue("Bottom navigation must not extend below the WebView", layout.getDouble("navBottom") <= layout.getDouble("viewportHeight"));
+            evaluate(app, "document.querySelector('button[aria-label=\"管理 Saved workstation\"]').click()");
+            awaitCondition(app, "document.querySelector('form.device-form input[value=\"Saved workstation\"]') !== null", "Saved device editor did not open");
+            assertEquals("Saved workstation", evaluate(app, "document.querySelector('form.device-form input').value"));
+        }
+    }
+
+    @Test
     public void themeChangesAllSurfacesAndSurvivesActivityRecreation() throws Exception {
         try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
             awaitBridge(app);
@@ -80,6 +99,15 @@ public class NativeBridgeTest {
             Thread.sleep(30);
         }
         fail("Theme preference was not durably saved");
+    }
+
+    private void awaitCondition(ActivityScenario<MainActivity> app, String expression, String message) throws Exception {
+        long deadline = SystemClock.elapsedRealtime() + 30000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (evaluate(app, expression).equals("true")) return;
+            SystemClock.sleep(100);
+        }
+        fail(message);
     }
 
     private void awaitNativeBackground(ActivityScenario<MainActivity> app, int expected) throws Exception {
