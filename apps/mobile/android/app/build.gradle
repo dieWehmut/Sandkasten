@@ -1,5 +1,27 @@
 apply plugin: 'com.android.application'
 
+def releaseSigningProperties = [
+        'SANDKASTEN_ANDROID_KEYSTORE_FILE',
+        'SANDKASTEN_ANDROID_KEYSTORE_PASSWORD',
+        'SANDKASTEN_ANDROID_KEY_ALIAS',
+        'SANDKASTEN_ANDROID_KEY_PASSWORD',
+]
+def configuredReleaseSigningProperties = releaseSigningProperties.findAll {
+    System.getenv(it) || findProperty(it)
+}
+if (configuredReleaseSigningProperties && configuredReleaseSigningProperties.size() != releaseSigningProperties.size()) {
+    throw new GradleException("Incomplete Android release signing configuration. Set all of: ${releaseSigningProperties.join(', ')}")
+}
+
+def releaseKeystoreFile = null
+if (configuredReleaseSigningProperties) {
+    releaseKeystoreFile = rootProject.file(System.getenv('SANDKASTEN_ANDROID_KEYSTORE_FILE')
+            ?: findProperty('SANDKASTEN_ANDROID_KEYSTORE_FILE'))
+    if (!releaseKeystoreFile.isFile()) {
+        throw new GradleException('SANDKASTEN_ANDROID_KEYSTORE_FILE must point to an existing keystore file')
+    }
+}
+
 android {
     namespace = "dev.sandkasten.mobile"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,10 +38,32 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    if (releaseKeystoreFile != null) {
+        signingConfigs {
+            release {
+                storeFile releaseKeystoreFile
+                storePassword System.getenv('SANDKASTEN_ANDROID_KEYSTORE_PASSWORD')
+                        ?: findProperty('SANDKASTEN_ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SANDKASTEN_ANDROID_KEY_ALIAS')
+                        ?: findProperty('SANDKASTEN_ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('SANDKASTEN_ANDROID_KEY_PASSWORD')
+                        ?: findProperty('SANDKASTEN_ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (releaseKeystoreFile != null) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+    applicationVariants.configureEach { variant ->
+        variant.outputs.configureEach { output ->
+            def suffix = variant.buildType.name == 'release' && variant.signingConfig == null ? '-unsigned' : ''
+            output.outputFileName = "sandkasten-android-${android.defaultConfig.versionName}-${variant.name}${suffix}.apk"
         }
     }
     sourceSets {

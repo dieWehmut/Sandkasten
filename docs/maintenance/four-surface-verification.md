@@ -253,6 +253,14 @@ adb shell am instrument -w dev.sandkasten.mobile.test/androidx.test.runner.Andro
 (`:app:connectedDebugAndroidTest`); it needs a running emulator or device.
 `npm run build:android` is the shortcut for build + sync + debug APK.
 
+Release signing is intentionally local or privately configured. An unsigned
+release build is named `sandkasten-android-<versionName>-release-unsigned.apk`.
+Supplying all four `SANDKASTEN_ANDROID_*` signing settings enables the release
+signing configuration and produces `sandkasten-android-<versionName>-release.apk`.
+Incomplete settings fail before packaging. Keep the keystore and passwords outside
+version control, verify signed APKs with `apksigner verify --verbose`, and do not
+treat CI's debug APK as a signed public distribution.
+
 The installed-app end-to-end check is `npm run test:android-e2e`, which runs
 `apps/mobile/scripts/native-e2e.mjs`:
 

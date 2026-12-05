@@ -42,6 +42,45 @@ describe('Android transport security build contract', () => {
     expect(workflow).toContain(':app:assembleRelease')
     expect(workflow).toContain(':app:lintRelease')
   })
+
+  it('requires complete release signing configuration without logging secret values', () => {
+    const androidGradle = read('android/app/build.gradle')
+    const mobileReadme = read('README.md')
+    const requiredProperties = [
+      'SANDKASTEN_ANDROID_KEYSTORE_FILE',
+      'SANDKASTEN_ANDROID_KEYSTORE_PASSWORD',
+      'SANDKASTEN_ANDROID_KEY_ALIAS',
+      'SANDKASTEN_ANDROID_KEY_PASSWORD',
+    ]
+
+    for (const property of requiredProperties) {
+      expect(androidGradle).toContain(`'${property}'`)
+      expect(androidGradle).toContain(`System.getenv('${property}')`)
+    }
+    expect(androidGradle).toContain('Incomplete Android release signing configuration.')
+    expect(androidGradle).toContain('configuredReleaseSigningProperties.size() != releaseSigningProperties.size()')
+    expect(androidGradle).toContain('SANDKASTEN_ANDROID_KEYSTORE_FILE must point to an existing keystore file')
+    expect(androidGradle).toContain('signingConfig signingConfigs.release')
+    expect(androidGradle).not.toMatch(/logger\.(?:quiet|lifecycle|warn|error).*PASSWORD/)
+    expect(mobileReadme).toContain('四个配置项必须同时提供')
+    expect(mobileReadme).toContain('SANDKASTEN_ANDROID_KEYSTORE_PASSWORD')
+  })
+
+  it('labels unsigned release APKs and excludes signing material from version control', () => {
+    const androidGradle = read('android/app/build.gradle')
+    const androidGitignore = read('android/.gitignore')
+    const mobileReadme = read('README.md')
+
+    expect(androidGradle).toContain("variant.signingConfig == null ? '-unsigned' : ''")
+    expect(androidGradle).toContain('sandkasten-android-${android.defaultConfig.versionName}-${variant.name}${suffix}.apk')
+    expect(androidGitignore).toMatch(/^\*\.jks$/m)
+    expect(androidGitignore).toMatch(/^\*\.keystore$/m)
+    expect(androidGitignore).toMatch(/^key\.properties$/m)
+    expect(androidGitignore).toMatch(/^local\.properties$/m)
+    expect(mobileReadme).toContain('release-unsigned.apk')
+    expect(mobileReadme).toContain('apksigner" verify --verbose')
+    expect(mobileReadme).toContain('`versionName` 与 `package.json` 的版本保持一致')
+  })
 })
 
 const backupDomains = ['root', 'file', 'database', 'sharedpref', 'external', 'device_root', 'device_file', 'device_database', 'device_sharedpref']

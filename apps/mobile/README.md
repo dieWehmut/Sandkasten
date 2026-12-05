@@ -33,6 +33,30 @@ adb shell am start -n dev.sandkasten.mobile/.MainActivity
 
 设置 `ANDROID_HOME` 指向本机 SDK；本机需要时也设置 `JAVA_HOME` 指向 JDK 21。`npm run sync` 把 Web 构建产物复制到原生工程。普通构建不需要 Python/Pillow；只有重新生成品牌资源时才需运行 `python3 scripts/generate-brand-assets.py`。
 
+### Release 构建、签名和产物
+
+Release 构建默认不签名，输出 `android/app/build/outputs/apk/release/sandkasten-android-<versionName>-release-unsigned.apk`。文件名中的 `unsigned` 明确表示它不能作为已签名的商店或公开安装包交付；Android CI 只发布 debug APK 和 instrumented-test APK，不发布 release APK 或 GitHub Release。
+
+需要本地或私有 CI 签名时，在仓库外保存 keystore，并通过环境变量或 Gradle 属性传入以下四个配置项。四个配置项必须同时提供，keystore 文件必须存在；配置不完整时 Gradle 会在构建前失败，错误信息只包含配置项名称。密码和 keystore 不要写入仓库、命令行日志或 artifact。
+
+```sh
+export SANDKASTEN_ANDROID_KEYSTORE_FILE=/absolute/path/to/release.keystore
+export SANDKASTEN_ANDROID_KEYSTORE_PASSWORD='...'
+export SANDKASTEN_ANDROID_KEY_ALIAS='...'
+export SANDKASTEN_ANDROID_KEY_PASSWORD='...'
+cd android
+./gradlew --no-daemon :app:assembleRelease
+```
+
+完整配置时输出 `sandkasten-android-<versionName>-release.apk`。发布者仍需在可信环境中完成 zipalign、APK 签名验证、安装测试、版本管理和自己的发布流程；当前工作流不会代为签名或发布。验证实际产物：
+
+```sh
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose \
+  app/build/outputs/apk/release/sandkasten-android-<versionName>-release.apk
+```
+
+`versionName` 与 `package.json` 的版本保持一致，`versionCode` 仍需发布者在每次公开分发前按 Android 要求递增。当前仓库不包含签名密钥、发布凭据或已签名的 release APK。
+
 ## 本机验证
 
 既有 [Studio 验收证据](../../docs/mobile/acceptance.md) 来自 WSL/Linux 版 Android Studio：IDE 完成 Build/Run，安装包上的原生四测由 ADB AndroidJUnitRunner 执行。Windows 版 Android Studio 的 IDE 测试结果单独记录。
