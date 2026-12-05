@@ -22,6 +22,7 @@ function fakeSpawn(plan) {
     const child = new EventEmitter();
     child.stdout = new Readable({ read() {} });
     child.stderr = new Readable({ read() {} });
+    child.pid = 4100 + calls.length;
     if (plan.error) {
       setImmediate(() => child.emit('error', Object.assign(new Error('spawn failed'), { code: plan.error })));
       return child;
@@ -142,12 +143,25 @@ test('local runs are bounded by a timeout and can be canceled', async (t) => {
   assert.match(timedOut.errorMessage, /time limit/);
 
   const cancelHolder = fakeSpawn({ hold: true });
-  const cancelRunner = createLocalRunner({ spawnImpl: cancelHolder.spawnImpl, platform: 'linux', tmpRoot: path.join(root, '.out') });
+  const killCalls = [];
+  const cancelRunner = createLocalRunner({
+    spawnImpl: cancelHolder.spawnImpl,
+    killProcess: (...args) => {
+      killCalls.push(args);
+      return active.child.kill(args[1]);
+    },
+    platform: 'linux',
+    tmpRoot: path.join(root, '.out'),
+  });
   const pending = cancelRunner.run({ jobId: 'job-cancel', path: 'main.py', language: 'python', timeoutMs: 30_000 }, { root });
   await new Promise((resolve) => setTimeout(resolve, 50));
+  const active = cancelRunner.activeRuns.get('job-cancel');
+  assert.ok(active);
   assert.equal(await cancelRunner.stop('job-cancel'), true);
   const canceled = await pending;
   assert.equal(canceled.status, 'JOB_STATUS_CANCELED');
+  assert.equal(cancelHolder.calls[0].options.detached, true);
+  assert.deepEqual(killCalls, [[-active.child.pid, 'SIGKILL']]);
   assert.equal(await cancelRunner.stop('job-missing'), false);
 });
 

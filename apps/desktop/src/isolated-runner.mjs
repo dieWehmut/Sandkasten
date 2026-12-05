@@ -46,7 +46,9 @@ export function buildIsolatedCommand({ distro, filePath, command, args = [], max
     args: [
       '-d', distro,
       '--exec',
-      'unshare', ...ISOLATION_FLAGS,
+      'unshare', ...ISOLATION_FLAGS.slice(0, -1),
+      // Kill the payload if the unshare supervisor is terminated.
+      '--kill-child=SIGKILL', ISOLATION_FLAGS.at(-1),
       '--',
       ...entry,
     ],
