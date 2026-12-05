@@ -32,6 +32,18 @@ schnittstelle/vendor/
 .sandkasten/
 tmp/
 
+# Signing and credential material
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.p8
+*.mobileprovision
+*.pem
+*.key
+keystore.properties
+google-services.json
+
 # Database and tooling
 *.db
 *.sqlite
