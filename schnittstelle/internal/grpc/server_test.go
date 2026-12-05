@@ -1,7 +1,9 @@
 package grpc
 
 import (
+	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/dieWehmut/sandkasten/schnittstelle/internal/jobs"
@@ -27,5 +29,27 @@ func TestGrpcErrorMappings(t *testing.T) {
 				t.Fatalf("grpcError(%v) code = %v, want %v", test.err, got, test.want)
 			}
 		})
+	}
+}
+
+func TestGrpcErrorRedactsInternalFailures(t *testing.T) {
+	const sensitiveDetail = "pq: password authentication failed for user postgres"
+
+	err := grpcError(errors.New(sensitiveDetail))
+
+	if status.Code(err) != codes.Internal || status.Convert(err).Message() != "internal server error" {
+		t.Fatalf("error = %v", err)
+	}
+	if strings.Contains(err.Error(), sensitiveDetail) {
+		t.Fatalf("error leaked sensitive detail: %v", err)
+	}
+}
+
+func TestGrpcErrorPreservesCancellation(t *testing.T) {
+	if got := status.Code(grpcError(context.Canceled)); got != codes.Canceled {
+		t.Fatalf("code = %v, want %v", got, codes.Canceled)
+	}
+	if got := status.Code(grpcError(context.DeadlineExceeded)); got != codes.DeadlineExceeded {
+		t.Fatalf("code = %v, want %v", got, codes.DeadlineExceeded)
 	}
 }
