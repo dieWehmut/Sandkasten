@@ -19,6 +19,7 @@ test('viewport-fit cover has matching safe-area padding on edge sheets', () => {
   assert.match(index, /name="viewport"[^>]*viewport-fit=cover/);
 
   const sheet = rule(style('sheets.css'), '.edge-sheet');
+  assert.match(sheet, /padding-top:\s*env\(safe-area-inset-top\)/);
   assert.match(sheet, /padding-right:\s*env\(safe-area-inset-right\)/);
   assert.match(sheet, /padding-bottom:\s*env\(safe-area-inset-bottom\)/);
   assert.match(sheet, /padding-left:\s*env\(safe-area-inset-left\)/);
@@ -51,6 +52,7 @@ test('mobile header and settings actions retain their spacing beyond safe areas'
   assert.match(header, /padding-top:\s*env\(safe-area-inset-top\)/);
   assert.match(header, /min-height:\s*calc\(var\(--header-height\) \+ env\(safe-area-inset-top\)\)/);
   assert.match(rule(mobileWorkbench, '.workbench-shell'), /min-height:\s*calc\(100dvh - var\(--header-height\) - env\(safe-area-inset-top\)\)/);
+  assert.match(rule(mobileWorkbench, '.source-workbench'), /min-height:\s*calc\(100dvh - var\(--header-height\) - env\(safe-area-inset-top\)\)/);
 
   const settings = style('settings.css');
   const mobileSettings = settings.slice(settings.indexOf('@media (max-width: 600px)'));

@@ -640,7 +640,7 @@
 
   .source-workbench {
     grid-template-rows: auto clamp(18rem, 52vh, 30rem) auto minmax(15rem, auto);
-    min-height: calc(100dvh - var(--header-height));
+    min-height: calc(100dvh - var(--header-height) - env(safe-area-inset-top));
     overflow: visible;
   }
 
