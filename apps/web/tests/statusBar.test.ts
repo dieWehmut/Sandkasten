@@ -1,10 +1,13 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, test } from 'vitest';
 import IdeStatusBar from '../src/components/ide/IdeStatusBar.vue';
+import { createTranslator, type Translator } from '../src/i18n/locale';
+import { TRANSLATOR_KEY } from '../src/i18n/useTranslation';
 import type { JobResponse } from '../src/services/sandkastenApi';
 
-function mountStrip(overrides: Record<string, unknown> = {}) {
+function mountStrip(overrides: Record<string, unknown> = {}, translator: Translator = createTranslator('en')) {
   return mount(IdeStatusBar, {
+    global: { provide: { [TRANSLATOR_KEY as symbol]: translator } },
     props: {
       backend: 'api',
       language: 'python',
@@ -116,6 +119,19 @@ describe('ide status bar', () => {
     expect(wrapper.emitted('openSetup')).toHaveLength(1);
     await wrapper.get('[data-action="ide-status-terminal"]').trigger('click');
     expect(wrapper.emitted('toggleTerminal')).toHaveLength(1);
+  });
+
+  test('describes the static editor without promising offline reloads', () => {
+    const english = mountStrip({ connectionState: 'offline', apiHost: '' });
+    expect(english.get('[data-action="ide-status-connection"]').text()).toBe('Static editor');
+    expect(english.get('[data-action="ide-status-connection"]').attributes('title')).toBe('Connection status: Static editor');
+
+    const chinese = mountStrip(
+      { connectionState: 'offline', apiHost: '' },
+      createTranslator('zh-CN'),
+    );
+    expect(chinese.get('[data-action="ide-status-connection"]').text()).toBe('静态编辑');
+    expect(chinese.get('[data-action="ide-status-connection"]').attributes('title')).toBe('连接状态: 静态编辑');
   });
 
   test('keeps the terminal item only where a desktop terminal exists', () => {

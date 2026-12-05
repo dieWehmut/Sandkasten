@@ -61,6 +61,7 @@ export default defineConfig({
       ...configDefaults.exclude,
       'tests/build-contract.test.mjs',
       'tests/bundle-budget.test.mjs',
+      'tests/mobileSafeArea.test.mjs',
       'tests/serve.test.mjs',
     ],
   },

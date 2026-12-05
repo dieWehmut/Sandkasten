@@ -116,6 +116,10 @@ which copies the same prebuilt four files. The default `config.js` keeps
 is editor-only mode and does not request the page origin's API; the server
 installer replaces that staged copy with an explicit current-origin endpoint.
 
+The four-file artifact has no service worker. Static mode retains its editor
+workspace in browser storage, but an initial load or reload still needs the
+static host. Browser offline support is not part of this deployment contract.
+
 Build and verify it with:
 
 ```sh
