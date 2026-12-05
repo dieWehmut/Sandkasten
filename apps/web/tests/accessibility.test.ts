@@ -3,6 +3,7 @@ import { nextTick } from 'vue';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import App from '../src/App.vue';
 import EdgeSheet from '../src/components/EdgeSheet.vue';
+import SetupWelcome from '../src/components/SetupWelcome.vue';
 import { SETUP_WELCOME_STORAGE_KEY } from '../src/composables/useSetupWelcome';
 
 const api = vi.hoisted(() => ({
@@ -45,6 +46,31 @@ afterEach(() => {
 });
 
 describe('Setup welcome focus management', () => {
+  test('traps setup focus and stops shell shortcuts at its keyboard boundary', async () => {
+    const wrapper = mount(SetupWelcome, {
+      attachTo: document.body,
+      props: { t: (key: string) => key },
+    });
+    await flushPromises();
+    const welcome = wrapper.get('[data-testid="setup-welcome"]');
+    const dismiss = wrapper.get('[data-testid="setup-dismiss"]');
+    expect(welcome.attributes('role')).toBe('dialog');
+    expect(welcome.attributes('aria-modal')).toBe('true');
+    expect(welcome.attributes('aria-labelledby')).toBe('setup-title');
+    dismiss.element.focus();
+    await dismiss.trigger('keydown', { key: 'Tab' });
+    expect(document.activeElement).toBe(welcome.get('button').element);
+    await welcome.get('button').trigger('keydown', { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(dismiss.element);
+    const onWindowKeydown = vi.fn();
+    window.addEventListener('keydown', onWindowKeydown);
+    await dismiss.trigger('keydown', { key: 'P', ctrlKey: true, shiftKey: true });
+    expect(onWindowKeydown).not.toHaveBeenCalled();
+    window.removeEventListener('keydown', onWindowKeydown);
+    expect(wrapper.emitted('dismiss')).toBeUndefined();
+    wrapper.unmount();
+  });
+
   test('focuses the setup title on a first visit without an opening control', async () => {
     window.localStorage.clear();
     const wrapper = mount(App, { attachTo: document.body });
@@ -86,6 +112,7 @@ describe('Setup welcome focus management', () => {
 
     wrapper.unmount();
   });
+
 });
 
 describe('EdgeSheet', () => {

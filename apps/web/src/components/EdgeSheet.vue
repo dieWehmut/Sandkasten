@@ -22,7 +22,7 @@ const props = withDefaults(defineProps<{
   initialFocus?: string;
 }>(), { side: 'right' });
 const emit = defineEmits<{ close: [] }>();
-const { containKeydown } = useModalSurface(() => props.open, 'edge-sheet');
+const { containKeydown, trapFocus } = useModalSurface(() => props.open, 'edge-sheet');
 const panel = ref<HTMLElement>();
 const titleId = `edge-sheet-title-${Math.random().toString(36).slice(2)}`;
 const t = useTranslation();
@@ -98,24 +98,7 @@ function handleKeydown(event: KeyboardEvent): void {
     close();
     return;
   }
-  if (event.key !== 'Tab') return;
-
-  const focusable = focusableElements();
-  if (!focusable.length) {
-    event.preventDefault();
-    panel.value?.focus();
-    return;
-  }
-
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
+  trapFocus(event, panel.value);
 }
 
 onMounted(() => {

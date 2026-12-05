@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { Translator } from '../i18n/locale';
 import { useModalSurface } from '../composables/useModalSurface';
 
@@ -10,13 +11,35 @@ const props = withDefaults(defineProps<{
   intent?: 'close' | 'delete';
 }>(), { intent: 'close' });
 const emit = defineEmits<{ discard: []; cancel: [] }>();
-const { containKeydown } = useModalSurface(() => props.open, 'discard-changes');
+const { containKeydown, trapFocus } = useModalSurface(() => props.open, 'discard-changes');
+const dialog = ref<HTMLElement | null>(null);
+let opener: HTMLElement | null = null;
+
+watch(() => props.open, async (open) => {
+  if (open) {
+    const active = document.activeElement;
+    opener = active instanceof HTMLElement && !dialog.value?.contains(active) ? active : null;
+    await nextTick();
+    dialog.value?.querySelector<HTMLButtonElement>('[data-action="discard-cancel"]')?.focus();
+  } else {
+    await nextTick();
+    if (opener?.isConnected) opener.focus();
+    opener = null;
+  }
+}, { immediate: true });
+
+onBeforeUnmount(() => {
+  if (opener?.isConnected) opener.focus();
+});
 
 function onKeydown(event: KeyboardEvent): void {
   containKeydown(event);
-  if (event.key !== 'Escape') return;
-  event.preventDefault();
-  emit('cancel');
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    emit('cancel');
+    return;
+  }
+  trapFocus(event, dialog.value);
 }
 </script>
 
@@ -30,6 +53,7 @@ function onKeydown(event: KeyboardEvent): void {
       @click="emit('cancel')"
     />
     <section
+      ref="dialog"
       class="discard-dialog"
       role="alertdialog"
       aria-modal="true"

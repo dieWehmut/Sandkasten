@@ -75,5 +75,27 @@ export function useModalSurface(open: () => boolean, label: string) {
     event.stopPropagation();
   }
 
-  return { containKeydown };
+  function trapFocus(event: KeyboardEvent, panel: HTMLElement | null): void {
+    if (event.key !== 'Tab') return;
+    event.preventDefault();
+    if (!panel) return;
+
+    const focusable = Array.from(panel.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])',
+    )).filter((element) => !element.closest('[hidden], [inert]')
+      && getComputedStyle(element).display !== 'none'
+      && getComputedStyle(element).visibility !== 'hidden');
+    if (!focusable.length) {
+      panel.focus();
+      return;
+    }
+
+    const current = focusable.indexOf(document.activeElement as HTMLElement);
+    const next = event.shiftKey
+      ? (current <= 0 ? focusable.length - 1 : current - 1)
+      : (current < 0 || current === focusable.length - 1 ? 0 : current + 1);
+    focusable[next].focus();
+  }
+
+  return { containKeydown, trapFocus };
 }

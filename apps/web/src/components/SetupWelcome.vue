@@ -8,7 +8,7 @@ import { useModalSurface } from '../composables/useModalSurface';
 
 withDefaults(defineProps<{ t: Translator; locale?: Locale }>(), { locale: 'en' });
 const emit = defineEmits<{ dismiss: []; changeLocale: [locale: Locale] }>();
-const { containKeydown } = useModalSurface(() => true, 'setup-welcome');
+const { containKeydown, trapFocus } = useModalSurface(() => true, 'setup-welcome');
 const mode = ref<InstallMode>('cli');
 const runtimePreset = ref<RuntimePreset>('core');
 const title = ref<HTMLElement | null>(null);
@@ -16,16 +16,21 @@ const title = ref<HTMLElement | null>(null);
 onMounted(() => {
   void nextTick(() => title.value?.focus());
 });
+
+function onKeydown(event: KeyboardEvent): void {
+  containKeydown(event);
+  trapFocus(event, event.currentTarget as HTMLElement);
+}
 </script>
 
 <template>
-  <main class="setup-welcome" data-testid="setup-welcome" @keydown="containKeydown">
+  <main class="setup-welcome" role="dialog" aria-modal="true" aria-labelledby="setup-title" data-testid="setup-welcome" @keydown="onKeydown">
     <header class="setup-welcome__intro">
       <div class="setup-welcome__toolbar">
         <p class="eyebrow">{{ t('brand.name') }}</p>
         <LocaleSwitcher :locale="locale" :t="t" @change="emit('changeLocale', $event)" />
       </div>
-      <h1 ref="title" data-testid="setup-title" tabindex="-1">{{ t('setup.title') }}</h1>
+      <h1 id="setup-title" ref="title" data-testid="setup-title" tabindex="-1">{{ t('setup.title') }}</h1>
       <p>{{ t('setup.subtitle') }}</p>
     </header>
 

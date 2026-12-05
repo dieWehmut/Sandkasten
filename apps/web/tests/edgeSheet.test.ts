@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, nextTick } from 'vue';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import EdgeSheet from '../src/components/EdgeSheet.vue';
@@ -172,6 +172,42 @@ describe('EdgeSheet focus containment', () => {
     await dialog.trigger('keydown', { key: 'Tab' });
     expect(document.activeElement).not.toBe(backdrop.element);
     expect(dialog.element.contains(document.activeElement)).toBe(true);
+  });
+});
+
+describe('EdgeSheet focus order', () => {
+  test('moves through each control, wraps both directions, and restores the opener', async () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    const wrapper = mountSheet(
+      { open: true, title: 'Keyboard test' },
+      '<button data-testid="first">First</button><button data-testid="second">Second</button>',
+    );
+    await flushPromises();
+    const first = wrapper.get('[data-testid="first"]');
+    const second = wrapper.get('[data-testid="second"]');
+    const close = wrapper.get('.edge-sheet__header button');
+    expect(document.activeElement).toBe(close.element);
+
+    await close.trigger('keydown', { key: 'Tab' });
+    expect(document.activeElement).toBe(first.element);
+    await first.trigger('keydown', { key: 'Tab' });
+    expect(document.activeElement).toBe(second.element);
+    await second.trigger('keydown', { key: 'Tab' });
+    expect(document.activeElement).toBe(close.element);
+    await close.trigger('keydown', { key: 'Tab' });
+    expect(document.activeElement).toBe(first.element);
+    await first.trigger('keydown', { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(close.element);
+
+    await close.trigger('keydown', { key: 'Escape' });
+    await wrapper.setProps({ open: false });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="edge-sheet-panel"]').exists()).toBe(false);
+    expect(document.activeElement).toBe(opener);
+    unmountSheet(wrapper);
+    opener.remove();
   });
 });
 

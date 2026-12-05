@@ -19,7 +19,7 @@ const emit = defineEmits<{
   save: [value: string];
   close: [];
 }>();
-const { containKeydown } = useModalSurface(() => props.open, "api-endpoint");
+const { containKeydown, trapFocus } = useModalSurface(() => props.open, "api-endpoint");
 
 const englishTranslator = createTranslator("en");
 const translate = computed(() => props.t ?? englishTranslator);
@@ -57,13 +57,6 @@ watch(() => props.open, (open) => {
   wasOpen = open;
 }, { immediate: true });
 
-function focusables(): HTMLElement[] {
-  if (!dialog.value) return [];
-  return Array.from(dialog.value.querySelectorAll<HTMLElement>(
-    'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-  )).filter((element) => !element.hasAttribute('hidden'));
-}
-
 function onKeydown(event: KeyboardEvent): void {
   if (!props.open) return;
   containKeydown(event);
@@ -72,24 +65,7 @@ function onKeydown(event: KeyboardEvent): void {
     emit("close");
     return;
   }
-  if (event.key !== "Tab") return;
-
-  const items = focusables();
-  if (!items.length) {
-    event.preventDefault();
-    dialog.value?.focus();
-    return;
-  }
-  const first = items[0];
-  const last = items[items.length - 1];
-  const active = document.activeElement;
-  if (event.shiftKey && (active === first || !dialog.value?.contains(active))) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && (active === last || !dialog.value?.contains(active))) {
-    event.preventDefault();
-    first.focus();
-  }
+  trapFocus(event, dialog.value);
 }
 
 onMounted(() => document.addEventListener("keydown", onKeydown));
