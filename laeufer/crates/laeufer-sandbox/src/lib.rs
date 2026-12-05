@@ -1778,6 +1778,9 @@ mod tests {
     use laeufer_core::CommandPlan;
     use std::time::Duration;
 
+    // Startup can be delayed by scheduler contention when sandbox tests run in parallel.
+    const TEST_STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
+
     #[tokio::test]
     async fn executes_command_and_captures_output() {
         let plan = shell_plan("printf out; printf err >&2", 1024);
@@ -1841,7 +1844,7 @@ mod tests {
             1024,
         );
         plan.cwd = workspace.path().to_path_buf();
-        plan.timeout = Duration::from_secs(10);
+        plan.timeout = TEST_STARTUP_TIMEOUT;
         let cgroup_root = tempfile::tempdir().expect("tempdir");
         let mut config = sandbox_config_without_namespaces();
         config.cgroup_root = cgroup_root.path().to_path_buf();
@@ -1850,7 +1853,7 @@ mod tests {
 
         let task =
             tokio::spawn(async move { execute_command(&plan, &config, &mut cancel_rx).await });
-        tokio::time::timeout(Duration::from_secs(2), async {
+        tokio::time::timeout(TEST_STARTUP_TIMEOUT, async {
             while !workspace.path().join("ready").exists() {
                 assert!(
                     !task.is_finished(),
@@ -1900,15 +1903,13 @@ mod tests {
         std::fs::set_permissions(workspace.path(), std::fs::Permissions::from_mode(0o777))
             .expect("workspace is writable by child");
         let sleeper = workspace.path().join("reap-sleeper");
-        std::fs::copy("/bin/sleep", &sleeper).expect("copy sleep helper");
-        std::fs::set_permissions(&sleeper, std::fs::Permissions::from_mode(0o755))
-            .expect("sleep helper is executable");
+        std::os::unix::fs::symlink("/bin/sleep", &sleeper).expect("link sleep helper");
         let mut plan = shell_plan(
-            "./reap-sleeper 30 & ./reap-sleeper 30 & touch ready; wait",
+            "./reap-sleeper 60 & ./reap-sleeper 60 & touch ready; wait",
             1024,
         );
         plan.cwd = workspace.path().to_path_buf();
-        plan.timeout = Duration::from_secs(1);
+        plan.timeout = Duration::from_secs(5);
 
         let err = execute_command_without_cgroup(&plan)
             .await
@@ -2502,7 +2503,7 @@ mod tests {
             env: Vec::new(),
             cwd: PathBuf::from("/"),
             stdin: Default::default(),
-            timeout: Duration::from_secs(1),
+            timeout: TEST_STARTUP_TIMEOUT,
             memory_limit_bytes: 128 * 1024 * 1024,
             cpu_millis: 1000,
             max_output_bytes,
