@@ -124,6 +124,12 @@ describe('app-owned terminal sessions', () => {
     await terminal.dispose();
   });
 
+  test('leaves bracketed paste control sequences to the terminal emulator', async () => {
+    const host = fakeBridge(); const terminal = useTerminal(host.bridge); await terminal.create();
+    expect(mocks.terminals[0].options.ignoreBracketedPasteMode).toBe(true);
+    await terminal.dispose();
+  });
+
   test('forwards real keyboard bytes including interrupt and fitted resize to the PTY', async () => {
     const host = fakeBridge(); const terminal = useTerminal(host.bridge); await terminal.create();
     mocks.terminals[0].input('echo hello\r'); mocks.terminals[0].input('\x03');
