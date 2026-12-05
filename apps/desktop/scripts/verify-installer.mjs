@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { getPath7za } from 'app-builder-lib/out/toolsets/7zip.js';
 
 import { parseSevenZipListing, verifyPayloadsFromFile } from '../src/installer-payload.mjs';
-import { readDefaultInstallerPath } from '../src/installer-path.mjs';
+import { readDefaultInstallerPaths } from '../src/installer-path.mjs';
 
 // Resolve the default artifact from the repository root so the script works
 // from apps/desktop (npm script) and from the repository root alike.
@@ -28,7 +28,7 @@ function listEntries(sevenZip, archive) {
 
 async function main() {
   const installer = path.resolve(
-    process.argv[2] ?? readDefaultInstallerPath(repositoryRoot, path.join(desktopRoot, 'package.json')),
+    process.argv[2] ?? readDefaultInstallerPaths(repositoryRoot, path.join(desktopRoot, 'package.json')),
   );
   const stats = statSync(installer, { throwIfNoEntry: false });
   if (!stats?.isFile()) {

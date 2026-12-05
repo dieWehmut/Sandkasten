@@ -190,11 +190,12 @@ remove the user's application settings.
 
 ## Windows installer
 
-`npm run package:win` builds an assisted NSIS installer
-(`Sandkasten-<version>-Setup.exe`) for x64 and arm64. It installs per user,
-lets the user pick the destination directory, and creates desktop and Start Menu
-shortcuts. The installer is unsigned, so Windows SmartScreen may warn on first
-launch.
+`npm run package:win` builds assisted NSIS installers for x64 and arm64 as
+`Sandkasten-<version>-x64-Setup.exe` and
+`Sandkasten-<version>-arm64-Setup.exe`. Each installer is per user, lets the
+user pick the destination directory, and creates desktop and Start Menu
+shortcuts. The installers are unsigned, so Windows SmartScreen may warn on
+first launch.
 
 The payload is compressed with the classic BCJ filter. 7-Zip 24 selects the
 newer ARM64 branch-converter filter for arm64 binaries when building on an
@@ -219,7 +220,7 @@ terminal on a Windows runner for each architecture before publishing.
 Verify a built installer before publishing it:
 
 ```sh
-npm run verify:installer                 # default: tmp/desktop-dist setup executable
+npm run verify:installer                 # default: both architecture-specific installers
 node scripts/verify-installer.mjs <setup.exe>
 ```
 
@@ -239,11 +240,13 @@ GH_TOKEN=<token> npm run release:desktop
 ```
 
 `release:desktop` re-verifies the payload, then creates (or reuses) the
-`v<version>` release and uploads `Sandkasten-<version>-Setup.exe`. An existing
-release or same-name asset is left untouched unless `--update` is explicitly
-passed. Pass `--dry-run` to print the plan without touching GitHub, `--file <path>` to
-upload a specific artifact, or `--notes-file <path>` for multiline release
-notes (`--notes` takes short inline text). With `--update`, re-running the
-command refreshes the release title and notes and replaces same-name assets.
-`GH_TOKEN` (or `GITHUB_TOKEN`) needs `repo` scope; the script never reads or stores any other
-credential.
+`v<version>` release and uploads both architecture-specific setup executables.
+It fails before contacting GitHub if either default artifact is missing. An
+existing release or same-name asset is left untouched unless `--update` is
+explicitly passed. Pass `--dry-run` to print the plan without touching GitHub,
+repeat `--file <path>` for a selected set of artifacts, or pass one
+architecture-specific `--file <path>` for a single-architecture release. Use
+`--notes-file <path>` for multiline release notes (`--notes` takes short inline
+text). With `--update`, re-running the command refreshes the release title and
+notes and replaces same-name assets. `GH_TOKEN` (or `GITHUB_TOKEN`) needs
+`repo` scope; the script never reads or stores any other credential.
