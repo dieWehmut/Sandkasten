@@ -109,13 +109,29 @@ function collect(stream, limit, state) {
   });
 }
 
-function runStep(step, { spawnImpl, cwd, timeoutMs, maxOutputBytes, onSpawn, env }) {
+function terminateChild(child, platform, killProcess) {
+  if (platform !== 'win32' && child?.pid) {
+    try {
+      killProcess(-child.pid, 'SIGKILL');
+      return;
+    } catch {
+      // Fall back to the direct child if its process group has already exited.
+    }
+  }
+  try {
+    child?.kill('SIGKILL');
+  } catch {
+    // The process already exited.
+  }
+}
+
+function runStep(step, { spawnImpl, cwd, timeoutMs, maxOutputBytes, onSpawn, env, platform, killProcess }) {
   return new Promise((resolve, reject) => {
     const stdout = { text: '', bytes: 0, truncated: false };
     const stderr = { text: '', bytes: 0, truncated: false };
     let child;
     try {
-      child = spawnImpl(step.command, step.args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: nodeHelperEnvironment(step.command, env) });
+      child = spawnImpl(step.command, step.args, { cwd, windowsHide: true, detached: platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'], env: nodeHelperEnvironment(step.command, env) });
     } catch (error) {
       reject(error);
       return;
@@ -127,7 +143,7 @@ function runStep(step, { spawnImpl, cwd, timeoutMs, maxOutputBytes, onSpawn, env
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill('SIGKILL');
+      terminateChild(child, platform, killProcess);
     }, timeoutMs);
     let settled = false;
     const finish = (value) => {
@@ -158,6 +174,7 @@ function runStep(step, { spawnImpl, cwd, timeoutMs, maxOutputBytes, onSpawn, env
 
 export function createLocalRunner(options = {}) {
   const spawnImpl = options.spawnImpl ?? nodeSpawn;
+  const killProcess = options.killProcess ?? process.kill.bind(process);
   const env = options.env ? { ...process.env, ...options.env } : process.env;
   const platform = options.platform ?? process.platform;
   const tmpRoot = options.tmpRoot ?? os.tmpdir();
@@ -222,7 +239,7 @@ export function createLocalRunner(options = {}) {
     try {
       if (plan.compile) {
         await mkdir(path.dirname(plan.executable), { recursive: true });
-        const compiled = await runStep(plan.compile, { spawnImpl, cwd: plan.workDirectory, timeoutMs, maxOutputBytes, env, onSpawn: (child) => { state.child = child; } });
+        const compiled = await runStep(plan.compile, { spawnImpl, cwd: plan.workDirectory, timeoutMs, maxOutputBytes, env, platform, killProcess, onSpawn: (child) => { state.child = child; } });
         result.compileStdout = compiled.stdout;
         result.compileStderr = compiled.stderr;
         if (compiled.timedOut) {
@@ -238,7 +255,7 @@ export function createLocalRunner(options = {}) {
         }
       }
 
-      const executed = await runStep(plan.run, { spawnImpl, cwd: plan.workDirectory, timeoutMs, maxOutputBytes, env, onSpawn: (child) => { state.child = child; } });
+      const executed = await runStep(plan.run, { spawnImpl, cwd: plan.workDirectory, timeoutMs, maxOutputBytes, env, platform, killProcess, onSpawn: (child) => { state.child = child; } });
       result.stdout = executed.stdout;
       result.stderr = executed.stderr;
       result.truncated = executed.truncated;
@@ -279,11 +296,7 @@ export function createLocalRunner(options = {}) {
     const state = activeRuns.get(jobId);
     if (!state) return false;
     state.canceled = true;
-    try {
-      state.child?.kill('SIGKILL');
-    } catch {
-      // The process already exited.
-    }
+    terminateChild(state.child, platform, killProcess);
     return true;
   }
 
