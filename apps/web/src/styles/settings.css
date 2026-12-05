@@ -616,6 +616,9 @@
 @media (max-width: 600px) {
   .settings-page {
     padding: 14px 14px 32px;
+    padding-right: max(14px, env(safe-area-inset-right));
+    padding-bottom: max(32px, env(safe-area-inset-bottom));
+    padding-left: max(14px, env(safe-area-inset-left));
   }
 
   .settings-theme-options button {
