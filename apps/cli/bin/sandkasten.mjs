@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -52,6 +52,11 @@ export const EXIT_JOB_FAILED = 1;
 export const EXIT_USAGE = 2;
 export const EXIT_API = 3;
 
+async function readVersion() {
+  const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  return packageJson.version;
+}
+
 async function readSource(file) {
   try {
     return await readFile(file, 'utf8');
@@ -65,6 +70,11 @@ export async function execute(parsed, streams = {}) {
   const err = streams.err ?? ((text) => process.stderr.write(text));
   const { command } = parsed;
   const options = { ...parsed.options, apiBaseUrl: parsed.options.api };
+
+  if (command === '--version' || command === '-v') {
+    out(`${await readVersion()}\n`);
+    return EXIT_SUCCESS;
+  }
 
   if (command === 'runtimes') {
     const runtimes = await fetchRuntimes(options);
@@ -131,6 +141,19 @@ async function main() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  runMain();
+} else if (process.argv[1]) {
+  realpath(process.argv[1])
+    .then((resolvedPath) => {
+      if (resolvedPath === fileURLToPath(import.meta.url)) runMain();
+    })
+    .catch((error) => {
+      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+      process.exitCode = 1;
+    });
+}
+
+function runMain() {
   main().catch((error) => {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;
