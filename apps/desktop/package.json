@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "description": "Electron desktop workbench for the Sandkasten WebUI",
+  "author": "dieWehmut <diesehnsucht0@gmail.com>",
+  "homepage": "https://github.com/dieWehmut/Sandkasten",
+  "desktopName": "sandkasten.desktop",
   "type": "module",
   "main": "src/main.mjs",
   "engines": {
@@ -16,6 +19,7 @@
     "e2e": "node scripts/e2e-ide.mjs",
     "e2e:refinement": "node scripts/e2e-refinement.mjs",
     "package:dir": "electron-builder --dir --config electron-builder.config.mjs",
+    "package:linux": "electron-builder --linux AppImage deb --x64 --config electron-builder.config.mjs",
     "package:win": "electron-builder --win --config electron-builder.config.mjs",
     "verify:installer": "node scripts/verify-installer.mjs",
     "release:desktop": "node scripts/publish-release.mjs"

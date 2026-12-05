@@ -141,6 +141,7 @@ npm run smoke       # headless Electron launch against apps/web/dist
 npm run e2e         # drives the real app: open folder, edit, save, run, screenshots
 npm run e2e:refinement  # setup scrolling, welcome actions, and the real terminal
 npm run package:dir # electron-builder unpacked output under tmp/desktop-dist
+npm run package:linux # AppImage and Debian package (x64) under tmp/desktop-dist
 npm run package:win # NSIS installer (x64 + arm64) under tmp/desktop-dist
 ```
 
@@ -178,6 +179,14 @@ into `resources/web-dist`, which the main process resolves through
 for Windows x64 and arm64 are kept as-is (`npmRebuild` stays off on Windows)
 and unpacked beside the asar together with `src/terminal-worker.mjs`, because a
 native Worker cannot start from inside an archive.
+
+## Linux packages
+
+`npm run package:linux` builds `Sandkasten-<version>-x86_64.AppImage` and
+`Sandkasten-<version>-amd64.deb`. The Debian package installs under
+`/opt/Sandkasten`, creates the `sandkasten-desktop` command and a desktop
+entry, and removes those integration files during uninstall. It does not
+remove the user's application settings.
 
 ## Windows installer
 
