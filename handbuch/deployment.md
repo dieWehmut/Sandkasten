@@ -150,34 +150,93 @@ kubectl -n sandkasten exec statefulset/sandkasten-postgres -- \
 test -s sandkasten-before-vX.Y.Z.dump
 ```
 
-Replace both image versions in a working copy, then render and validate the manifests. Delete the completed, fixed-name migration Job before applying so the upgrade runs the idempotent `speicher/schema.sql` again:
+Replace both image versions in a working copy, then render and validate the manifests. The checked-in `sandkasten-migrate` Job is a bootstrap-only v1 initializer for an empty database. Its fixed name makes it ineligible for `kubectl apply` after completion, and its schema is not an idempotent upgrade migration. An existing cluster must use the release's forward migration instructions and an explicitly versioned migration Job. Do not delete or recreate `sandkasten-migrate`, and do not run `speicher/schema.sql` again.
 
 ```sh
-kubectl kustomize einsatz/k8s > /tmp/sandkasten-vX.Y.Z.yaml
-kubectl apply --dry-run=server -f /tmp/sandkasten-vX.Y.Z.yaml
-kubectl -n sandkasten delete job sandkasten-migrate --ignore-not-found
-kubectl apply -f /tmp/sandkasten-vX.Y.Z.yaml
-kubectl -n sandkasten wait --for=condition=complete job/sandkasten-migrate --timeout=10m
+kubectl apply --dry-run=server -f /path/to/vX.Y.Z/04-api.yaml \
+  -f /path/to/vX.Y.Z/06-laeufer.yaml
+kubectl apply -f /path/to/vX.Y.Z/04-api.yaml \
+  -f /path/to/vX.Y.Z/06-laeufer.yaml
 kubectl -n sandkasten rollout status deployment/sandkasten-api --timeout=5m
 kubectl -n sandkasten rollout status daemonset/sandkasten-laeufer --timeout=5m
 ```
 
-Confirm that the API, runner, and migration are healthy, then submit a job and verify its result. If a step fails, retain its logs and stop further workload or node changes.
+Select only `04-api.yaml` and `06-laeufer.yaml`, with the release's reviewed configuration changes, when updating a running cluster. The file list must not contain `07-migrate.yaml` or the schema ConfigMap. Do not run `kubectl apply -k einsatz/k8s` against an initialized database. Apply forward migrations from a reviewed release-specific manifest, and never turn the bootstrap Job into a recurring release Job.
+
+Confirm that the API and runner are healthy, then submit a job and verify its result. If a step fails, retain its logs and stop further workload or node changes.
 
 ### Rollback and restore
 
-Before a new migration has run, or after verifying that its schema changes are backward-compatible additions, restore both manifests to `vA.B.C`. Render and apply the old manifests, rerun the migration Job, and wait for both rollouts using the commands above. A database restore is not part of a routine application rollback.
+A rollback without a forward migration restores the `vA.B.C` API and runner manifests only. Do not recreate the bootstrap Job or rerun `speicher/schema.sql`. A database restore is not part of a routine application rollback.
 
-If a migration changed or removed data required by the old version, stop writes and restore the pre-upgrade backup. This discards writes made after the backup. Confirm the backup file and recovery point before proceeding:
+If a migration changed or removed data required by the old version, stop every API and runner writer and restore the pre-upgrade backup. This discards writes made after the backup. Confirm the backup file, source database, and recovery point before proceeding. Schedule maintenance because this procedure takes the service offline. Run each command from a shell with `set -e` enabled so a failed drain or restore prevents the remaining steps.
+
+Stop the API and remove all runner pods with a maintenance-only node selector. Wait for both workload types to terminate before touching database sessions. Saving and later restoring a runner manifest is required because `kubectl rollout undo` cannot undo this node selector. After the API is stopped, cancel or quiesce any remaining active jobs according to the operator's recovery plan. Their recorded `RUNNING` state cannot prove that execution is still safe, and the restore will discard their later writes. If restoring the saved DaemonSet manifest fails, remove the maintenance node selector explicitly before starting any runner.
 
 ```sh
+set -e
+kubectl -n sandkasten get daemonset sandkasten-laeufer -o yaml > /tmp/sandkasten-laeufer-before-restore.yaml
 kubectl -n sandkasten scale deployment/sandkasten-api --replicas=0
-kubectl -n sandkasten exec -i statefulset/sandkasten-postgres -- \
-  sh -ec 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --no-privileges' \
-  < sandkasten-before-vX.Y.Z.dump
+kubectl -n sandkasten patch daemonset sandkasten-laeufer --type merge \
+  -p '{"spec":{"template":{"spec":{"nodeSelector":{"sandkasten.dev/maintenance":"restore"}}}}}'
+kubectl -n sandkasten wait --for=delete pod \
+  -l 'app.kubernetes.io/name in (sandkasten-api,sandkasten-laeufer)' --timeout=5m
+kubectl -n sandkasten get pods \
+  -l 'app.kubernetes.io/name in (sandkasten-api,sandkasten-laeufer)'
 ```
 
-Runner database probes can fail and restart runner Pods while PostgreSQL is being restored. After the restore, apply the `vA.B.C` manifests, recreate the migration Job, and wait for the API and runner. Verify both image versions, `/healthz`, runner `pg_isready` probes, and a job submission with its result.
+The final `get pods` must show no resources. Do not proceed if a pod remains. Disable any external worker, scheduled migration, or administrative writer as well. Keep this selector in place until the entire restore and verification sequence succeeds. After the workload pods terminate, terminate their remaining pooled sessions, then verify that no other database session remains. Termination is requested asynchronously by PostgreSQL, so a returned `pg_terminate_backend` row alone is insufficient. The following query waits up to 30 seconds for termination and fails if any other session remains. The connection used by `psql` is excluded by PID.
+
+```sh
+kubectl -n sandkasten exec statefulset/sandkasten-postgres -- sh -ec '
+  psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" <<'"'"'SQL'"'"'
+SELECT pg_terminate_backend(pid)
+FROM pg_stat_activity
+WHERE datname = current_database() AND pid <> pg_backend_pid();
+DO $$
+DECLARE
+  remaining integer;
+BEGIN
+  FOR attempt IN 1..30 LOOP
+    SELECT count(*) INTO remaining FROM pg_stat_activity
+    WHERE datname = current_database() AND pid <> pg_backend_pid();
+    EXIT WHEN remaining = 0;
+    PERFORM pg_sleep(1);
+  END LOOP;
+  IF remaining > 0 THEN
+    RAISE EXCEPTION 'database connections remain after drain';
+  END IF;
+END
+$$;
+SQL
+  pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+    --clean --if-exists --no-owner --no-privileges --exit-on-error
+' < sandkasten-before-vX.Y.Z.dump
+```
+
+The shell redirects the dump into `sh`'s standard input. PostgreSQL drains use separate `psql` connections, leaving the restore stream available to `pg_restore`. An `ON_ERROR_STOP` or `--exit-on-error` failure leaves the API and runner stopped. If `pg_terminate_backend` returns `false` for a session, or the final connection check fails, resolve that session and repeat the drain. Investigate the restore before retrying it, and do not restart writers automatically.
+
+While writers are still stopped, verify the restored schema and row counts against the pre-restore inventory. At minimum run the following query and compare representative job attempts, artifacts, output, and cancellation state with the source. Verify table ownership, grants, and RLS against the database operations runbook.
+
+```sh
+kubectl -n sandkasten exec statefulset/sandkasten-postgres -- \
+  sh -ec 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+SELECT count(*) AS jobs FROM jobs;
+SELECT count(*) AS job_attempts FROM job_attempts;
+SELECT count(*) AS job_events FROM job_events;
+SELECT count(*) AS job_artifacts FROM job_artifacts;
+SELECT status, count(*) FROM jobs GROUP BY status ORDER BY status;
+SQL
+```
+
+Only after those checks pass, restore the saved runner DaemonSet manifest to remove the maintenance selector and apply the `vA.B.C` API manifest. Do not apply the old bootstrap Job. Check both image versions, wait for rollout completion, then verify `/healthz`, runner `pg_isready` probes, and a job submission with its result before reopening traffic.
+
+```sh
+kubectl apply -f /tmp/sandkasten-laeufer-before-restore.yaml
+kubectl apply -f /path/to/vA.B.C/04-api.yaml
+kubectl -n sandkasten rollout status deployment/sandkasten-api --timeout=5m
+kubectl -n sandkasten rollout status daemonset/sandkasten-laeufer --timeout=5m
+```
 
 ## Local Development
 
