@@ -19,6 +19,7 @@ import { sshConfigPath } from './remote.mjs';
 import { applyCloseToTrayPolicy, createAppTray, trayIconPath } from './tray.mjs';
 import { createUpdateChecker } from './updates.mjs';
 import { createTrayProbe } from './tray-probe.mjs';
+import { registerTrustedIpc } from './ipc-trust.mjs';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -75,8 +76,12 @@ async function start() {
   };
   const trayProbe = createTrayProbe();
 
-  registerDesktopIpc({ ipcMain, dialog, runner, isolated, session, getWindow: focusedWindow });
   const bundledIndex = path.join(activeDistribution, 'index.html');
+  const getWindowForContents = (contents) => BrowserWindow.fromWebContents(contents);
+  const trustedRegistration = { ipcMain, bundledIndex, getWindowForContents };
+  registerTrustedIpc(trustedRegistration, (trustedIpc) => (
+    registerDesktopIpc({ ipcMain: trustedIpc, dialog, runner, isolated, session, getWindow: focusedWindow })
+  ));
   const terminal = createTerminalHost({
     spawn: spawnPty,
     profiles: await discoverTerminalProfiles(),
@@ -86,21 +91,21 @@ async function start() {
   });
   registerTerminalIpc({
     ipcMain, terminal, bundledIndex,
-    getWindowForContents: (contents) => BrowserWindow.fromWebContents(contents),
+    getWindowForContents,
   });
   // The SSH host list and the remembered remote directories come from the
   // user's own files; this feature never writes the SSH config itself.
-  registerRemoteIpc({
-    ipcMain,
+  registerTrustedIpc(trustedRegistration, (trustedIpc) => registerRemoteIpc({
+    ipcMain: trustedIpc,
     configPath: sshConfigPath(),
     storePath: path.join(app.getPath('userData'), 'remote-hosts.json'),
-  });
-  registerWindowChromeIpc({
-    ipcMain,
+  }));
+  registerTrustedIpc(trustedRegistration, (trustedIpc) => registerWindowChromeIpc({
+    ipcMain: trustedIpc,
     Menu,
-    getWindowForContents: (webContents) => BrowserWindow.fromWebContents(webContents),
+    getWindowForContents,
     bundledIndex,
-  });
+  }));
   Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({ send: sendToWindow })));
 
   // The end-to-end run cannot read a native modal, so the probe answers the

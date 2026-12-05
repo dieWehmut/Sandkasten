@@ -34,6 +34,7 @@ test('builds a bounded unshare invocation that runs inside the file folder', () 
   });
   assert.equal(command.executable, 'wsl.exe');
   assert.deepEqual(command.args.slice(0, 4), ['-d', 'Ubuntu-22.04', '--exec', 'unshare']);
+  assert.ok(command.args.includes('--kill-child=SIGKILL'));
   assert.ok(command.args.includes('--net'));
   assert.ok(command.args.includes('--pid'));
   assert.equal(command.workingDirectory, '/mnt/c/ws/pkg');

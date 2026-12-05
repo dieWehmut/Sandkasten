@@ -38,11 +38,32 @@ export const WINDOWS_NODE_MODULE_EXCLUDES = Object.freeze([
   '!node_modules/node-pty/**/*.test.js',
 ]);
 
+// Linux loads build/Release/pty.node. Preserve its executable mode and discard
+// the node-pty development tree and prebuilds for every other platform.
+export const LINUX_NODE_MODULE_EXCLUDES = Object.freeze([
+  '!README.md',
+  '!tests/**/*',
+  '!node_modules/node-addon-api/**/*',
+  '!node_modules/node-pty/build/Debug/**/*',
+  '!node_modules/node-pty/build/Release/node-addon-api/**/*',
+  '!node_modules/node-pty/build/Release/obj.target/**/*',
+  '!node_modules/node-pty/deps/**/*',
+  '!node_modules/node-pty/node-addon-api/**/*',
+  '!node_modules/node-pty/prebuilds/**/*',
+  '!node_modules/node-pty/scripts/**/*',
+  '!node_modules/node-pty/src/**/*',
+  '!node_modules/node-pty/third_party/**/*',
+  '!node_modules/node-pty/typings/**/*',
+  '!node_modules/node-pty/binding.gyp',
+  '!node_modules/node-pty/**/*.map',
+  '!node_modules/node-pty/**/*.test.js',
+]);
+
 export default {
   appId: 'tech.diesw.sandkasten',
   productName: 'Sandkasten',
-  // node-pty 1.1 ships N-API prebuilds for both Windows targets. Rebuilding on
-  // the host would discard these and make cross-architecture packages fragile.
+  // Keep host-native rebuilds for Linux and macOS. Windows overrides this for
+  // both native and cross-hosted packaging to retain node-pty's N-API prebuilds.
   npmRebuild: process.platform !== 'win32',
   asarUnpack: ['node_modules/node-pty/**/*', 'src/terminal-worker.mjs'],
   directories: {
@@ -61,6 +82,7 @@ export default {
     },
   ],
   win: {
+    npmRebuild: false,
     files: [...APP_FILE_PATTERNS, ...WINDOWS_NODE_MODULE_EXCLUDES],
     icon: path.join(appRoot, 'build', 'icon.ico'),
     target: [
@@ -71,7 +93,14 @@ export default {
     target: ['dir'],
   },
   linux: {
-    target: ['dir'],
+    files: [...APP_FILE_PATTERNS, ...LINUX_NODE_MODULE_EXCLUDES],
+    syncDesktopName: true,
+    category: 'Development',
+    artifactName: 'Sandkasten-${version}-${arch}.${ext}',
+    target: [
+      { target: 'AppImage', arch: ['x64'] },
+      { target: 'deb', arch: ['x64'] },
+    ],
   },
   nsis: {
     oneClick: false,

@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { startE2eApiStub } from './e2e-api-stub.mjs';
-import { assertNoUnexpectedConsoleErrors } from './e2e-console-errors.mjs';
+import { assertNoUnexpectedPageErrors, collectPageErrors } from './e2e-console-errors.mjs';
 import { selectTheme } from './e2e-theme.mjs';
 import { verifyTrayUpdate } from './e2e-tray-update.mjs';
 import { dropdownOptionState, selectDropdown } from './e2e-dropdown.mjs';
@@ -120,16 +120,7 @@ async function main() {
     const page = await app.firstWindow();
     const waitForOutput = (marker, timeout) => page.waitForFunction((text) =>
       Array.from(document.querySelectorAll('.output-viewer pre')).some((node) => node.textContent?.includes(text)), marker, { timeout });
-    const consoleMessages = [];
-    const requestFailures = [];
-    page.on('console', (message) => consoleMessages.push(`${message.type()}: ${message.text()}`));
-    page.on('pageerror', (error) => consoleMessages.push(`pageerror: ${error.message}`));
-    page.on('requestfailed', (request) => requestFailures.push({
-      url: request.url(),
-      errorText: request.failure()?.errorText ?? 'unknown',
-    }));
-    checks.consoleMessages = consoleMessages;
-    checks.requestFailures = requestFailures;
+    checks.pageErrors = collectPageErrors(page);
 
     await page.waitForSelector('[data-testid="app-shell"]', { timeout: 30_000 });
     if (await page.locator('[data-testid="setup-dismiss"]').count()) {
@@ -815,9 +806,7 @@ async function main() {
     assert.equal(checks.layout?.noPageScroll, true);
     assert.equal(checks.layout?.fullHeight, true);
     assert.deepEqual(checks.rendererErrors, []);
-    assert.ok(!checks.consoleMessages.some((message) => message.startsWith('pageerror:')), 'renderer must not raise uncaught errors');
-    assert.deepEqual(checks.requestFailures, [], 'renderer must not emit failed network requests');
-    assertNoUnexpectedConsoleErrors(checks.consoleMessages, { context: 'desktop IDE E2E' });
+    assertNoUnexpectedPageErrors(checks.pageErrors, { context: 'desktop IDE E2E' });
     checks.apiStubRequests = apiStub.requests;
     assert.ok(
       checks.apiStubRequests.some((request) => request.method === 'GET' && request.url === '/v1/runtimes'),

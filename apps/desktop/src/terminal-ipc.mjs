@@ -1,20 +1,13 @@
 import { pathToFileURL } from 'node:url';
 import { IPC_CHANNELS } from './ipc.mjs';
+import { trustedApplicationFrame } from './ipc-trust.mjs';
 
 export function registerTerminalIpc({ ipcMain, terminal, getWindowForContents, bundledIndex }) {
   const bundledUrl = pathToFileURL(bundledIndex).href;
   const tracked = new WeakSet();
   function trustedOwner(event) {
     const sender = event?.sender;
-    const window = sender && getWindowForContents(sender);
-    let frameUrl;
-    try {
-      const url = new URL(event?.senderFrame?.url);
-      url.hash = '';
-      frameUrl = url.href;
-    } catch { /* Missing or malformed URLs are untrusted. */ }
-    if (!window || window.isDestroyed() || sender.isDestroyed() || window.webContents !== sender
-        || event.senderFrame !== sender.mainFrame || frameUrl !== bundledUrl) {
+    if (!trustedApplicationFrame(event, getWindowForContents, bundledUrl)) {
       throw new Error('Terminal access requires a trusted application frame.');
     }
     if (!tracked.has(sender)) {

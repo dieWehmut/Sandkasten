@@ -9,7 +9,7 @@
     "check:bundle": "node scripts/check-bundle-budget.mjs",
     "typecheck": "tsc --noEmit",
     "serve": "node scripts/serve.mjs",
-    "test": "vitest run && node --test test.mjs tests/serve.test.mjs tests/bundle-budget.test.mjs ../../scripts/tests/webui-browser-smoke.test.mjs",
+    "test": "vitest run && node --test test.mjs tests/mobileSafeArea.test.mjs tests/serve.test.mjs tests/bundle-budget.test.mjs ../../scripts/tests/webui-browser-smoke.test.mjs",
     "test:bundle-budget": "node --test tests/bundle-budget.test.mjs",
     "test:browser": "node ../../scripts/webui-browser-smoke.mjs",
     "test:watch": "vitest"

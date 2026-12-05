@@ -108,13 +108,14 @@ carries the section name and the search field over a rule, group titles at the
 settings-editor size, and rows with the editor's padding and hover highlight. A
 setting the user changed from its default — an overridden color, a non-default
 color scheme — carries the two-pixel accent bar VS Code puts on a modified
-setting. The sections are general, appearance, connection, and workbench.
-Appearance offers system/light/dark theme previews and per-theme accent,
-background, and foreground colors, all persisted and applied to the running
-workbench. General holds the language choice, the setup guide, and the GitHub
-link; workbench moves the API endpoint and color scheme controls, and links to
-the history and inspector sheets. Escape and the back button both leave the
-screen and return focus to the control that opened it.
+setting. The sections are general, appearance, editor, files, connection, and
+workbench. Appearance offers system/light/dark theme previews, the color scheme,
+and per-theme accent, background, and foreground colors, all persisted and
+applied to the running workbench. General holds the language choice, the setup
+guide, and the GitHub link. Editor and files contain their respective settings;
+connection contains the API endpoint; workbench links to the history and
+inspector sheets. Escape and the back button both leave the screen and return
+focus to the control that opened it.
 
 The output panel carries its own maximize and close controls, so it can be
 expanded or dismissed from the panel itself instead of only through the menu or
@@ -199,6 +200,11 @@ window.sandkastenDesktop = {
   onMenuCommand(handler),
 };
 ```
+
+HTML previews use an iframe with `sandbox="allow-scripts"` and
+`referrerpolicy="no-referrer"`. The sandbox has no same-origin access to the
+workbench. Preview stays available without an API; rendering alone proves no
+execution capability.
 
 Every path passed to `workspace.*` is relative to the opened folder; the main
 process rejects anything that escapes it. `runner.run({ jobId, path, language })`

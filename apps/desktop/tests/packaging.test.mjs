@@ -1,8 +1,65 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 
-import config, { APP_FILE_PATTERNS, NSIS_ARCHIVE_FILTER, WINDOWS_NODE_MODULE_EXCLUDES } from '../electron-builder.config.mjs';
+import config, {
+  APP_FILE_PATTERNS,
+  LINUX_NODE_MODULE_EXCLUDES,
+  NSIS_ARCHIVE_FILTER,
+  WINDOWS_NODE_MODULE_EXCLUDES,
+} from '../electron-builder.config.mjs';
+
+const packageManifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+
+test('the Linux package command builds both distributable formats', () => {
+  assert.match(packageManifest.scripts['package:linux'], /electron-builder --linux AppImage deb --x64/);
+  assert.deepEqual(config.linux.target, [
+    { target: 'AppImage', arch: ['x64'] },
+    { target: 'deb', arch: ['x64'] },
+  ]);
+  assert.equal(config.linux.category, 'Development');
+});
+
+test('Debian packaging supplies the required homepage and maintainer', () => {
+  assert.equal(packageManifest.homepage, 'https://github.com/dieWehmut/Sandkasten');
+  assert.match(packageManifest.author, /^dieWehmut <[^@<>]+@[^@<>]+>$/);
+});
+
+test('the desktop entry matches the Linux application id', () => {
+  assert.equal(packageManifest.desktopName, 'sandkasten.desktop');
+  assert.equal(config.linux.syncDesktopName, true);
+});
+
+test('Linux packaging excludes development files', () => {
+  const normalizeGlob = (value) => value.split('/').join(path.sep);
+  const isExcluded = (relative) => LINUX_NODE_MODULE_EXCLUDES.some((pattern) =>
+    path.matchesGlob(normalizeGlob(relative), normalizeGlob(pattern.slice(1))),
+  );
+  const retained = [
+    'node_modules/node-pty/lib/index.js',
+    'node_modules/node-pty/lib/unixTerminal.js',
+    'node_modules/node-pty/build/Release/pty.node',
+    'node_modules/node-pty/package.json',
+  ];
+  const excluded = [
+    'README.md',
+    'tests/packaging.test.mjs',
+    'node_modules/node-addon-api/index.js',
+    'node_modules/node-pty/build/Release/obj.target/pty/src/unixTerminal.o',
+    'node_modules/node-pty/deps/winpty/Makefile',
+    'node_modules/node-pty/prebuilds/win32-x64/pty.node',
+    'node_modules/node-pty/prebuilds/darwin-arm64/spawn-helper',
+    'node_modules/node-pty/scripts/prebuild.js',
+    'node_modules/node-pty/src/unixTerminal.ts',
+    'node_modules/node-pty/third_party/conpty/1.23.251008001/win10-x64/OpenConsole.exe',
+    'node_modules/node-pty/lib/index.js.map',
+    'node_modules/node-pty/lib/unixTerminal.test.js',
+  ];
+  for (const relative of retained) assert.equal(isExcluded(relative), false, `${relative} is required at runtime`);
+  for (const relative of excluded) assert.equal(isExcluded(relative), true, `${relative} should not ship`);
+  assert.deepEqual(config.linux.files, [...APP_FILE_PATTERNS, ...LINUX_NODE_MODULE_EXCLUDES]);
+});
 
 test('the Windows target builds an assisted NSIS installer for both architectures', () => {
   assert.deepEqual(config.win.target, [{ target: 'nsis', arch: ['x64', 'arm64'] }]);
@@ -69,5 +126,14 @@ test('Windows packaging removes node_modules build residue while retaining runti
 test('native PTY modules and helper executables remain outside asar', () => {
   assert.ok(config.asarUnpack.includes('node_modules/node-pty/**/*'));
   assert.ok(config.asarUnpack.includes('src/terminal-worker.mjs'), 'native Workers must start from a real unpacked path');
-  if (process.platform === 'win32') assert.equal(config.npmRebuild, false, 'use shipped N-API x64 and ARM64 binaries instead of rebuilding for the host');
+});
+
+test('Windows packaging uses node-pty prebuilds regardless of the build host', () => {
+  assert.equal(config.win.npmRebuild, false);
+});
+
+test('Linux and macOS preserve host-native module rebuilds', () => {
+  assert.equal(config.npmRebuild, process.platform !== 'win32');
+  assert.equal(config.linux.npmRebuild, undefined, 'Linux inherits the host-native rebuild setting');
+  assert.equal(config.mac.npmRebuild, undefined, 'macOS inherits the host-native rebuild setting');
 });

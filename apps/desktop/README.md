@@ -21,10 +21,14 @@ The desktop build adds these things the browser cannot do:
 1. **A real workspace folder.** `File > Open Folder…` (or the explorer button)
    picks a directory with the native dialog; files are listed, opened, edited,
    created, and deleted on disk, and `Ctrl+S` writes the buffer back.
-2. **Local execution.** `Run` executes the active file with the toolchain
-   installed on this computer (`python`, `node`, `go`, `rustc`/`gcc`/`g++`,
-   `java`, `ruby`, `php`, `bash`, `lua`, `perl`), unsandboxed, with a 20 s
-   default timeout and a 1 MiB output cap. The status bar always shows which
+2. **Local execution.** `Run` executes the active file with a toolchain
+   installed on this computer, unsandboxed, with a 20 s default timeout and a
+   1 MiB output cap. The catalog exposes the API's 58 language runtimes,
+   including SQL, Markdown, Mermaid, Graphviz, Typst, LaTeX, HTML, SCSS,
+   Tailwind CSS, TSX/React, Vue, Next.js, TypeScript, Python, Go, Rust, C/C++,
+   Java, Ruby, PHP, Bash, Lua, and Perl. Toolchain-specific notes are in
+   `src/local-runner-tools.mjs`; entries without an executable are listed but
+   cannot be run locally. The status bar always shows which
    backend ran the code (`Local run` vs `Sandbox API`); the same strip also
    reports the connection, the open file, the problems of the last run, the
    cursor, the detected indentation and line ending, the encoding, and the
@@ -137,6 +141,7 @@ npm run smoke       # headless Electron launch against apps/web/dist
 npm run e2e         # drives the real app: open folder, edit, save, run, screenshots
 npm run e2e:refinement  # setup scrolling, welcome actions, and the real terminal
 npm run package:dir # electron-builder unpacked output under tmp/desktop-dist
+npm run package:linux # AppImage and Debian package (x64) under tmp/desktop-dist
 npm run package:win # NSIS installer (x64 + arm64) under tmp/desktop-dist
 ```
 
@@ -175,6 +180,14 @@ for Windows x64 and arm64 are kept as-is (`npmRebuild` stays off on Windows)
 and unpacked beside the asar together with `src/terminal-worker.mjs`, because a
 native Worker cannot start from inside an archive.
 
+## Linux packages
+
+`npm run package:linux` builds `Sandkasten-<version>-x86_64.AppImage` and
+`Sandkasten-<version>-amd64.deb`. The Debian package installs under
+`/opt/Sandkasten`, creates the `sandkasten-desktop` command and a desktop
+entry, and removes those integration files during uninstall. It does not
+remove the user's application settings.
+
 ## Windows installer
 
 `npm run package:win` builds an assisted NSIS installer
@@ -190,6 +203,18 @@ filter and silently skips the affected entries, which produced installers
 without `Sandkasten.exe`. The filter is pinned in
 `electron-builder.config.mjs`; keep it pinned when touching the packaging
 configuration.
+
+### Packaging verification
+
+| Check | Build host | Package target | Required verification |
+| --- | --- | --- | --- |
+| Native-module configuration | Any supported Node.js 22.18+ host | Windows x64 + arm64 | `node --test tests/packaging.test.mjs tests/app-icon.test.mjs` confirms `win.npmRebuild` is `false`; Linux and macOS retain host-native rebuilds. |
+| Windows installer payload | Windows, or a configured Linux cross-build host | Windows x64 + arm64 | `npm run package:win` and `npm run verify:installer` |
+| Windows runtime | Windows x64 and Windows arm64 | Matching architecture | Run `npm run e2e` and `npm run e2e:refinement` against the packaged executable to verify native terminals and the packaged UI. |
+
+Configuration tests do not replace building and installing both Windows
+packages. Verify installer creation, application launch, and an interactive
+terminal on a Windows runner for each architecture before publishing.
 
 Verify a built installer before publishing it:
 
