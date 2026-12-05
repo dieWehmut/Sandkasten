@@ -104,6 +104,20 @@ docker build -f einsatz/docker/api.Dockerfile -t sandkasten-api:dev .
 docker build -f einsatz/docker/laeufer.Dockerfile -t sandkasten-laeufer:dev .
 ```
 
+Start Compose with both optional service profiles:
+
+```sh
+docker compose -f einsatz/docker-compose.dev.yaml --profile api --profile runner up -d --build
+```
+
+The API returns `200 OK` from `/healthz` and checks PostgreSQL during startup. Its distroless image has no shell, curl, or wget, so Compose does not define an in-container HTTP healthcheck. The runner check uses its existing `pg_isready` binary and only tests PostgreSQL connectivity.
+
+```sh
+curl --fail --silent http://localhost:8080/healthz
+docker compose -f einsatz/docker-compose.dev.yaml --profile runner exec laeufer \
+  sh -c 'pg_isready -d "$DATABASE_URL" -t 3'
+```
+
 Remove stale Sandkasten images and unused BuildKit cache after repeated runtime builds:
 
 ```sh
@@ -116,7 +130,54 @@ Current assumptions:
 - Checked-in Go protobuf/gRPC bindings are generated from `vertrag/`; run `./werkzeug/development/gen-proto.sh` after contract changes.
 - The runner image includes Go plus toolchains/interpreters for Assembly, Bash/Shell, C, Cangjie, Clojure, CSS/PostCSS, C++, C#, Coq, Crystal, Dart, Elixir, Erlang, F#, Fortran, GDScript/Godot, Gleam, GNU Octave, Graphviz DOT, Haskell, HTML, Java, JavaScript, Julia, Kotlin, LaTeX/Tectonic plus Poppler SVG conversion, Lean4, Lua, Markdown/Mermaid, MDX, Mojo, Next.js, Nextflow, Nim, OCaml, Pascal/Free Pascal, Perl, PHP, Prolog, Python, QML/Qt, R, Racket, Ruby, Rust, Scala, SCSS/Sass, SQL/SQLite, Swift, Tailwind CSS, TypeScript, TSX/React, Typst, V, Vue 3, WDL, and Zig execution.
 - Bare-metal or systemd runners must provide the same runtime commands on `LAEUFER_RUNTIME_PATH`. Document renderers also need globally resolvable Node packages under `NODE_PATH`, a warmed Gleam Hex cache at `/opt/sandkasten/gleam-cache`, a Tectonic bundle/cache usable with `tectonic --only-cached`, and `pdftocairo` from Poppler for LaTeX SVG output.
-- Production tags should use the `ghcr.io/diewehmut/sandkasten-api` and `ghcr.io/diewehmut/sandkasten-laeufer` image names from the Kubernetes manifests.
+- Replace the `v0.0.0` placeholder in both the API and runner manifests with the same published version, such as `v0.1.0`. Do not deploy mutable tags such as `latest` or `dev`, or upgrade only one of the images.
+- API and runner use `imagePullPolicy: Always` to resolve and verify the selected release when scheduling. Publish each immutable version tag once. For a stronger supply-chain guarantee, replace the tag with an image digest.
+- Validate the commands below against the target cluster before maintenance. The probes check the API HTTP process and PostgreSQL connectivity; they do not replace a job submission and result check.
+
+### Upgrade
+
+Run these commands from the repository root. Replace `vX.Y.Z` with the new version and `vA.B.C` with the currently running version. Use published images that have passed verification.
+
+Record the current images and back up PostgreSQL. Store backups in controlled storage outside the cluster; the local filename below is an example:
+
+```sh
+kubectl -n sandkasten get deployment sandkasten-api \
+  -o jsonpath='{.spec.template.spec.containers[?(@.name=="api")].image}{"\n"}'
+kubectl -n sandkasten get daemonset sandkasten-laeufer \
+  -o jsonpath='{.spec.template.spec.containers[?(@.name=="laeufer")].image}{"\n"}'
+kubectl -n sandkasten exec statefulset/sandkasten-postgres -- \
+  sh -ec 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > sandkasten-before-vX.Y.Z.dump
+test -s sandkasten-before-vX.Y.Z.dump
+```
+
+Replace both image versions in a working copy, then render and validate the manifests. Delete the completed, fixed-name migration Job before applying so the upgrade runs the idempotent `speicher/schema.sql` again:
+
+```sh
+kubectl kustomize einsatz/k8s > /tmp/sandkasten-vX.Y.Z.yaml
+kubectl apply --dry-run=server -f /tmp/sandkasten-vX.Y.Z.yaml
+kubectl -n sandkasten delete job sandkasten-migrate --ignore-not-found
+kubectl apply -f /tmp/sandkasten-vX.Y.Z.yaml
+kubectl -n sandkasten wait --for=condition=complete job/sandkasten-migrate --timeout=10m
+kubectl -n sandkasten rollout status deployment/sandkasten-api --timeout=5m
+kubectl -n sandkasten rollout status daemonset/sandkasten-laeufer --timeout=5m
+```
+
+Confirm that the API, runner, and migration are healthy, then submit a job and verify its result. If a step fails, retain its logs and stop further workload or node changes.
+
+### Rollback and restore
+
+Before a new migration has run, or after verifying that its schema changes are backward-compatible additions, restore both manifests to `vA.B.C`. Render and apply the old manifests, rerun the migration Job, and wait for both rollouts using the commands above. A database restore is not part of a routine application rollback.
+
+If a migration changed or removed data required by the old version, stop writes and restore the pre-upgrade backup. This discards writes made after the backup. Confirm the backup file and recovery point before proceeding:
+
+```sh
+kubectl -n sandkasten scale deployment/sandkasten-api --replicas=0
+kubectl -n sandkasten exec -i statefulset/sandkasten-postgres -- \
+  sh -ec 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --no-privileges' \
+  < sandkasten-before-vX.Y.Z.dump
+```
+
+Runner database probes can fail and restart runner Pods while PostgreSQL is being restored. After the restore, apply the `vA.B.C` manifests, recreate the migration Job, and wait for the API and runner. Verify both image versions, `/healthz`, runner `pg_isready` probes, and a job submission with its result.
 
 ## Local Development
 
