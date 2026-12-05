@@ -11,6 +11,16 @@ const applicationTag = (manifest: string) => manifest.match(/<application\b[^>]*
 const cleartextValues = (xml: string) => [...xml.matchAll(/cleartextTrafficPermitted="([^"]+)"/g)].map(match => match[1])
 
 describe('Android transport security build contract', () => {
+  it('limits FileProvider mappings to Capacitor camera capture storage', () => {
+    const paths = read('android/app/src/main/res/xml/file_paths.xml')
+    const mappings = [...paths.matchAll(/<([\w-]+)\s+name="([^"]+)"\s+path="([^"]+)"\s*\/>/g)]
+      .map(([, domain, name, path]) => ({ domain, name, path }))
+
+    // Capacitor stores HTML image captures in getExternalFilesDir(Pictures)
+    // and resolves them through the application's .fileprovider authority.
+    expect(mappings).toEqual([{ domain: 'external-files-path', name: 'camera_images', path: '.' }])
+  })
+
   it('keeps Capacitor on HTTPS and disables mixed content', () => {
     expect(config.server?.cleartext).toBe(false)
     expect(config.android?.allowMixedContent).toBe(false)
