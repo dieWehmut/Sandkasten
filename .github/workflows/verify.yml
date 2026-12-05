@@ -47,7 +47,7 @@ jobs:
           node scripts/dependency-audit-gate.mjs
 
       # `npm test` is the documented entry for each app: vitest plus the node
-      # test files for the WebUI, `node --test` for the desktop shell and the CLI.
+      # test files for the WebUI and coverage-gated Node suites for desktop and CLI.
       # The build follows in the same step because the browser smoke below drives
       # `apps/web/dist`, and nothing else in this job produces it.
       - name: WebUI tests and build
@@ -92,14 +92,14 @@ jobs:
           bash scripts/pages-artifact-test.sh --test
           bash scripts/repository-path-test.sh
 
-      - name: Desktop unit tests
+      - name: Desktop unit tests and coverage
         working-directory: apps/desktop
         run: |
           npm ci
           npm test
 
       # The CLI has no dependencies, so `npm ci` would fail on the missing lock.
-      - name: CLI tests
+      - name: CLI tests and coverage
         working-directory: apps/cli
         run: npm test
 
