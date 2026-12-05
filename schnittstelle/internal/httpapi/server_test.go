@@ -7,7 +7,9 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -23,6 +25,50 @@ type fakeService struct {
 	job       *pb.Job
 	submitErr error
 	cancelErr error
+}
+
+func TestHealthzIsPublicAndMethodRestricted(t *testing.T) {
+	server := New(&fakeService{}, "secret", nil).Handler()
+
+	rec := httptest.NewRecorder()
+	server.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+
+	if rec.Code != http.StatusOK || rec.Body.String() != "{\"status\":\"ok\"}\n" {
+		t.Fatalf("health response = %d %q", rec.Code, rec.Body.String())
+	}
+
+	rec = httptest.NewRecorder()
+	server.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/healthz", nil))
+
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("POST health status = %d", rec.Code)
+	}
+}
+
+func TestInternalErrorIsLoggedWithoutLeakingToClient(t *testing.T) {
+	var logs bytes.Buffer
+	api := New(&fakeService{submitErr: errors.New("database connection refused")}, "", nil)
+	api.logger = log.New(&logs, "", 0)
+
+	rec := httptest.NewRecorder()
+	api.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/run", strings.NewReader(`{"language":"go","source":"package main"}`)))
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	var response map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response["error"] != "internal_error" || response["message"] != "internal error" {
+		t.Fatalf("response = %v", response)
+	}
+	if strings.Contains(rec.Body.String(), "database connection refused") {
+		t.Fatalf("internal error leaked to client: %s", rec.Body.String())
+	}
+	if got := logs.String(); !strings.Contains(got, `method=POST path=/v1/run status=500`) || !strings.Contains(got, "database connection refused") {
+		t.Fatalf("server log = %q", got)
+	}
 }
 
 func (f *fakeService) SubmitGoProject(ctx context.Context, req *pb.SubmitGoProjectRequest) (*pb.SubmitGoProjectResponse, error) {
