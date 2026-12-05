@@ -12,8 +12,8 @@ import { verifyPayloadsFromFile } from '../src/installer-payload.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
-function parseArgs(argv) {
-  const options = { repo: 'dieWehmut/Sandkasten', tag: null, name: null, files: [], notes: null, notesFile: null, dryRun: false };
+export function parseArgs(argv) {
+  const options = { repo: 'dieWehmut/Sandkasten', tag: null, name: null, files: [], notes: null, notesFile: null, dryRun: false, update: false };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--repo') options.repo = argv[++index];
@@ -23,6 +23,7 @@ function parseArgs(argv) {
     else if (arg === '--notes-file') options.notesFile = argv[++index];
     else if (arg === '--file') options.files.push(argv[++index]);
     else if (arg === '--dry-run') options.dryRun = true;
+    else if (arg === '--update') options.update = true;
     else throw new Error(`unknown argument: ${arg}`);
   }
   return options;
@@ -47,10 +48,15 @@ export function planRelease({ version, repositoryRoot: root = repositoryRoot }) 
   return { tag: `v${version}`, name: `Sandkasten ${version}`, files: [installer] };
 }
 
-async function main() {
-  const options = parseArgs(process.argv.slice(2));
-  const pkg = JSON.parse(readFileSync(path.join(repositoryRoot, 'apps', 'desktop', 'package.json'), 'utf8'));
-  const plan = planRelease({ version: pkg.version, repositoryRoot });
+export async function main(options, {
+  root = repositoryRoot,
+  environment = process.env,
+  version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version,
+  verifyInstaller = verifyPayloadsFromFile,
+  fetchImpl = fetch,
+} = {}) {
+  options = { ...parseArgs([]), ...(options ?? parseArgs(process.argv.slice(2))) };
+  const plan = planRelease({ version, repositoryRoot: root });
   const tag = options.tag ?? plan.tag;
   const name = options.name ?? plan.name;
   const files = options.files.length > 0 ? options.files.map((file) => path.resolve(file)) : plan.files;
@@ -58,7 +64,7 @@ async function main() {
   for (const file of files) {
     const stats = statSync(file, { throwIfNoEntry: false });
     if (!stats?.isFile()) throw new Error(`missing release asset: ${file}`);
-    verifyPayloadsFromFile(file);
+    await verifyInstaller(file);
     process.stdout.write(`verified payload: ${path.basename(file)}\n`);
   }
 
@@ -68,19 +74,23 @@ async function main() {
     return;
   }
 
-  const token = resolveToken();
-  const request = { token, fetchImpl: fetch };
-  const existing = await findReleaseByTag({ ...request, repo: options.repo, tag });
+  const token = resolveToken(environment);
+  const existing = await findReleaseByTag({ repo: options.repo, tag, token, fetchImpl });
+  if (existing && !options.update) throw new Error(`release already exists for tag ${tag}; pass --update to replace it`);
+  const request = { token, fetchImpl };
   const notes = resolveNotes(options);
-  // A release is immutable through createRelease once it exists, so re-runs
-  // refresh the title and notes instead of silently keeping stale metadata.
+  if (!options.update && files.some((file) => existing?.assets?.some((asset) => asset.name === path.basename(file)))) {
+    throw new Error(`release asset already exists; pass --update to replace it`);
+  }
+  // Metadata and assets are mutable only after the explicit --update opt-in.
   const release = existing
-    ? await updateRelease({ ...request, repo: options.repo, release: existing, tag, name, body: notes })
+    ? await updateRelease({ ...request, repo: options.repo, release: existing, tag, name, body: notes, allowUpdate: true })
     : await createRelease({ ...request, repo: options.repo, tag, name, body: notes });
+  release.assets ??= existing?.assets ?? [];
   process.stdout.write(`${existing ? 'updated' : 'created'} release ${release.tag_name ?? tag}\n`);
 
   for (const file of files) {
-    const asset = await uploadReleaseAsset({ ...request, repo: options.repo, release, file });
+    const asset = await uploadReleaseAsset({ ...request, repo: options.repo, release, file, allowReplace: options.update });
     process.stdout.write(`uploaded ${asset.name} (${asset.size} bytes)\n`);
   }
 }

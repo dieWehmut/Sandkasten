@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 
 import {
   GITHUB_API,
   buildReleaseHeaders,
   createRelease,
+  uploadReleaseAsset,
   findReleaseByTag,
   releaseApiUrl,
   updateRelease,
@@ -68,7 +72,7 @@ test('creates a published release with the requested tag', async () => {
     token: 't',
     fetchImpl: async (url, options) => {
       captured = { url, options };
-      return jsonResponse({ id: 1, tag_name: 'v0.1.0' }, 201);
+      return jsonResponse({ id: 1, tag_name: 'v0.1.0' }, options.method === 'POST' ? 201 : 404);
     },
   });
   assert.equal(release.tag_name, 'v0.1.0');
@@ -89,6 +93,34 @@ test('surfaces GitHub errors with their message', async () => {
   );
 });
 
+test('createRelease refuses an existing tag before creating a duplicate', async () => {
+  const calls = [];
+  await assert.rejects(
+    () => createRelease({
+      repo: 'dieWehmut/Sandkasten', tag: 'v0.2.0', name: 'n', token: 't',
+      fetchImpl: async (url, options) => {
+        calls.push({ url, options });
+        return jsonResponse({ id: 7, tag_name: 'v0.2.0' });
+      },
+    }),
+    /already exists.*--update/,
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].options.method, undefined);
+});
+
+test('updateRelease requires explicit permission before changing release metadata', async () => {
+  let called = false;
+  await assert.rejects(
+    () => updateRelease({
+      repo: 'dieWehmut/Sandkasten', tag: 'v1', name: 'n', release: { id: 7 }, token: 't',
+      fetchImpl: async () => { called = true; },
+    }),
+    /without explicit permission/,
+  );
+  assert.equal(called, false);
+});
+
 test('refreshes an existing release instead of keeping stale metadata', async () => {
   let captured;
   const release = await updateRelease({
@@ -97,6 +129,7 @@ test('refreshes an existing release instead of keeping stale metadata', async ()
     tag: 'v0.1.0',
     name: 'Sandkasten 0.1.0',
     body: 'fresh notes',
+    allowUpdate: true,
     token: 't',
     fetchImpl: async (url, options) => {
       captured = { url, options };
@@ -110,4 +143,42 @@ test('refreshes an existing release instead of keeping stale metadata', async ()
     () => updateRelease({ repo: 'dieWehmut/Sandkasten', tag: 'v1', name: 'n', token: 't' }),
     /existing release/,
   );
+});
+
+test('uploadReleaseAsset refuses a same-name asset without deleting it', async (t) => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'sandkasten-release-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = path.join(directory, 'Sandkasten-0.2.0-Setup.exe');
+  writeFileSync(file, 'new installer');
+  const calls = [];
+  await assert.rejects(
+    () => uploadReleaseAsset({
+      repo: 'dieWehmut/Sandkasten',
+      release: { id: 7, upload_url: 'https://uploads.github.test/7{?name,label}', assets: [{ id: 9, name: path.basename(file) }] },
+      file, token: 't',
+      fetchImpl: async (url, options) => { calls.push({ url, options }); },
+    }),
+    /asset already exists.*--update/,
+  );
+  assert.deepEqual(calls, []);
+});
+
+test('uploadReleaseAsset replaces a same-name asset only with explicit permission', async (t) => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'sandkasten-release-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = path.join(directory, 'Sandkasten-0.2.0-Setup.exe');
+  writeFileSync(file, 'new installer');
+  const calls = [];
+  await uploadReleaseAsset({
+    repo: 'dieWehmut/Sandkasten',
+    release: { id: 7, upload_url: 'https://uploads.github.test/7{?name,label}', assets: [{ id: 9, name: path.basename(file) }] },
+    file, token: 't', allowReplace: true,
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      if (options.method === 'POST') for await (const chunk of options.body ?? []) void chunk;
+      return jsonResponse({}, options.method === 'DELETE' ? 204 : 201);
+    },
+  });
+  assert.deepEqual(calls.map(({ options }) => options.method), ['DELETE', 'POST']);
+  assert.equal(calls[0].url, `${GITHUB_API}/repos/dieWehmut/Sandkasten/releases/assets/9`);
 });

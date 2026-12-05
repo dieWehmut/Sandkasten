@@ -57,6 +57,9 @@ export async function findReleaseByTag({ repo, tag, token, fetchImpl = fetch }) 
 }
 
 export async function createRelease({ repo, tag, name, body = '', token, fetchImpl = fetch }) {
+  if (await findReleaseByTag({ repo, tag, token, fetchImpl })) {
+    throw new Error(`release already exists for tag ${tag}; pass --update to replace it`);
+  }
   return request({
     fetchImpl,
     token,
@@ -66,7 +69,8 @@ export async function createRelease({ repo, tag, name, body = '', token, fetchIm
   });
 }
 
-export async function updateRelease({ repo, release, tag, name, body = '', token, fetchImpl = fetch }) {
+export async function updateRelease({ repo, release, tag, name, body = '', token, fetchImpl = fetch, allowUpdate = false }) {
+  if (!allowUpdate) throw new Error('refusing to update an existing release without explicit permission');
   if (!release?.id) throw new Error('an existing release is required to update it');
   return request({
     fetchImpl,
@@ -77,7 +81,7 @@ export async function updateRelease({ repo, release, tag, name, body = '', token
   });
 }
 
-export async function uploadReleaseAsset({ repo, release, file, token, fetchImpl = fetch, contentType = 'application/octet-stream' }) {
+export async function uploadReleaseAsset({ repo, release, file, token, fetchImpl = fetch, contentType = 'application/octet-stream', allowReplace = false }) {
   const stats = statSync(file, { throwIfNoEntry: false });
   if (!stats?.isFile()) throw new Error(`missing release asset: ${file}`);
 
@@ -85,14 +89,12 @@ export async function uploadReleaseAsset({ repo, release, file, token, fetchImpl
   if (typeof uploadUrl !== 'string' || uploadUrl === '') throw new Error(`release ${release.id} has no upload URL`);
   const name = path.basename(file);
 
-  // Uploading an existing asset name fails, so replace any previous upload.
   const existing = (release.assets ?? []).find((asset) => asset.name === name);
+  if (existing && !allowReplace) throw new Error(`release asset already exists: ${name}; pass --update to replace it`);
   if (existing) {
     await request({ fetchImpl, token, url: `${GITHUB_API}/repos/${repo}/releases/assets/${existing.id}`, method: 'DELETE' });
   }
 
-  // Uploads use the raw upload endpoint rather than the JSON API, so the body is
-  // streamed straight from disk.
   const response = await fetchImpl(`${uploadUrl}?name=${encodeURIComponent(name)}`, {
     method: 'POST',
     headers: { ...buildReleaseHeaders(token), 'Content-Type': contentType, 'Content-Length': String(stats.size) },
