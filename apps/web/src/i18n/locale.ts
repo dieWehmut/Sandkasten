@@ -16,7 +16,7 @@ export function isLocale(value: unknown): value is Locale {
 export function detectLocale(language?: string | { readonly language?: string } | null): Locale {
   const source = typeof language === 'string' ? language : language?.language;
   const normalized = (source ?? '').trim().toLowerCase();
-  return normalized === 'zh' || normalized === 'zh-cn' || normalized === 'zh-tw'
+  return normalized === 'zh' || normalized.startsWith('zh-')
     ? 'zh-CN'
     : DEFAULT_LOCALE;
 }
