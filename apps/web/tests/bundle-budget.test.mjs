@@ -67,12 +67,23 @@ test('the current production distribution fits both gzip budgets', () => {
   assert.equal(DIST_GZIP_BUDGET_BYTES, 1_800_000);
   assert.deepEqual(DISTRIBUTION_FILE_NAMES, ['app.js', 'config.js', 'index.html', 'styles.css']);
 
+  // Measure the committed payload independently so a legitimate build can change
+  // its size without turning this regression test into a hardcoded size snapshot.
+  const measuredFiles = Object.fromEntries(
+    DISTRIBUTION_FILE_NAMES.map((name) => [
+      name,
+      gzipSync(readFileSync(path.join(distDirectory, name)), { level: 9 }).byteLength,
+    ]),
+  );
+  const measuredTotal = Object.values(measuredFiles).reduce((total, size) => total + size, 0);
   const result = checkDistributionBudget({ distDirectory });
-  assert.equal(result.gzipBytes, 1_758_279);
+
+  assert.deepEqual(Object.keys(result.files), DISTRIBUTION_FILE_NAMES);
+  assert.deepEqual(result.files, measuredFiles);
   assert.equal(result.files['app.js'], result.appJs.gzipBytes);
-  assert.equal(result.files['config.js'], 73);
-  assert.equal(result.files['index.html'], 3_472);
-  assert.equal(result.files['styles.css'], 17_999);
+  assert.equal(result.gzipBytes, measuredTotal);
   assert.ok(result.appJs.gzipBytes <= APP_JS_GZIP_BUDGET_BYTES);
   assert.ok(result.gzipBytes <= DIST_GZIP_BUDGET_BYTES);
+  assert.ok(APP_JS_GZIP_BUDGET_BYTES - result.appJs.gzipBytes > 0);
+  assert.ok(DIST_GZIP_BUDGET_BYTES - result.gzipBytes > 0);
 });
