@@ -773,7 +773,7 @@ details[open] summary::before {
 .workbench-heading button {
   font-size: 24px;
   flex-shrink: 0;
-  min-width: 36px;
+  min-width: 48px;
 }
 .workbench-scroll {
   height: 620px;
