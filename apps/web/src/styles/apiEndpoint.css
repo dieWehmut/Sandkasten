@@ -4,6 +4,7 @@
   z-index: 60;
   display: grid;
   place-items: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 .api-endpoint-backdrop {
@@ -22,7 +23,7 @@
 
 .api-endpoint {
   position: relative;
-  width: min(26rem, 92vw);
+  width: min(26rem, calc(100% - 32px));
   padding: 18px;
   border: 1px solid var(--border);
   border-radius: var(--radius-dialog);
