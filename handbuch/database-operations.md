@@ -10,7 +10,8 @@ giving untrusted or tenant-specific roles direct SQL access.
 ## Schema and migrations
 
 `speicher/schema.sql` and `speicher/migrations/0001_initial.sql` bootstrap the v1
-schema. They are identical and are intended for an empty database. The
+schema. The migration wraps the schema file with `\ir ../schema.sql` and an
+explicit transaction. Both are intended for an empty database. The
 Kubernetes migration Job uses a transaction and an advisory lock to prevent
 partial bootstrap and concurrent bootstrap. Existing installations need
 forward-only, versioned migrations that use `ALTER`, `CREATE ... IF NOT EXISTS`,
@@ -52,7 +53,7 @@ Store the dump and checksum in access-controlled storage on a different failure
 domain from the database. Include database name, source version, creation time,
 and retention metadata in the backup inventory. Keep credentials out of command
 histories, manifests, and backup inventories. The API bearer token, runner
-workspaces, uploaded archives, and external artifacts need their own recovery
+workspaces, and external artifacts need their own recovery
 plan. They are not restored by a PostgreSQL dump.
 
 ## Restore rehearsal
