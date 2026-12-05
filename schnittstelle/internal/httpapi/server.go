@@ -313,7 +313,7 @@ func (s *Server) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, jobs.ErrResourceExhausted):
 		writeHTTPError(w, http.StatusServiceUnavailable, "resource_exhausted", err.Error())
 	default:
-		s.logger.Printf("request failed: method=%s path=%s status=%d error=%v", r.Method, r.URL.RequestURI(), http.StatusInternalServerError, err)
+		s.logger.Printf("request failed: method=%s path=%s status=%d error=%v", r.Method, r.URL.EscapedPath(), http.StatusInternalServerError, err)
 		writeHTTPError(w, http.StatusInternalServerError, "internal_error", "internal error")
 	}
 }

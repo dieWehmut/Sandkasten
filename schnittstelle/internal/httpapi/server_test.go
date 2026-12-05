@@ -45,13 +45,13 @@ func TestHealthzIsPublicAndMethodRestricted(t *testing.T) {
 	}
 }
 
-func TestInternalErrorIsLoggedWithoutLeakingToClient(t *testing.T) {
+func TestInternalErrorIsLoggedWithoutLeakingToClientOrSensitiveQuery(t *testing.T) {
 	var logs bytes.Buffer
 	api := New(&fakeService{submitErr: errors.New("database connection refused")}, "", nil)
 	api.logger = log.New(&logs, "", 0)
 
 	rec := httptest.NewRecorder()
-	api.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/run", strings.NewReader(`{"language":"go","source":"package main"}`)))
+	api.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/run?access_token=super-secret", strings.NewReader(`{"language":"go","source":"package main"}`)))
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d", rec.Code)
@@ -66,7 +66,11 @@ func TestInternalErrorIsLoggedWithoutLeakingToClient(t *testing.T) {
 	if strings.Contains(rec.Body.String(), "database connection refused") {
 		t.Fatalf("internal error leaked to client: %s", rec.Body.String())
 	}
-	if got := logs.String(); !strings.Contains(got, `method=POST path=/v1/run status=500`) || !strings.Contains(got, "database connection refused") {
+	got := logs.String()
+	if strings.Contains(got, "access_token") || strings.Contains(got, "super-secret") {
+		t.Fatalf("sensitive query leaked to server log: %q", got)
+	}
+	if !strings.Contains(got, `method=POST path=/v1/run status=500`) || !strings.Contains(got, "database connection refused") {
 		t.Fatalf("server log = %q", got)
 	}
 }
