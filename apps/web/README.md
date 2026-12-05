@@ -25,6 +25,12 @@ scheme and theme keeps working.
 `docs/superpowers/specs/2026-09-23-vscode-ui-fidelity-design.md` records the
 measurements, the per-region contract, and the remaining plan.
 
+With no API endpoint, the WebUI stores its editor workspace in browser storage.
+This mode does not cache application files for offline startup or reloads.
+Reloading `index.html`, `app.js`, `styles.css`, or `config.js`
+requires the static host to be reachable. Editor-only means there is no code
+runner, and does not imply PWA support.
+
 The status bar is one 22 px strip across the bottom of the shell, running under
 the activity bar and the sidebar as well as the editor, the way the VS Code
 status bar does. Its leading group names the execution target (the backend
