@@ -1,0 +1,116 @@
+2026-12-05T11:03:08+08:00
+Linux DESKTOP-M91TCLS 6.18.33.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun 18 21:54:43 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+PRETTY_NAME="Ubuntu 22.04.5 LTS"
+NAME="Ubuntu"
+VERSION_ID="22.04"
+VERSION="22.04.5 LTS (Jammy Jellyfish)"
+VERSION_CODENAME=jammy
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=jammy
+openjdk version "21.0.13" 2026-10-20 LTS
+OpenJDK Runtime Environment Temurin-21.0.13+9 (build 21.0.13+9-LTS)
+OpenJDK 64-Bit Server VM Temurin-21.0.13+9 (build 21.0.13+9-LTS, mixed mode, sharing)
+
+Studio
+AI-262.10968.63.2622.16840690{'name': 'Android Studio', 'version': 'AI-262.10968.63.2622.16840690', 'buildNumber': '262.10968.63.2622.16840690', 'productCode': 'AI', 'dataDirectoryName': 'AndroidStudio2026.2.2', 'minRequiredJavaVersion': 25}
+
+Emulator acceleration
+ProbeKVM: This user doesn't have permissions to use KVM (/dev/kvm).
+The KVM line in /etc/group is: [kvm:x:109:]
+
+If the current user has KVM permissions,
+the KVM line in /etc/group should end with ":" followed by your username.
+
+If we see LINE_NOT_FOUND, the kvm group may need to be created along with permissions:
+    sudo groupadd -r kvm
+    # Then ensure /lib/udev/rules.d/50-udev-default.rules contains something like:
+    # KERNEL=="kvm", GROUP="kvm", MODE="0660"
+    # and then run:
+    sudo gpasswd -a $USER kvm
+
+If we see kvm:... but no username at the end, running the following command may allow KVM access:
+    sudo gpasswd -a $USER kvm
+
+You may need to log out and back in for changes to take effect.
+
+accel:
+11
+This user doesn't have permissions to use KVM (/dev/kvm).
+The KVM line in /etc/group is: [kvm:x:109:]
+
+If the current user has KVM permissions,
+the KVM line in /etc/group should end with ":" followed by your username.
+
+If we see LINE_NOT_FOUND, the kvm gr
+accel
+
+Emulator version
+/home/han/Android/Sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64: error while loading shared libraries: libxkbfile.so.1: cannot open shared object file: No such file or directory
+
+ADB version
+Android Debug Bridge version 1.0.41
+Version 37.0.3-16887417
+Installed as /home/han/Android/Sdk/platform-tools/adb
+Running on Linux 6.18.33.2-microsoft-standard-WSL2 (x86_64)
+
+ADB devices
+List of devices attached
+
+
+SDK packages
+/home/han/Android/Sdk/platforms/android-36/package.xml [('localPackage', {'path': 'platforms;android-36', 'obsolete': 'false'})]
+/home/han/Android/Sdk/build-tools/35.0.0/package.xml [('localPackage', {'path': 'build-tools;35.0.0', 'obsolete': 'false'})]
+/home/han/Android/Sdk/build-tools/36.0.0/package.xml [('localPackage', {'path': 'build-tools;36.0.0', 'obsolete': 'false'})]
+/home/han/Android/Sdk/system-images/android-30/google_apis/x86_64/package.xml [('localPackage', {'path': 'system-images;android-30;google_apis;x86_64', 'obsolete': 'false'})]
+/home/han/Android/Sdk/system-images/android-34/google_apis/x86_64/package.xml [('localPackage', {'path': 'system-images;android-34;google_apis;x86_64', 'obsolete': 'false'})]
+/home/han/Android/Sdk/system-images/android-36/google_apis/x86_64/package.xml [('localPackage', {'path': 'system-images;android-36;google_apis;x86_64', 'obsolete': 'false'})]
+/home/han/Android/Sdk/system-images/android-36/google_apis_playstore/x86_64/package.xml [('localPackage', {'path': 'system-images;android-36;google_apis_playstore;x86_64', 'obsolete': 'false'})]
+
+AVD settings
+/home/han/.android/avd/sk-api30.avd/config.ini
+PlayStore.enabled=false
+abi.type=x86_64
+disk.dataPartition.size=6G
+fastboot.chosenSnapshotFile=
+fastboot.forceChosenSnapshotBoot=no
+fastboot.forceColdBoot=no
+fastboot.forceFastBoot=yes
+hw.cpu.arch=x86_64
+hw.cpu.ncore=2
+hw.gpu.enabled=yes
+hw.gpu.mode=auto
+hw.ramSize=1024
+image.sysdir.1=system-images/android-30/google_apis/x86_64/
+tag.display=Google Play
+tag.displaynames=Google Play
+tag.id=google_apis_playstore
+tag.ids=google_apis_playstore
+target=android-36
+/home/han/.android/avd/medium_phone.avd/config.ini
+PlayStore.enabled=true
+abi.type=x86_64
+disk.dataPartition.size=6G
+fastboot.chosenSnapshotFile=
+fastboot.forceChosenSnapshotBoot=no
+fastboot.forceColdBoot=no
+fastboot.forceFastBoot=yes
+hw.cpu.arch=x86_64
+hw.cpu.ncore=4
+hw.gpu.enabled=yes
+hw.gpu.mode=auto
+hw.ramSize=2048
+image.sysdir.1=system-images/android-36/google_apis_playstore/x86_64/
+tag.display=Google Play
+tag.displaynames=Google Play
+tag.id=google_apis_playstore
+tag.ids=google_apis_playstore
+target=android-36
+
+KVM
+crw-rw---- 1 root kvm 10, 232 Dec  4 17:31 /dev/kvm
+uid=1000(han) gid=1000(han) groups=1000(han),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev)

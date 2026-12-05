@@ -1,0 +1,9 @@
+These images predate the d086ec4 acceptance run and are retained only as historical references.
+They were not captured during this run and are not current runtime evidence.
+Original repository paths:
+docs/mobile/proofs/studio-build-run.jpg
+docs/mobile/proofs/studio-output.jpg
+docs/mobile/proofs/native-execution.jpg
+docs/mobile/proofs/native-keyboard.jpg
+docs/mobile/proofs/windows-studio-run.png
+docs/mobile/proofs/windows-studio-tests.png

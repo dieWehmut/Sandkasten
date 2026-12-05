@@ -1,0 +1,1785 @@
+INFO         | Android emulator version 37.2.13.0 (build_id 16740729) (CL:N/A)
+INFO         | Graphics backend: gfxstream
+INFO         | Found systemPath C:\Users\han\AppData\Local\Android\Sdk\system-images\android-37.0\google_apis_playstore\x86_64\
+INFO         | Guest usage of host flag 'VulkanVirtualQueue' will be ignored.
+INFO         | Increasing RAM size to 4096MB
+INFO         | IPv4 server found: 10.60.1.2
+INFO         | Ignore IPv6 address: 5070:b439:8001:0:5070:b439:8001:0
+INFO         | Ignore IPv6 address: 5070:b439:8001:0:5070:b439:8001:0
+INFO         | Ignore IPv6 address: 5070:b439:8001:0:5070:b439:8001:0
+INFO         | Ignore IPv6 address: 887f:b439:8001:0:5070:b439:8001:0
+INFO         | Ignore IPv6 address: 887f:b439:8001:0:5070:b439:8001:0
+INFO         | Ignore IPv6 address: 887f:b439:8001:0:5070:b439:8001:0
+INFO         | Ignore IPv6 address: 7885:b439:8001:0:5070:b439:8001:0
+INFO         | Ignore IPv6 address: 7885:b439:8001:0:5070:b439:8001:0
+INFO         | Ignore IPv6 address: 7885:b439:8001:0:5070:b439:8001:0
+INFO         | Ignore IPv6 address: 3095:b439:8001:0:5070:b439:8001:0
+INFO         | Ignore IPv6 address: 3095:b439:8001:0:5070:b439:8001:0
+INFO         | Ignore IPv6 address: 3095:b439:8001:0:5070:b439:8001:0
+INFO         | Guest GLES Driver: Auto (ext controls)
+WARNING      | Your GPU drivers may have a bug. Switching to software rendering.
+INFO         | emuglConfig_init: vulkan_mode_selected:lavapipe gles_mode_selected:swiftshader
+INFO         | Checking system compatibility:
+INFO         |   Checking: hasCompatibleHypervisor
+INFO         |      Ok: Hypervisor compatibility to run avd: `Sandkasten_Windows_API37` are met
+INFO         |   Checking: hasSufficientSystem
+INFO         |      Warning: Suggested minimum system RAM to run avd 'Sandkasten_Windows_API37' is 16384 MiB (available: 16002 MiB)
+INFO         |   Checking: hasSufficientHwGpu
+INFO         |      Ok: Hardware GPU compatibility checks are not required
+INFO         |   Checking: hasSufficientDiskSpace
+INFO         |      Ok: Disk space requirements to run avd: `Sandkasten_Windows_API37` are met
+USER_WARNING | Suggested minimum system RAM to run avd 'Sandkasten_Windows_API37' is 16384 MiB (available: 16002 MiB).
+INFO         | Critical: Failed to load opengl32sw (找不到指定的模块。) (:0, )
+INFO         | Warning: Software OpenGL failed. Falling back to system OpenGL. (:0, )
+INFO         | Storing crashdata in: C:\Users\han\AppData\Local\Temp\\AndroidEmulator\emu-crash-37.2.13.db, detection is enabled for process: 34664
+INFO         | Initializing gfxstream backend
+INFO         | startOpenglesRendererImpl: gpu info
+INFO         | 
+INFO         | Vulkan 1.4 is not supported for the guest and won't be enabled
+INFO         | Disabling implicit Vulkan layers to avoid compatibility issues. Set VK_LOADER_LAYERS_DISABLE manually to disable this behavior.
+INFO         | initIcdPaths: ICD set to 'lavapipe', using Lavapipe ICD
+INFO         | Setting ICD filenames for the loader = C:\Users\han\AppData\Local\Android\Sdk\emulator\lib64\vulkan\lvp_icd.json
+INFO         | SharedLibrary::open for [C:\Users\han\AppData\Local\Android\Sdk\emulator\qemu\windows-x86_64\lib64\vulkan\vulkan-1.dll]
+INFO         | SharedLibrary::open for [C:\Users\han\AppData\Local\Android\Sdk\emulator\lib64\vulkan\vulkan-1.dll]
+INFO         | Added library: C:\Users\han\AppData\Local\Android\Sdk\emulator\lib64\vulkan\vulkan-1.dll
+INFO         | Selecting Vulkan device: llvmpipe (LLVM 21.1.2, 256 bits), Version: 1.4.318
+INFO         | Using Vulkan externalMemoryMode: HostAllocation for VkEmulation
+INFO         | Format VK_FORMAT_G10X6_B10X6R10X6_2PLANE_422_UNORM_3PACK16 does not support YCbCr sampler conversion
+INFO         | Initializing VkEmulation features:
+INFO         |     glInteropSupported: false
+INFO         |     useDeferredCommands: true
+INFO         |     createResourceWithRequirements: true
+INFO         |     useVulkanComposition: false
+INFO         |     useVulkanNativeSwapchain: false
+INFO         |     enable guestRenderDoc: false
+INFO         |     ASTC LDR emulation mode: Gpu
+INFO         |     enable ETC2 emulation: true
+INFO         |     enable Ycbcr emulation: false
+INFO         |     guestVulkanOnly: false
+INFO         |     useDedicatedAllocations: false
+INFO         |     guestVulkanMaxApiVersion: 1.3.0
+INFO         |     enableProtectedMemoryEmulation: false
+INFO         | Graphics Adapter Vendor Google (Google Inc.)
+INFO         | Graphics Adapter Android Emulator OpenGL ES Translator (Google SwiftShader)
+INFO         | Graphics API Version OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)
+INFO         | Graphics API Extensions GL_OES_EGL_sync GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_depth24 GL_OES_depth32 GL_OES_element_index_uint GL_OES_texture_float GL_OES_texture_float_linear GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth_texture GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_packed_depth_stencil GL_OES_vertex_half_float GL_OES_standard_derivatives GL_OES_texture_npot GL_OES_rgb8_rgba8 GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float GL_EXT_texture_format_BGRA8888 GL_APPLE_texture_format_BGRA8888 
+INFO         | Graphics Device Extensions N/A
+INFO         | Disabling sparse binding feature support
+INFO         | Sending adb public key [QAAAAKlWV85nUoo66FhwWJ9Ff7eBDn6cndCw1Fo295+SGGBo7IFPQ0oj+ut41Z9Lik7iOJfBHdzbLMBKBnDzD2QLz4b0YJqe85Lqkj6kh4573v1kq2XNGBzQre0rol4UqjUTjyAjARcrk4Y01ZYcP5CZF4vSuAsod+RDOrcpO80u4JN3LvX0PRXeWS7inPRwBijgO6LN+SBPbx3KaxHZjgwtG3ME87qaNtFxkwLGv9sl1sKeeQtGkk4cXEUn6ms5cs18TgV5jCJyMy5kKqm2pwoSACHDojTq86+nBZI0W77LNsoXG0/fygONHfYWA4bkf1kqnAp58LoqEYNqJjf8mPYU7BdvOOzmEVVAv0jlIC+eniQwXc/mzV1IwychRjKT1/GSHolvxY4u0exj/oqshtMLynwQs+Yb4R4MXtDN8MNhQh8rSJ+sJrq3N8gbCMBmDuazl4u7D3bfNlFvdEieTLFxmFxSWn1RHlXQpsBUjgp1f8pVhPPj61bb+b7mrszhu6yA9+sgW8Im7nTSDt7/viXv6viWCgsmpKvo69zFngmvyhJT00LIYeXHPHMktPG+scBAx1lCeM5HPd9lFxJ5C0W27xRsRgjqpL9W9x7ag7RC3v2dDgFav1IdESf8myh+6nT3d2wPEGXHAiYSJBBn6lWSk0PrG0GW3UuosIWhJkWNyRFVep1KBgEAAQA= @unknown]
+INFO         | Userspace boot properties:
+INFO         |   androidboot.boot_devices=pci0000:00/0000:00:03.0 pci0000:00/0000:00:06.0
+INFO         |   androidboot.dalvik.vm.heapsize=576m
+INFO         |   androidboot.debug.hwui.renderer=skiagl
+INFO         |   androidboot.debug.sf.nobootanimation=1
+INFO         |   androidboot.hardware=ranchu
+INFO         |   androidboot.hardware.gltransport=pipe
+INFO         |   androidboot.hardware.vulkan=ranchu
+INFO         |   androidboot.logcat=*:V
+INFO         |   androidboot.opengles.version=196608
+INFO         |   androidboot.qemu=1
+INFO         |   androidboot.qemu.adb.pubkey=QAAAAKlWV85nUoo66FhwWJ9Ff7eBDn6cndCw1Fo295+SGGBo7IFPQ0oj+ut41Z9Lik7iOJfBHdzbLMBKBnDzD2QLz4b0YJqe85Lqkj6kh4573v1kq2XNGBzQre0rol4UqjUTjyAjARcrk4Y01ZYcP5CZF4vSuAsod+RDOrcpO80u4JN3LvX0PRXeWS7inPRwBijgO6LN+SBPbx3KaxHZjgwtG3ME87qaNtFxkwLGv9sl1sKeeQtGkk4cXEUn6ms5cs18TgV5jCJyMy5kKqm2pwoSACHDojTq86+nBZI0W77LNsoXG0/fygONHfYWA4bkf1kqnAp58LoqEYNqJjf8mPYU7BdvOOzmEVVAv0jlIC+eniQwXc/mzV1IwychRjKT1/GSHolvxY4u0exj/oqshtMLynwQs+Yb4R4MXtDN8MNhQh8rSJ+sJrq3N8gbCMBmDuazl4u7D3bfNlFvdEieTLFxmFxSWn1RHlXQpsBUjgp1f8pVhPPj61bb+b7mrszhu6yA9+sgW8Im7nTSDt7/viXv6viWCgsmpKvo69zFngmvyhJT00LIYeXHPHMktPG+scBAx1lCeM5HPd9lFxJ5C0W27xRsRgjqpL9W9x7ag7RC3v2dDgFav1IdESf8myh+6nT3d2wPEGXHAiYSJBBn6lWSk0PrG0GW3UuosIWhJkWNyRFVep1KBgEAAQA= @unknown
+INFO         |   androidboot.qemu.avd_name=Sandkasten_Windows_API37
+INFO         |   androidboot.qemu.camera_hq_edge_processing=0
+INFO         |   androidboot.qemu.camera_protocol_ver=1
+INFO         |   androidboot.qemu.cpuvulkan.version=4210688
+INFO         |   androidboot.qemu.gltransport.drawFlushInterval=800
+INFO         |   androidboot.qemu.gltransport.name=pipe
+INFO         |   androidboot.qemu.hwcodec.avcdec=2
+INFO         |   androidboot.qemu.hwcodec.hevcdec=2
+INFO         |   androidboot.qemu.hwcodec.vpxdec=2
+INFO         |   androidboot.qemu.settings.system.screen_off_timeout=2147483647
+INFO         |   androidboot.qemu.skin=1080x2400
+INFO         |   androidboot.qemu.virtiowifi=1
+INFO         |   androidboot.qemu.vsync=60
+INFO         |   androidboot.serialno=EMULATOR37X2X13X0
+INFO         |   androidboot.vbmeta.digest=cecab551759182545a2e397e70677665d4e151538e0acc7e756806a821b5e2d8
+INFO         |   androidboot.vbmeta.hash_alg=sha256
+INFO         |   androidboot.vbmeta.size=6784
+INFO         |   androidboot.veritymode=enforcing
+WHPX on Windows 10.0.26200 detected.
+Windows Hypervisor Platform accelerator is operational
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+INFO         | Activated packet streamer for bluetooth emulation
+INFO         | Activated packet streamer for uwb emulation
+Could not init `dsound' audio driver
+INFO         | Monitoring duration of emulator setup.
+WARNING      | The emulator now requires a signed jwt token for gRPC access! Use the -grpc flag if you really want an open unprotected grpc port
+INFO         | Using security allow list from: C:\Users\han\AppData\Local\Android\Sdk\emulator\lib\emulator_access.json
+INFO         | The active JSON Web Key Sets can be found here: C:\Users\han\AppData\Local\Temp\avd\running\34664\jwks\43f0ece6-447a-4b6d-8a35-f64297ee2b44\active.jwk
+INFO         | Scanning C:\Users\han\AppData\Local\Temp\avd\running\34664\jwks\43f0ece6-447a-4b6d-8a35-f64297ee2b44 for jwk keys.
+INFO         | Started GRPC server at 127.0.0.1:8556, security: Local, auth: +token
+INFO         | Advertising in: C:\Users\han\AppData\Local\Temp\avd\running\pid_34664.ini
+INFO         | Successfully initialized netsim WiFi
+INFO         | Setting display: 0 configuration to: 1080x2400, dpi: 420x420 
+INFO         | setDisplayActiveConfig: id:0, 1080x2400
+INFO         | Checking system compatibility:
+INFO         |   Checking: hasCompatibleHypervisor
+INFO         |      Ok: Hypervisor compatibility to run avd: `Sandkasten_Windows_API37` are met
+INFO         |   Checking: hasSufficientSystem
+INFO         |      Warning: Suggested minimum system RAM to run avd 'Sandkasten_Windows_API37' is 16384 MiB (available: 16002 MiB)
+INFO         |   Checking: hasSufficientHwGpu
+INFO         |      Ok: Hardware GPU compatibility checks are not required
+INFO         |   Checking: hasSufficientDiskSpace
+INFO         |      Ok: Disk space requirements to run avd: `Sandkasten_Windows_API37` are met
+WARNING      | getEnvironmentConfig: No environment config is provided
+INFO         | getEnvironmentConfig: Using default virtual scene mode for the environment.
+INFO         | getEnvironmentConfig: Using default configuration for mode mesh3d for the environment.
+INFO         | Initializing a scene with mode: mesh3d, argument: Toren1BD.obj
+INFO         | Warning: QMetaObject::connectSlotsByName: No matching signal for on_rgbcSensorValueWidget_valueChanged() (:0, )
+INFO         | Warning: QMetaObject::connectSlotsByName: No matching signal for on_posture_valueChanged(int) (:0, )
+INFO         | TouchpadHolder: registering via hw_xr_led agent for instance=0000018013E7E020
+INFO         | Warning: QObject::connect: Cannot queue arguments of type 'std::vector<android::emulation::control::SnapshotInfo>'
+(Make sure 'std::vector<android::emulation::control::SnapshotInfo>' is registered using qRegisterMetaType().) (:0, )
+INFO         | AVD supportsNativeGLES=1, supportsGuestAngle=1
+INFO         | Guest Angle is still unstable for API > 35.
+INFO         | Created extended window in 918.817ms
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+INFO         | Boot completed in 118045 ms
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+INFO         | Increasing screen off timeout, logcat buffer size to 2M.
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: devi'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+ce 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+INFO         | IPv4 server found: 10.60.1.2
+INFO         | Ignore IPv6 address: 10c0:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 10c0:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 10c0:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 48cf:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 48cf:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 48cf:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 38d5:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 38d5:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 38d5:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: f0e4:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: f0e4:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: f0e4:82ac:8101:0:10c0:82ac:8101:0
+INFO         | IPv4 server found: 10.60.1.2
+INFO         | Ignore IPv6 address: 10c0:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 10c0:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 10c0:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 48cf:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 48cf:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 48cf:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 38d5:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 38d5:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 38d5:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: f0e4:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: f0e4:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: f0e4:82ac:8101:0:10c0:82ac:8101:0
+INFO         | IPv4 server found: 10.60.1.2
+INFO         | Ignore IPv6 address: 10c0:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 10c0:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 10c0:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 48cf:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 48cf:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 48cf:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 38d5:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 38d5:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: 38d5:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: f0e4:82ac:8101:0:10c0:82ac:8101:0
+INFO         | Ignore IPv6 address: f0e4:82ac:8101:0:10c0:'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+82ac:8101:0
+INFO         | Ignore IPv6 address: f0e4:82ac:8101:0:10c0:82ac:8101:0
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system screen_off_timeout 2147483647 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell logcat -G 2M ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell logcat -G 2M ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell logcat -G 2M ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell logcat -G 2M ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+.exe -s emulator-5556 shell logcat -G 2M ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system accelerometer_rotation 1 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system accelerometer_rotation 1 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system accelerometer_rotation 1 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system accelerometer_rotation 1 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell settings put system accelerometer_rotation 1 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell am broadcast -a com.android.emulator.multidisplay.START -n com.android.emulator.multidisplay/.MultiDisplayServiceReceiver --user 0 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell am broadcast -a com.android.emulator.multidisplay.START -n com.android.emulator.multidisplay/.MultiDisplayServiceReceiver --user 0 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell am broadcast -a com.android.emulator.multidisplay.START -n com.android.emulator.multidisplay/.MultiDisplayServiceReceiver --user 0 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell am broadcast -a com.android.emulator.multidisplay.START -n com.android.emulator.multidisplay/.MultiDisplayServiceReceiver --user 0 ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WAR'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+NING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb comman'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+There is not enough space on the disk.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+There is not enough space on the disk.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+There is not enough space on the disk.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+There is not enough space on the disk.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+There is not enough space on the disk.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+There is not enough space on the disk.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+d 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: ''
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: ''
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: ''
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: ''
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: ''
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: ''
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulat'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+or-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop sys.boot_completed ' failed: 'adb.exe: device 'emulator-5556' not found'
+WARNING      | adb command 'C:\Users\han\AppData\Local\Android\Sdk\platform-tools\adb.exe -s emulator-5556 shell getprop '\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
+'\\wsl.localhost\Ubuntu-22.04\home\han\project\Sandkasten\.sandkasten\worktrees\resume-20261205\android-studio-acceptance'
+CMD.EXE was started with the above path as the current directory.
+UNC paths are not supported.  Defaulting to Windows directory.
