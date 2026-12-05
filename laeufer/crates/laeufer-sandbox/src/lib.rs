@@ -1905,11 +1905,11 @@ mod tests {
         let sleeper = workspace.path().join("reap-sleeper");
         std::os::unix::fs::symlink("/bin/sleep", &sleeper).expect("link sleep helper");
         let mut plan = shell_plan(
-            "./reap-sleeper 30 & ./reap-sleeper 30 & touch ready; wait",
+            "./reap-sleeper 60 & ./reap-sleeper 60 & touch ready; wait",
             1024,
         );
         plan.cwd = workspace.path().to_path_buf();
-        plan.timeout = TEST_STARTUP_TIMEOUT;
+        plan.timeout = Duration::from_secs(5);
 
         let err = execute_command_without_cgroup(&plan)
             .await
