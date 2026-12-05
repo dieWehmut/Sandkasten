@@ -16,6 +16,9 @@ import './styles/notifications.css';
 import './styles/apiEndpoint.css';
 import './styles/discardDialog.css';
 import '@xterm/xterm/css/xterm.css';
+import { installRendererErrorSink } from './rendererErrors';
 import './styles/terminal.css';
+
+installRendererErrorSink(window);
 
 createApp(App).mount('#app');

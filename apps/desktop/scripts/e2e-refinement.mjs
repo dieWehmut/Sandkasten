@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { verifyTerminal } from './e2e-terminal.mjs';
 import { selectTheme } from './e2e-theme.mjs';
 import { selectDropdown } from './e2e-dropdown.mjs';
+import { assertNoUnexpectedPageErrors, collectPageErrors } from './e2e-console-errors.mjs';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repositoryRoot = path.resolve(appRoot, '..', '..');
@@ -40,7 +41,7 @@ const app = await driver.launch({
 const report = { mode: packagedExecutable ? 'packaged' : 'development', setup: [], errors: [] };
 try {
   const page = await app.firstWindow();
-  page.on('pageerror', (error) => report.errors.push(error.message));
+  report.errors = collectPageErrors(page);
   await page.waitForSelector('[data-testid="setup-welcome"]');
 
   const resize = async (width, height) => {
@@ -134,7 +135,13 @@ try {
   }
   report.welcome = { createFile: true, restoreAfterLastTab: true, setupAction: true };
   report.terminal = await verifyTerminal({ page, app, outputRoot });
-  assert.deepEqual(report.errors, [], 'the renderer must not raise uncaught errors');
+  assertNoUnexpectedPageErrors(report.errors, {
+    context: 'desktop refinement E2E',
+    allowed: [
+      { message: 'requestfailed: GET http://127.0.0.1:1/v1/runtimes net::ERR_UNSAFE_PORT', count: 1 },
+      { message: 'error: Failed to load resource: net::ERR_UNSAFE_PORT', count: 1 },
+    ],
+  });
 } catch (error) {
   report.failure = error.stack ?? String(error);
   throw error;
