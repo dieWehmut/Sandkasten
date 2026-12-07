@@ -44,9 +44,21 @@ try {
   report.errors = collectPageErrors(page);
   await page.waitForSelector('[data-testid="setup-welcome"]');
 
+  const windowHandle = await app.browserWindow(page);
   const resize = async (width, height) => {
-    await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setSize(...size), [width, height]);
-    await page.waitForFunction((expected) => window.outerWidth === expected, width);
+    try {
+      await windowHandle.evaluate((browserWindow, size) => {
+        browserWindow.setSize(size.width, size.height);
+        return browserWindow.getSize();
+      }, { width, height });
+    } catch (error) {
+      if (!String(error).includes('Resulting promise was garbage collected')) throw error;
+    }
+    // The renderer dimensions also confirm a resize whose CDP reply was lost.
+    await page.waitForFunction(
+      (size) => window.outerWidth === size.width && window.outerHeight === size.height,
+      { width, height },
+    );
   };
   const verifyGuideScroll = async (label) => {
     await page.evaluate(() => window.scrollTo(0, 0));
