@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import { X } from '@lucide/vue';
 import type { IconTheme } from '../../editor/fileIcon';
 import type { ContextMenuEntry } from '../contextMenu';
@@ -12,7 +12,11 @@ const props = defineProps<{
   files: ReadonlyArray<{ path: string; name: string; dirty: boolean }>;
   activePath: string;
   iconTheme?: IconTheme;
+  id?: string;
+  panelId?: string;
 }>();
+const generatedId = useId();
+const instanceId = computed(() => props.id ?? generatedId);
 const emit = defineEmits<{
   select: [path: string];
   close: [path: string];
@@ -24,6 +28,7 @@ const emit = defineEmits<{
   move: [payload: { from: string; toIndex: number }];
 }>();
 const t = useTranslation();
+const tabId = (path: string) => `${instanceId.value}-${encodeURIComponent(path)}-tab`;
 
 // The strip scrolls sideways once the tabs outrun it, so opening a file from
 // anywhere but the strip itself — the explorer, quick open, a breadcrumb — would
@@ -182,6 +187,8 @@ function middleClose(path: string, event: MouseEvent): void {
         class="ide-tab__select"
         :data-action="`ide-tab-${file.path}`"
         :aria-selected="file.path === activePath"
+        :id="tabId(file.path)"
+        :aria-controls="panelId"
         :tabindex="file.path === activePath ? 0 : -1"
         :aria-label="file.dirty ? `${file.name} — ${t('ide.tabs.unsaved')}` : undefined"
         :title="file.path"

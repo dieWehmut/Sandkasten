@@ -103,6 +103,7 @@ describe("ApiEndpointDialog", () => {
     const wrapper = mountDialog();
     const input = wrapper.get("[data-testid='api-endpoint-input']");
     const save = wrapper.get("[data-action='api-endpoint-save']");
+    const cancel = wrapper.get("[data-action='api-endpoint-cancel']");
 
     (save.element as HTMLElement).focus();
     await save.trigger("keydown", { key: "Tab" });
@@ -111,6 +112,16 @@ describe("ApiEndpointDialog", () => {
     (input.element as HTMLElement).focus();
     await input.trigger("keydown", { key: "Tab", shiftKey: true });
     expect(document.activeElement).toBe(save.element);
+
+    (input.element as HTMLElement).focus();
+    await input.trigger("keydown", { key: "Tab" });
+    expect(document.activeElement).toBe(cancel.element);
+    await cancel.trigger("keydown", { key: "Tab" });
+    expect(document.activeElement).toBe(save.element);
+    await save.trigger("keydown", { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(cancel.element);
+    await cancel.trigger("keydown", { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(input.element);
   });
 
   test("restores focus to the opener when closed", async () => {

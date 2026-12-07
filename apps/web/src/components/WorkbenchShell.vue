@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import type { DeepReadonly } from 'vue';
 import { FilePlus, FolderPlus, ListCollapse, PanelLeftClose, RefreshCw, Trash2 } from '@lucide/vue';
 import type { OutputTab } from '../composables/useRunner';
@@ -237,6 +237,8 @@ const emit = defineEmits<{
   saveFile: [];
 }>();
 const t = useTranslation();
+const editorTabsId = useId();
+const editorPanelId = `${editorTabsId}-panel`;
 
 // The explorer owns the tree, so the sidebar's collapse action asks the app for a
 // new request token and the explorer folds every open directory when it changes.
@@ -494,6 +496,8 @@ onBeforeUnmount(() => {
              name a file that is not on screen, so they step aside. -->
         <EditorTabs
           v-if="files.length && !settingsOpen && zenShowTabs"
+          :id="editorTabsId"
+          :panel-id="editorPanelId"
           :files="singleVisibleFile"
           :active-path="activePath"
           :icon-theme="iconTheme"
@@ -539,7 +543,16 @@ onBeforeUnmount(() => {
                  unmounted) so its CodeMirror view, undo history and scroll position
                  survive the trip through settings — the reference's editor tab keeps
                  its state too. -->
-            <div v-show="!settingsOpen" class="ide-editor__content">
+            <div
+              v-show="!settingsOpen"
+              v-bind="files.length ? {
+                id: editorPanelId,
+                role: 'tabpanel',
+                'aria-labelledby': `${editorTabsId}-${encodeURIComponent(activePath)}-tab`,
+                tabindex: 0,
+              } : {}"
+              class="ide-editor__content"
+            >
             <SourceEditor
               v-if="files.length"
               :model-value="source"
