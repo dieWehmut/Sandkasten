@@ -9,10 +9,14 @@
 }
 
 .settings-page {
+  --settings-padding-top: 24px;
+  --settings-padding-inline: 24px;
+  --settings-padding-bottom: 48px;
   display: grid;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 24px 24px 48px;
+  padding: var(--settings-padding-top) max(var(--settings-padding-inline), env(safe-area-inset-right))
+    max(var(--settings-padding-bottom), env(safe-area-inset-bottom)) max(var(--settings-padding-inline), env(safe-area-inset-left));
   grid-template-columns: 200px minmax(0, 1fr);
   grid-template-areas:
     "header header"
@@ -539,8 +543,8 @@
    the sticky title row then covered the run bar controls once the page scrolled. */
 .compact-entries {
   position: fixed;
-  right: 14px;
-  bottom: 14px;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
   z-index: 25;
   display: flex;
   align-items: center;
@@ -570,7 +574,9 @@
    welcome page does; the rail turns into a scrolling row of the same tiles. */
 @media (max-width: 899px) {
   .settings-page {
-    padding: 18px 18px 40px;
+    --settings-padding-top: 18px;
+    --settings-padding-inline: 18px;
+    --settings-padding-bottom: 40px;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "header"
@@ -615,10 +621,9 @@
 
 @media (max-width: 600px) {
   .settings-page {
-    padding: 14px 14px 32px;
-    padding-right: max(14px, env(safe-area-inset-right));
-    padding-bottom: max(32px, env(safe-area-inset-bottom));
-    padding-left: max(14px, env(safe-area-inset-left));
+    --settings-padding-top: 14px;
+    --settings-padding-inline: 14px;
+    --settings-padding-bottom: 32px;
   }
 
   .settings-theme-options button {
