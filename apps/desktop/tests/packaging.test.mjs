@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { Arch, Packager, Platform } from 'app-builder-lib';
+import { getConfig, validateConfiguration } from 'app-builder-lib/out/util/config/config.js';
 
 import config, {
   APP_FILE_PATTERNS,
@@ -128,8 +132,25 @@ test('native PTY modules and helper executables remain outside asar', () => {
   assert.ok(config.asarUnpack.includes('src/terminal-worker.mjs'), 'native Workers must start from a real unpacked path');
 });
 
-test('Windows packaging uses node-pty prebuilds regardless of the build host', () => {
-  assert.equal(config.win.npmRebuild, false);
+test('the Windows package command skips rebuilds through electron-builder on both architectures', async () => {
+  const appDirectory = fileURLToPath(new URL('../', import.meta.url));
+  const args = packageManifest.scripts['package:win'].split(' ');
+  assert.ok(args.includes('--win'));
+  const configPath = path.join(appDirectory, args[args.indexOf('--config') + 1]);
+  const effectiveConfig = await getConfig(appDirectory, configPath);
+  await validateConfiguration(effectiveConfig, { isEnabled: false });
+  assert.equal(effectiveConfig.npmRebuild, false);
+  const packager = {
+    config: effectiveConfig,
+    framework: { isNpmRebuildRequired: true },
+    options: {},
+    get appInfo() {
+      assert.fail('The Windows package command reached the dependency rebuild path');
+    },
+  };
+  for (const arch of [Arch.x64, Arch.arm64]) {
+    await Packager.prototype.installAppDependencies.call(packager, Platform.WINDOWS, arch);
+  }
 });
 
 test('Linux and macOS preserve host-native module rebuilds', () => {

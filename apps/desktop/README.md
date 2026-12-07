@@ -209,7 +209,7 @@ configuration.
 
 | Check | Build host | Package target | Required verification |
 | --- | --- | --- | --- |
-| Native-module configuration | Any supported Node.js 22.18+ host | Windows x64 + arm64 | `node --test tests/packaging.test.mjs tests/app-icon.test.mjs` confirms `win.npmRebuild` is `false`; Linux and macOS retain host-native rebuilds. |
+| Native-module configuration | Any supported Node.js 22.18+ host | Windows x64 + arm64 | The packaging test loads the Windows configuration with electron-builder and checks the rebuild decision for both architectures. |
 | Windows installer payload | Windows, or a configured Linux cross-build host | Windows x64 + arm64 | `npm run package:win` and `npm run verify:installer` |
 | Windows runtime | Windows x64 and Windows arm64 | Matching architecture | Run `npm run e2e` and `npm run e2e:refinement` against the packaged executable to verify native terminals and the packaged UI. |
 
