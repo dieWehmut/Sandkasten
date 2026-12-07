@@ -140,6 +140,7 @@ export function useTerminal(bridge: TerminalBridge) {
         cols: 80, rows: 24, cursorBlink: true, fontSize: TERMINAL_FONT_SIZE,
         fontFamily: 'Cascadia Code, Consolas, monospace', scrollback: 5000,
         theme: terminalTheme(), allowProposedApi: false, screenReaderMode: true,
+        ignoreBracketedPasteMode: true,
       });
       const fit = new FitAddon();
       terminal.loadAddon(fit);

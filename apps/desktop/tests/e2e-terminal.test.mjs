@@ -3,24 +3,23 @@ import test from 'node:test';
 
 import { resolveTerminalProfile } from '../scripts/e2e-terminal.mjs';
 
-const unixProfiles = [{ id: 'bash', label: 'bash', isDefault: true }];
+const profiles = [
+  { id: 'pwsh', label: 'PowerShell' },
+  { id: 'cmd', label: 'Command Prompt' },
+  { id: 'bash', label: 'bash' },
+  { id: 'sh', label: 'sh' },
+];
 
-test('a non-Windows host without Command Prompt skips the terminal checks', () => {
-  const result = resolveTerminalProfile({ platform: 'linux', profiles: unixProfiles });
-  assert.equal(result.profile, undefined);
-  assert.match(result.unavailable, /Windows Command Prompt/);
-  assert.match(result.unavailable, /linux/);
-});
-
-test('Windows without Command Prompt keeps the hard requirement', () => {
-  assert.throws(
-    () => resolveTerminalProfile({ platform: 'win32', profiles: unixProfiles }),
-    /Windows validation needs the installed Command Prompt profile/,
-  );
-});
-
-test('an installed Command Prompt is selected on either platform', () => {
-  const profiles = [{ id: 'cmd', label: 'Command Prompt' }, ...unixProfiles];
+test('terminal E2E uses Command Prompt on Windows and an installed POSIX shell elsewhere', () => {
   assert.equal(resolveTerminalProfile({ platform: 'win32', profiles }).profile.id, 'cmd');
-  assert.equal(resolveTerminalProfile({ platform: 'linux', profiles }).profile.id, 'cmd');
+  assert.equal(resolveTerminalProfile({ platform: 'linux', profiles }).profile.id, 'bash');
+  assert.equal(resolveTerminalProfile({ platform: 'darwin', profiles: [profiles.at(-1)] }).profile.id, 'sh');
+});
+
+test('terminal E2E fails clearly when the host has no supported shell', () => {
+  assert.throws(() => resolveTerminalProfile({ platform: 'win32', profiles: [profiles[2]] }), /Command Prompt/);
+  assert.match(
+    resolveTerminalProfile({ platform: 'linux', profiles: [profiles[0]] }).unavailable,
+    /bash, zsh, or sh/,
+  );
 });

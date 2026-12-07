@@ -1,22 +1,37 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { selectTheme } from './e2e-theme.mjs';
 
 const commandPromptLabel = /command prompt|\bcmd\b/i;
+const posixShellLabel = /^(?:ba|z)?sh$/i;
+
+export async function terminalTestEnvironment(scratch) {
+  if (process.platform === 'win32') return process.env;
+  const bash = ['/bin/bash', '/usr/bin/bash'].find(existsSync);
+  if (!bash) return process.env;
+  // Keep the session independent of shell startup files that can change CWD.
+  const shell = path.join(scratch, 'bash');
+  await writeFile(shell, `#!/bin/sh\nexec "${bash}" --noprofile --norc -i\n`, { mode: 0o700 });
+  return { ...process.env, SHELL: shell };
+}
 
 // The refinement terminal checks drive a real Windows Command Prompt. On a
-// Windows host a missing profile means a broken installation and must fail; on
-// any other host the same absence only means this machine cannot run them.
+// Windows host a missing profile means a broken installation and must fail.
+// POSIX hosts run the same interactions through an installed POSIX shell.
 export function resolveTerminalProfile({ platform = process.platform, profiles }) {
   assert.ok(profiles.length, 'at least one installed shell profile must be offered');
-  const profile = profiles.find((candidate) => commandPromptLabel.test(candidate.label));
+  const profile = profiles.find((candidate) => platform === 'win32'
+    ? commandPromptLabel.test(candidate.label)
+    : posixShellLabel.test(candidate.id));
   if (profile) return { profile };
   if (platform === 'win32') {
     assert.fail('Windows validation needs the installed Command Prompt profile');
   }
   return {
-    unavailable: `The terminal refinement checks require the Windows Command Prompt profile; this ${platform} host does not offer one.`,
+    unavailable: `The terminal refinement checks require bash, zsh, or sh; this ${platform} host does not offer one.`,
   };
 }
 
@@ -24,21 +39,26 @@ export function resolveTerminalProfile({ platform = process.platform, profiles }
 // accessibility tree, which represents the same screen painted on the canvas.
 export async function verifyTerminal({ page, app, outputRoot, platform = process.platform }) {
   const profiles = await page.evaluate(() => window.sandkastenDesktop.terminal.profiles());
-  const { profile: cmd, unavailable } = resolveTerminalProfile({ platform, profiles });
+  const { profile: shell, unavailable } = resolveTerminalProfile({ platform, profiles });
   if (unavailable) {
     return { status: 'skipped', reason: unavailable, profiles: profiles.map((profile) => profile.label) };
   }
   await page.keyboard.press('Control+Shift+Backquote');
   await page.waitForSelector('[data-testid="terminal-pane"]');
   const before = await page.locator('[data-testid="terminal-session"]').count();
-  await page.selectOption('[data-testid="terminal-profile"]', cmd.id);
+  await page.selectOption('[data-testid="terminal-profile"]', shell.id);
   await page.waitForFunction((count) => document.querySelectorAll('[data-testid="terminal-session"]').length > count, before);
   const firstId = await page.locator('[data-testid="terminal-pane"]:visible').last().getAttribute('data-session-id');
+  const python = platform === 'win32' ? 'python' : 'python3';
   const pane = (id) => `[data-testid="terminal-pane"][data-session-id="${id}"]`;
   const readScreen = async (id) => page.locator(`${pane(id)} .xterm-accessibility-tree`).innerText();
   const waitScreen = async (id, text) => page.waitForFunction(({ selector, text }) =>
     document.querySelector(selector)?.textContent?.includes(text),
-  { selector: `${pane(id)} .xterm-accessibility-tree`, text }, { timeout: 20_000 });
+  { selector: `${pane(id)} .xterm-accessibility-tree`, text }, { timeout: 20_000 })
+    .catch(async (error) => {
+      const screen = await readScreen(id);
+      throw new Error(`Terminal did not show ${text}. Screen at timeout:\n${screen}`, { cause: error });
+    });
   const enter = async (id, text) => {
     await page.locator(`${pane(id)} .xterm-helper-textarea`).focus();
     await page.keyboard.type(text);
@@ -46,8 +66,13 @@ export async function verifyTerminal({ page, app, outputRoot, platform = process
   };
 
   const root = await page.evaluate(() => window.sandkastenDesktop.workspace.root());
-  await waitScreen(firstId, root.path);
-  assert.match(await readScreen(firstId), /Microsoft Windows/, 'the shell startup banner must survive the attach handshake');
+  if (platform === 'win32') {
+    await waitScreen(firstId, root.path);
+    assert.match(await readScreen(firstId), /Microsoft Windows/, 'the shell startup banner must survive the attach handshake');
+  } else {
+    await enter(firstId, "printf 'E2E%sCWD=%s\\n' _ \"$PWD\"");
+    await waitScreen(firstId, `E2E_CWD=${root.path}`);
+  }
 
   await page.click('[data-action="ide-open-hello.py"]');
   await page.waitForSelector('[data-action="ide-tab-hello.py"]');
@@ -60,12 +85,14 @@ export async function verifyTerminal({ page, app, outputRoot, platform = process
 
   // Escape separators in the entered command: the unescaped marker appears
   // only in shell output, so command echo cannot make this assertion pass.
-  await enter(firstId, 'echo E2E^_PTY^_READY');
+  await enter(firstId, platform === 'win32' ? 'echo E2E^_PTY^_READY' : "printf 'E2E%sPTY%sREADY\\n' _ _");
   await waitScreen(firstId, 'E2E_PTY_READY');
-  await enter(firstId, 'set SANDKASTEN_E2E_STATE=retained');
+  await enter(firstId, platform === 'win32' ? 'set SANDKASTEN_E2E_STATE=retained' : 'export SANDKASTEN_E2E_STATE=retained');
   await enter(firstId, 'mkdir terminal-child');
   await enter(firstId, 'cd terminal-child');
-  await enter(firstId, 'echo E2E^_STATE^_%SANDKASTEN_E2E_STATE%');
+  await enter(firstId, platform === 'win32'
+    ? 'echo E2E^_STATE^_%SANDKASTEN_E2E_STATE%'
+    : "printf 'E2E_STATE_%s\\n' \"$SANDKASTEN_E2E_STATE\"");
   await waitScreen(firstId, 'E2E_STATE_retained');
   assert.match(await readScreen(firstId), /terminal-child/);
 
@@ -80,7 +107,9 @@ export async function verifyTerminal({ page, app, outputRoot, platform = process
   await page.waitForSelector('[data-testid="setup-welcome"]');
   await page.click('[data-testid="setup-dismiss"]');
   await page.waitForSelector(`${pane(firstId)}:visible`);
-  await enter(firstId, 'echo E2E^_AFTER^_%SANDKASTEN_E2E_STATE%');
+  await enter(firstId, platform === 'win32'
+    ? 'echo E2E^_AFTER^_%SANDKASTEN_E2E_STATE%'
+    : "printf 'E2E_AFTER_%s\\n' \"$SANDKASTEN_E2E_STATE\"");
   await waitScreen(firstId, 'E2E_AFTER_retained');
 
   // Split creates a separate shell without discarding the original session.
@@ -92,13 +121,13 @@ export async function verifyTerminal({ page, app, outputRoot, platform = process
   const secondId = visibleIds.find((id) => id !== firstId);
   assert.ok(secondId);
   assert.equal(await page.locator('[data-testid="terminal-session"]').count(), countBeforeSplit + 1);
-  await enter(secondId, 'echo E2E^_SECOND^_SHELL');
+  await enter(secondId, platform === 'win32' ? 'echo E2E^_SECOND^_SHELL' : "printf 'E2E%sSECOND%sSHELL\\n' _ _");
   await waitScreen(secondId, 'E2E_SECOND_SHELL');
 
   // ConPTY hands a child an invalid stdin handle, so the dimensions must
   // come from stdout instead of fd 0.
   const shellSize = async (label) => {
-    await enter(firstId, `python -c "import sys,os; s=os.get_terminal_size(sys.stdout.fileno()); print('E2E_SIZE_'+'${label}',s.columns,s.lines)"`);
+    await enter(firstId, `${python} -c "import sys,os; s=os.get_terminal_size(sys.stdout.fileno()); print('E2E_SIZE_'+'${label}',s.columns,s.lines)"`);
     await waitScreen(firstId, `E2E_SIZE_${label}`);
     const match = (await readScreen(firstId)).match(new RegExp(`E2E_SIZE_${label}\\s+(\\d+)\\s+(\\d+)`));
     assert.ok(match, 'the actual shell must report terminal dimensions');
@@ -110,7 +139,7 @@ export async function verifyTerminal({ page, app, outputRoot, platform = process
   await page.waitForFunction(() => window.outerWidth === 1280);
   const sizeAfter = await shellSize('AFTER');
   assert.notEqual(sizeAfter.cols, sizeBefore.cols, 'window resizing must reach the real PTY');
-  await enter(firstId, 'echo E2E^_RESIZE^_OK');
+  await enter(firstId, platform === 'win32' ? 'echo E2E^_RESIZE^_OK' : "printf 'E2E%sRESIZE%sOK\\n' _ _");
   await waitScreen(firstId, 'E2E_RESIZE_OK');
   const bounds = await page.locator(`${pane(firstId)} .xterm`).evaluate((element) => {
     const rect = element.getBoundingClientRect();
@@ -121,10 +150,10 @@ export async function verifyTerminal({ page, app, outputRoot, platform = process
 
   // Interrupt a genuinely running program, then run another command in the
   // same shell to prove it remains interactive after Ctrl+C.
-  await enter(firstId, 'python -c "import time; print(\'E2E\'+chr(95)+\'WAIT\',flush=True); time.sleep(30)"');
+  await enter(firstId, `${python} -c "import time; print('E2E'+chr(95)+'WAIT',flush=True); time.sleep(30)"`);
   await waitScreen(firstId, 'E2E_WAIT');
   await page.keyboard.press('Control+c');
-  await enter(firstId, 'echo E2E^_INTERRUPT^_OK');
+  await enter(firstId, platform === 'win32' ? 'echo E2E^_INTERRUPT^_OK' : "printf 'E2E%sINTERRUPT%sOK\\n' _ _");
   await waitScreen(firstId, 'E2E_INTERRUPT_OK');
 
   for (const theme of ['light', 'dark']) {
