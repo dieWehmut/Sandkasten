@@ -62,8 +62,7 @@ export const LINUX_NODE_MODULE_EXCLUDES = Object.freeze([
 export default {
   appId: 'tech.diesw.sandkasten',
   productName: 'Sandkasten',
-  // Keep host-native rebuilds for Linux and macOS. Windows overrides this for
-  // both native and cross-hosted packaging to retain node-pty's N-API prebuilds.
+  // Keep host-native rebuilds and preserve the Windows prebuilds for --dir.
   npmRebuild: process.platform !== 'win32',
   asarUnpack: ['node_modules/node-pty/**/*', 'src/terminal-worker.mjs'],
   directories: {
@@ -82,7 +81,6 @@ export default {
     },
   ],
   win: {
-    npmRebuild: false,
     files: [...APP_FILE_PATTERNS, ...WINDOWS_NODE_MODULE_EXCLUDES],
     icon: path.join(appRoot, 'build', 'icon.ico'),
     target: [
@@ -109,6 +107,6 @@ export default {
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
     shortcutName: 'Sandkasten',
-    artifactName: 'Sandkasten-${version}-Setup.${ext}',
+    artifactName: 'Sandkasten-${version}-${arch}-Setup.${ext}',
   },
 };

@@ -165,6 +165,74 @@ test('local runs are bounded by a timeout and can be canceled', async (t) => {
   assert.equal(await cancelRunner.stop('job-missing'), false);
 });
 
+test('timeout signals the process group and falls back when group termination fails', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'sandkasten-group-termination-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(path.join(root, 'main.py'), 'while True: pass\n');
+
+  for (const groupKillError of [null, new Error('process group missing')]) {
+    const jobId = groupKillError ? 'group-fallback' : 'group-timeout';
+    const fake = fakeSpawn({ hold: true });
+    const killCalls = [];
+    const runner = createLocalRunner({
+      spawnImpl: fake.spawnImpl,
+      killProcess: (...args) => {
+        killCalls.push(args);
+        if (groupKillError) throw groupKillError;
+        active.child.kill(args[1]);
+      },
+      platform: 'linux',
+      tmpRoot: path.join(root, '.out'),
+    });
+    const pending = runner.run({
+      jobId,
+      path: 'main.py',
+      language: 'python',
+      timeoutMs: 30,
+    }, { root });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const active = runner.activeRuns.get(jobId);
+    assert.ok(active);
+    const result = await pending;
+
+    assert.equal(result.status, 'JOB_STATUS_TIME_LIMIT_EXCEEDED');
+    assert.deepEqual(killCalls, [[-active.child.pid, 'SIGKILL']]);
+    assert.equal(active.child.killedWith, 'SIGKILL');
+  }
+});
+
+test('Windows timeout and cancellation use direct child termination', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'sandkasten-windows-termination-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(path.join(root, 'main.py'), 'while True: pass\n');
+
+  for (const mode of ['timeout', 'cancel']) {
+    const jobId = `windows-${mode}`;
+    const fake = fakeSpawn({ hold: true });
+    const runner = createLocalRunner({
+      spawnImpl: fake.spawnImpl,
+      killProcess: () => { throw new Error('POSIX group signaling is unavailable on Windows'); },
+      platform: 'win32',
+      tmpRoot: path.join(root, '.out').replaceAll('/', '\\'),
+    });
+    const pending = runner.run({
+      jobId,
+      path: 'main.py',
+      language: 'python',
+      timeoutMs: mode === 'timeout' ? 30 : 30_000,
+    }, { root });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const active = runner.activeRuns.get(jobId);
+    assert.ok(active);
+    if (mode === 'cancel') assert.equal(await runner.stop(jobId), true);
+    const result = await pending;
+
+    assert.equal(result.status, mode === 'timeout' ? 'JOB_STATUS_TIME_LIMIT_EXCEEDED' : 'JOB_STATUS_CANCELED');
+    assert.equal(fake.calls[0].options.detached, false);
+    assert.equal(active.child.killedWith, 'SIGKILL');
+  }
+});
+
 test('output beyond the configured limit is truncated', async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'sandkasten-run-'));
   t.after(() => rm(root, { recursive: true, force: true }));

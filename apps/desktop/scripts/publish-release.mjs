@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import { createRelease, findReleaseByTag, updateRelease, uploadReleaseAsset } from '../src/github-release.mjs';
 import { verifyPayloadsFromFile } from '../src/installer-payload.mjs';
+import { defaultInstallerPaths } from '../src/installer-path.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -44,8 +45,7 @@ function resolveToken(environment = process.env) {
 }
 
 export function planRelease({ version, repositoryRoot: root = repositoryRoot }) {
-  const installer = path.join(root, 'tmp', 'desktop-dist', `Sandkasten-${version}-Setup.exe`);
-  return { tag: `v${version}`, name: `Sandkasten ${version}`, files: [installer] };
+  return { tag: `v${version}`, name: `Sandkasten ${version}`, files: defaultInstallerPaths(root, version) };
 }
 
 export async function main(options, {

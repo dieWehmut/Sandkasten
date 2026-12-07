@@ -561,6 +561,65 @@ async function inspectWorkspaceSearch(page, viewportName) {
   }
 }
 
+export async function inspectRuntimeAndEndpointPersistence(browser, appUrl) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const endpointDialog = page.locator('[data-testid="api-endpoint-dialog"]');
+  const endpointInput = page.locator('[data-testid="api-endpoint-input"]');
+  const editorOnlyNotice = page.locator('[data-testid="runtime-mode-notice"]');
+  const runtime = page.locator('[role="combobox"][aria-label="Runtime"]');
+  const openEndpoint = async () => {
+    await openSettingsSection(page, 'connection');
+    await page.locator('[data-action="open-api-endpoint"]').click();
+  };
+  const submitEndpoint = async (value) => {
+    await endpointInput.fill(value);
+    await page.locator('[data-testid="api-endpoint-form"]').evaluate((form) => form.requestSubmit());
+  };
+  const consoleErrors = [];
+  const pageErrors = [];
+  page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  try {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('sandkasten-install-guide-seen', 'true');
+      window.localStorage.setItem('sandkasten-locale', 'en');
+    });
+    await page.goto(appUrl, { waitUntil: 'commit' });
+    await editorOnlyNotice.waitFor({ state: 'visible', timeout: 5000 });
+    await openEndpoint();
+    await submitEndpoint('ftp://invalid');
+    await page.locator('[data-testid="api-endpoint-error"]').waitFor();
+    await submitEndpoint(appUrl);
+    await endpointDialog.waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => localStorage.getItem('sandkasten-api-base-url')), new URL(appUrl).origin);
+    await page.locator('[data-action="settings-back"]').click();
+
+    await waitForConnected(page);
+    await page.locator('[role="combobox"][aria-label="Runtime"]:enabled').waitFor({ state: 'visible', timeout: 5000 });
+    await runtime.click();
+    const options = page.locator('[role="listbox"][aria-label="Runtime"] [role="option"]');
+    assert.deepEqual(await options.allTextContents(), ['python 3.13', 'rust 1.93'], 'runtime fetch did not render both API choices');
+    await page.locator('[role="listbox"][aria-label="Runtime"] [data-value="rust"]').click();
+    assert.match(await runtime.innerText(), /rust 1\.93/, 'runtime selection did not update the toolbar');
+
+    await page.reload({ waitUntil: 'commit' });
+    await waitForConnected(page);
+    assert.equal(await page.evaluate(() => localStorage.getItem('sandkasten-api-base-url')), new URL(appUrl).origin);
+
+    await openEndpoint();
+    await submitEndpoint('');
+    await endpointDialog.waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => localStorage.getItem('sandkasten-api-base-url')), null);
+    await page.reload({ waitUntil: 'commit' });
+    await editorOnlyNotice.waitFor({ state: 'visible', timeout: 5000 });
+    assert.deepEqual(consoleErrors, [], 'runtime and endpoint persistence emitted console errors');
+    assert.deepEqual(pageErrors, [], 'runtime and endpoint persistence threw during the smoke check');
+  } finally {
+    await context.close();
+  }
+}
+
 async function inspectKeyboardControlSemantics(page, viewportName) {
   const outputTabs = page.locator('[aria-label="Job output"] [role="tab"]');
   assert.equal(await outputTabs.count(), 4, viewportName + ' output tablist did not expose four tabs');
@@ -1070,9 +1129,18 @@ async function main() {
     } finally {
       await failing.close();
     }
-    const offlineApp = await createMockAppServer({ distDir, runtimeConfig: 'offline' });
+    const offlineApp = await createMockAppServer({
+      distDir,
+      runtimeConfig: 'offline',
+      runtimes: [
+        { language: 'python', version: '3.13', status: 'ready' },
+        { language: 'rust', version: '1.93', status: 'ready' },
+      ],
+    });
     const offlineResults = [];
     try {
+      await inspectRuntimeAndEndpointPersistence(browser, offlineApp.url);
+      log('checked runtime fetching, selection, endpoint persistence, clearing, and editor-only reload');
       for (const viewport of VIEWPORTS) {
         offlineResults.push(await inspectStaticOffline(browser, offlineApp.url, viewport));
       }

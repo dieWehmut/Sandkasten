@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { getPath7za } from 'app-builder-lib/out/toolsets/7zip.js';
 
 import { parseSevenZipListing, verifyPayloadsFromFile } from '../src/installer-payload.mjs';
-import { readDefaultInstallerPath } from '../src/installer-path.mjs';
+import { readDefaultInstallerPaths } from '../src/installer-path.mjs';
 
 // Resolve the default artifact from the repository root so the script works
 // from apps/desktop (npm script) and from the repository root alike.
@@ -27,26 +27,50 @@ function listEntries(sevenZip, archive) {
 }
 
 async function main() {
-  const installer = path.resolve(
-    process.argv[2] ?? readDefaultInstallerPath(repositoryRoot, path.join(desktopRoot, 'package.json')),
-  );
-  const stats = statSync(installer, { throwIfNoEntry: false });
-  if (!stats?.isFile()) {
-    process.stderr.write(`verify-installer: missing installer: ${installer}\n`);
-    process.exitCode = 1;
-    return;
+  const args = process.argv.slice(2);
+  const explicitInstallers = [];
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] === '--file') {
+      const installer = args[index + 1];
+      if (!installer) throw new Error('--file requires an installer path');
+      explicitInstallers.push(installer);
+      index += 1;
+    } else {
+      explicitInstallers.push(args[index]);
+    }
+  }
+  const installers = explicitInstallers.length > 0
+    ? explicitInstallers
+    : readDefaultInstallerPaths(repositoryRoot, path.join(desktopRoot, 'package.json'));
+  let failed = false;
+
+  for (const requestedInstaller of installers) {
+    const installer = path.resolve(requestedInstaller);
+    const stats = statSync(installer, { throwIfNoEntry: false });
+    if (!stats?.isFile()) {
+      process.stderr.write(`verify-installer: missing installer: ${installer}\n`);
+      failed = true;
+      continue;
+    }
+
+    try {
+      const sevenZip = await getPath7za();
+      const result = await verifyPayloadsFromFile(installer, { sevenZip, listEntries });
+      result.entriesByPayload.forEach((entries, index) => {
+        const problems = result.problems.filter((problem) => problem.index === index).length;
+        process.stdout.write(`payload ${index}: entries=${entries.length} problems=${problems}\n`);
+      });
+      for (const problem of result.problems) {
+        process.stderr.write(`  payload ${problem.index} ${problem.kind}: ${problem.names.join(', ')}\n`);
+      }
+      process.stdout.write(`verify-installer: ok (${result.entriesByPayload.length} payload(s)) ${installer}\n`);
+    } catch (error) {
+      process.stderr.write(`verify-installer: ${installer}: ${error instanceof Error ? error.message : String(error)}\n`);
+      failed = true;
+    }
   }
 
-  const sevenZip = await getPath7za();
-  const result = await verifyPayloadsFromFile(installer, { sevenZip, listEntries });
-  result.entriesByPayload.forEach((entries, index) => {
-    const problems = result.problems.filter((problem) => problem.index === index).length;
-    process.stdout.write(`payload ${index}: entries=${entries.length} problems=${problems}\n`);
-  });
-  for (const problem of result.problems) {
-    process.stderr.write(`  payload ${problem.index} ${problem.kind}: ${problem.names.join(', ')}\n`);
-  }
-  process.stdout.write(`verify-installer: ok (${result.entriesByPayload.length} payload(s))\n`);
+  if (failed) process.exitCode = 1;
 }
 
 main().catch((error) => {
