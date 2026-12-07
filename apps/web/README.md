@@ -311,11 +311,10 @@ Vite writes exactly four regular files to `apps/web/dist`:
 
 The build gzip-compresses every distribution file independently and sums their
 compressed sizes. It fails when `app.js` exceeds 1,750,000 bytes or the complete
-distribution exceeds 1,800,000 bytes. The current `app.js` is 1,736,914 bytes,
-leaving 13,086 bytes under its limit. The four-file total is 1,758,458 bytes
-(`app.js` 1,736,914, `styles.css` 17,999, `index.html` 3,472, and `config.js`
-73), leaving 41,542 bytes of total headroom for measured growth. After a build,
-validate the current payload and its regression tests with:
+distribution exceeds 1,800,000 bytes. The Vite 8.2.6 dependency refresh
+established a baseline of 1,735,636 bytes for `app.js` and 1,757,327 bytes in
+total, leaving 14,364 and 42,673 bytes under those limits, respectively.
+Run the checker after each build to measure the current payload.
 
 ```sh
 cd apps/web

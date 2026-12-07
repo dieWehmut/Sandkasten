@@ -39,7 +39,10 @@ export function checkDistributionBudget({
     budgetBytes: appJsBudgetBytes,
   });
   const files = Object.fromEntries(
-    DISTRIBUTION_FILE_NAMES.map((name) => [name, gzipFile(path.join(distDirectory, name))]),
+    DISTRIBUTION_FILE_NAMES.map((name) => [
+      name,
+      name === 'app.js' ? appJs.gzipBytes : gzipFile(path.join(distDirectory, name)),
+    ]),
   );
   const gzipBytes = Object.values(files).reduce((total, size) => total + size, 0);
   if (gzipBytes > budgetBytes) {
@@ -52,15 +55,10 @@ function main() {
   try {
     const { appJs, files, gzipBytes, budgetBytes } = checkDistributionBudget();
     for (const [name, size] of Object.entries(files)) {
-      process.stdout.write(`${name} gzip: ${size} bytes
-`);
+      const limit = name === 'app.js' ? ` (limit: ${appJs.budgetBytes} bytes)` : '';
+      process.stdout.write(`${name} gzip: ${size} bytes${limit}\n`);
     }
-    process.stdout.write(
-      `app.js gzip: ${appJs.gzipBytes} bytes (limit: ${appJs.budgetBytes} bytes)
-`
-      + `distribution gzip: ${gzipBytes} bytes (limit: ${budgetBytes} bytes)
-`,
-    );
+    process.stdout.write(`distribution gzip: ${gzipBytes} bytes (limit: ${budgetBytes} bytes)\n`);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     process.stderr.write(`bundle budget check failed: ${message}
