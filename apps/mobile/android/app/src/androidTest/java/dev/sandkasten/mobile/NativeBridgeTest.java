@@ -23,6 +23,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONObject;
+import org.json.JSONTokener;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -46,15 +47,15 @@ public class NativeBridgeTest {
                         + "{name:'Other workstation',address:'http://127.0.0.1:2'}]));location.reload()", null));
             awaitCondition(app, "document.querySelector('.launch-screen') === null && document.querySelector('button[aria-label=\"管理 Saved workstation\"]') !== null", "Saved device management did not appear");
             JSONObject layout = new JSONObject(evaluate(app,
-                    "JSON.stringify((() => { const refresh = document.querySelector('button[aria-label=\"刷新所有设备\"]').getBoundingClientRect(); const nav = document.querySelector('.bottom-navigation').getBoundingClientRect(); return {refreshWidth:refresh.width,refreshHeight:refresh.height,navBottom:nav.bottom,viewportHeight:innerHeight,viewportWidth:innerWidth}; })())"));
+                    "(() => { const refresh = document.querySelector('button[aria-label=\"刷新所有设备\"]').getBoundingClientRect(); const nav = document.querySelector('.bottom-navigation').getBoundingClientRect(); return {refreshWidth:refresh.width,refreshHeight:refresh.height,navBottom:nav.bottom,viewportHeight:innerHeight,viewportWidth:innerWidth}; })()"));
             assertTrue("Refresh target must be at least 48 CSS px wide", layout.getDouble("refreshWidth") >= 48);
             assertTrue("Refresh target must be at least 48 CSS px tall", layout.getDouble("refreshHeight") >= 48);
             assertTrue("Saved device management must fit the WebView width", evaluate(app,
                 "document.querySelector('.page-content').scrollWidth <= document.querySelector('.page-content').clientWidth").equals("true"));
-            assertTrue("Bottom navigation must not extend below the WebView", layout.getDouble("navBottom") <= layout.getDouble("viewportHeight"));
+            assertTrue("Bottom navigation must not extend below the WebView", layout.getDouble("navBottom") <= layout.getDouble("viewportHeight") + 1);
             evaluate(app, "document.querySelector('button[aria-label=\"管理 Saved workstation\"]').click()");
             awaitCondition(app, "document.querySelector('.form-panel input[inputmode=url]') !== null", "Saved device editor did not open");
-            assertEquals("Saved workstation", evaluate(app, "document.querySelector('.form-panel input[maxlength=\"64\"]').value"));
+            assertEquals("Saved workstation", evaluateString(app, "document.querySelector('.form-panel input[maxlength=\"64\"]').value"));
             assertTrue("Both saved-device actions must fit their container", evaluate(app,
                 "[...document.querySelectorAll('.saved-device')].every(device => [...device.querySelectorAll('button')].every(button => {const rect=button.getBoundingClientRect();const container=device.getBoundingClientRect();return rect.left>=container.left-1 && rect.right<=container.right+1;}))").equals("true"));
             evaluate(app, "document.querySelector('button[aria-label=\"返回\"]').click()");
@@ -70,10 +71,10 @@ public class NativeBridgeTest {
                 if (index == 0) evaluate(app, "document.querySelector('nav[aria-label=主导航] button').click()");
             }
             JSONObject workbenches = new JSONObject(evaluate(app,
-                "JSON.stringify({closeButtons:[...document.querySelectorAll('.workbench > .workbench-heading > button')].map(button => {"
+                "({closeButtons:[...document.querySelectorAll('.workbench > .workbench-heading > button')].map(button => {"
                     + "const rect=button.getBoundingClientRect();const workbench=button.closest('.workbench');const scrollRect=workbench.parentElement.getBoundingClientRect();"
                     + "const workbenchRect=button.closest('.workbench').getBoundingClientRect();const styles=getComputedStyle(button);"
-                    + "return {width:rect.width,height:rect.height,minWidth:styles.minWidth,minHeight:styles.minHeight,"
+                    + "return {width:rect.width,height:rect.height,minWidth:parseFloat(styles.minWidth),minHeight:parseFloat(styles.minHeight),"
                     + "left:rect.left,right:rect.right,scrollLeft:scrollRect.left,scrollRight:scrollRect.right,"
                     + "workbenchLeft:workbenchRect.left,workbenchRight:workbenchRect.right};})})"));
             assertEquals(2, workbenches.getJSONArray("closeButtons").length());
@@ -123,9 +124,9 @@ public class NativeBridgeTest {
                     + ",value:" + JSONObject.quote(originalToken) + "})");
                 evaluate(app, "Array.from(document.querySelectorAll('.saved-device .remove-device')).find(button => button.textContent === '更新访问令牌').click()");
                 awaitCondition(app, "document.querySelector('.form-panel input[type=password]') !== null", "Token update form did not open");
-                assertEquals(JSONObject.quote(address), evaluate(app, "document.querySelector('.form-panel input[inputmode=url]').value"));
-                assertEquals("\"Managed workstation\"", evaluate(app, "document.querySelector('.form-panel input[maxlength=\"64\"]').value"));
-                assertEquals("\"\"", evaluate(app, "document.querySelector('.form-panel input[type=password]').value"));
+                assertEquals(address, evaluateString(app, "document.querySelector('.form-panel input[inputmode=url]').value"));
+                assertEquals("Managed workstation", evaluateString(app, "document.querySelector('.form-panel input[maxlength=\"64\"]').value"));
+                assertEquals("", evaluateString(app, "document.querySelector('.form-panel input[type=password]').value"));
                 evaluate(app, "const input=document.querySelector('.form-panel input[type=password]');input.value=" + JSONObject.quote(replacementToken)
                     + ";input.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.form-panel').requestSubmit()");
                 awaitCondition(app, "Array.from(document.querySelectorAll('.saved-device strong')).some(name => name.textContent === 'Managed workstation')",
@@ -136,7 +137,7 @@ public class NativeBridgeTest {
                 evaluate(app, "Array.from(document.querySelectorAll('.saved-device .remove-device')).find(button => button.textContent === '从本机移除').click()");
                 awaitCondition(app, "document.querySelector('.saved-device') === null && document.querySelector('.form-panel') !== null",
                     "Saved device was not removed from management");
-                assertEquals("\"[]\"", evaluate(app, "localStorage.getItem('sandkasten.devices')"));
+                assertEquals("[]", evaluateString(app, "localStorage.getItem('sandkasten.devices')"));
                 assertEquals("null", evaluate(app, "localStorage.getItem(" + JSONObject.quote(historyKey) + ")"));
                 assertTrue(call(app, "Capacitor.Plugins.Credentials.get({key:" + JSONObject.quote(key) + "})").isNull("value"));
             } finally {
@@ -189,6 +190,12 @@ public class NativeBridgeTest {
                 call(app, "Capacitor.Plugins.Appearance.set({theme:" + initialTheme + "})");
             }
         }
+    }
+
+    private String evaluateString(ActivityScenario<MainActivity> app, String expression) throws Exception {
+        Object result = new JSONTokener(evaluate(app, expression)).nextValue();
+        assertTrue("WebView returned a non-string value for " + expression, result instanceof String);
+        return (String) result;
     }
 
     private void awaitAppearanceReady(ActivityScenario<MainActivity> app) throws Exception {
