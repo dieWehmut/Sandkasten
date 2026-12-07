@@ -36,9 +36,20 @@ assert_background_processes_alive() {
 }
 
 verify_downloaded_apks() {
+  local apk manifest entry
   # sha256sum --check must fail the script even though tee consumes its output.
-  (cd "$apk_dir" && sha256sum --check app-debug.apk.sha256 app-debug-androidTest.apk.sha256) |
-    tee "$evidence/apk-identity.txt"
+  (
+    cd "$apk_dir"
+    for apk in app-debug.apk app-debug-androidTest.apk; do
+      manifest="$apk.sha256"
+      entry="$(< "$manifest")"
+      if [[ ! "$entry" =~ ^[0-9a-f]{64}\ \ "$apk"$ ]]; then
+        printf '%s: expected a checksum for %s\n' "$manifest" "$apk" >&2
+        exit 1
+      fi
+      sha256sum --strict --check "$manifest"
+    done
+  ) 2>&1 | tee "$evidence/apk-identity.txt"
 }
 
 if [[ "${MOBILE_NATIVE_PROCESS_HEALTH_TEST_ONLY:-0}" == 1 ||
