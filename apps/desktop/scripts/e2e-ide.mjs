@@ -45,7 +45,6 @@ async function main() {
     throw new Error('the desktop E2E run needs python on PATH to execute a local file');
   }
   const driver = await loadElectronDriver();
-  const electronExecutable = (await import('electron')).default;
 
   const testRoot = await mkdtemp(path.join(os.tmpdir(), 'sandkasten-e2e-'));
   const workspace = path.join(testRoot, 'workspace');
@@ -94,6 +93,7 @@ async function main() {
 
   const apiStub = await startE2eApiStub();
   const packagedExecutable = process.env.SANDKASTEN_E2E_EXECUTABLE;
+  const executablePath = packagedExecutable ?? (await import('electron')).default;
   const profileArgument = `--user-data-dir=${path.join(testRoot, 'profile')}`;
   // The tray update flow is driven through the app's own probe: the scripted
   // release keeps the check off the network and lets the run assert what the
@@ -107,8 +107,8 @@ async function main() {
     SANDKASTEN_SSH_CONFIG: sshConfig,
   };
   const app = await (packagedExecutable
-    ? driver.launch({ executablePath: packagedExecutable, args: [profileArgument], env: e2eEnv })
-    : driver.launch({ executablePath: electronExecutable, args: ['.', profileArgument], cwd: appRoot, env: e2eEnv })
+    ? driver.launch({ executablePath, args: [profileArgument], env: e2eEnv })
+    : driver.launch({ executablePath, args: ['.', profileArgument], cwd: appRoot, env: e2eEnv })
   ).catch(async (error) => {
     await apiStub.close();
     throw error;

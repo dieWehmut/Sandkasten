@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { verifyTerminal } from './e2e-terminal.mjs';
+import { terminalTestEnvironment, verifyTerminal } from './e2e-terminal.mjs';
 import { selectTheme } from './e2e-theme.mjs';
 import { selectDropdown } from './e2e-dropdown.mjs';
 import { assertNoUnexpectedPageErrors, collectPageErrors } from './e2e-console-errors.mjs';
@@ -36,7 +36,7 @@ const app = await driver.launch({
   executablePath,
   args: [...(packagedExecutable ? [] : ['.']), `--user-data-dir=${path.join(scratch, 'profile')}`],
   cwd: appRoot,
-  env: { ...process.env, SANDKASTEN_WORKSPACE_ROOT: workspace, SANDKASTEN_API_BASE_URL: 'http://127.0.0.1:1' },
+  env: { ...await terminalTestEnvironment(scratch), SANDKASTEN_WORKSPACE_ROOT: workspace, SANDKASTEN_API_BASE_URL: 'http://127.0.0.1:1' },
 });
 const report = { mode: packagedExecutable ? 'packaged' : 'development', setup: [], errors: [] };
 try {
