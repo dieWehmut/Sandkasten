@@ -12,7 +12,9 @@ describe('output inspection', () => {
     expect(tabs.map((tab) => tab.text())).toEqual(['Output', 'Errors', 'Compile', 'Diagnostics']);
     expect(tabs[0].attributes('aria-selected')).toBe('true');
     expect(tabStops()).toEqual(['0', '-1', '-1', '-1']);
-    expect(wrapper.find('[role="tabpanel"]').attributes('aria-labelledby')).toBe(tabs[0].attributes('id'));
+    const panel = wrapper.get('[role="tabpanel"]');
+    expect(panel.attributes('aria-labelledby')).toBe(tabs[0].attributes('id'));
+    expect(panel.attributes('id')).toBe(tabs[0].attributes('aria-controls'));
 
     await tabs[0].trigger('keydown', { key: 'ArrowRight' });
     expect(wrapper.findAll('[role="tab"]')[1].attributes('aria-selected')).toBe('true');

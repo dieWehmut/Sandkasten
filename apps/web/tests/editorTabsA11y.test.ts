@@ -61,6 +61,26 @@ afterEach(() => {
 });
 
 describe('editor tab keyboard semantics', () => {
+  test('identifies the editor panel controlled by the tabs', () => {
+    const wrapper = mount(EditorTabs, {
+      props: { files, activePath: 'b.py', panelId: 'editor-panel' },
+    });
+    const tab = wrapper.get('[role="tab"]');
+    expect(tab.attributes('aria-controls')).toBe('editor-panel');
+    wrapper.unmount();
+  });
+
+  test('associates the rendered panel with the active tab', async () => {
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushPromises();
+    const tab = wrapper.get('[data-testid="editor-tabs"] [role="tab"]');
+    const panel = wrapper.get(`#${tab.attributes('aria-controls')}`);
+    expect(panel.attributes('role')).toBe('tabpanel');
+    expect(panel.attributes('aria-labelledby')).toBe(tab.attributes('id'));
+    expect(panel.attributes('tabindex')).toBe('0');
+    wrapper.unmount();
+  });
+
   test('keeps one roving tab stop and moves focus and selection with horizontal navigation', async () => {
     const wrapper = mount(EditorTabs, {
       props: { files, activePath: 'b.py' },

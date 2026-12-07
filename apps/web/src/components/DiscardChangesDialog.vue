@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nextTick, ref, watch } from 'vue';
 import type { Translator } from '../i18n/locale';
 import { useModalSurface } from '../composables/useModalSurface';
 
@@ -10,13 +11,23 @@ const props = withDefaults(defineProps<{
   intent?: 'close' | 'delete';
 }>(), { intent: 'close' });
 const emit = defineEmits<{ discard: []; cancel: [] }>();
-const { containKeydown } = useModalSurface(() => props.open, 'discard-changes');
+const { containKeydown, trapFocus, focusInitial, isTopmost } = useModalSurface(() => props.open, 'discard-changes', true);
+const dialog = ref<HTMLElement | null>(null);
+
+watch(() => props.open, async (open) => {
+  if (!open) return;
+  await nextTick();
+  focusInitial(dialog.value?.querySelector<HTMLButtonElement>('[data-action="discard-cancel"]') ?? null);
+}, { immediate: true });
 
 function onKeydown(event: KeyboardEvent): void {
   containKeydown(event);
-  if (event.key !== 'Escape') return;
-  event.preventDefault();
-  emit('cancel');
+  if (event.key === 'Escape' && isTopmost.value) {
+    event.preventDefault();
+    emit('cancel');
+    return;
+  }
+  trapFocus(event, dialog.value);
 }
 </script>
 
@@ -30,6 +41,7 @@ function onKeydown(event: KeyboardEvent): void {
       @click="emit('cancel')"
     />
     <section
+      ref="dialog"
       class="discard-dialog"
       role="alertdialog"
       aria-modal="true"
