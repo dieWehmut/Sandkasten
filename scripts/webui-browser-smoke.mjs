@@ -10,6 +10,8 @@ import {
   loadPlaywrightChromium,
   measurePixelDifference,
 } from './webui-browser-smoke-lib.mjs';
+import { inspectPreviewPolicy } from './webui-preview-policy-smoke.mjs';
+import { inspectSafeAreaLayout } from './webui-safe-area-smoke.mjs';
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptDirectory, '..');
@@ -1042,6 +1044,10 @@ async function main() {
   const chromium = loadPlaywrightChromium({ webuiDirectory: path.join(repositoryRoot, 'apps', 'web') });
   const browser = await chromium.launch({ executablePath, headless: true, args: ['--disable-gpu', '--disable-dev-shm-usage'] });
   try {
+    await inspectSafeAreaLayout(browser, app.url);
+    log('checked safe-area controls and layout in portrait and landscape');
+    await inspectPreviewPolicy(browser, distDir);
+    log('checked local editor input with the preview Content-Security-Policy');
     const results = [];
     for (const viewport of VIEWPORTS) {
       log('checking ' + viewport.name + ' ' + viewport.width + 'x' + viewport.height);
