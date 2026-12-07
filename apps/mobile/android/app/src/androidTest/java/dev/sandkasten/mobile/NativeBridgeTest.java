@@ -23,6 +23,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONObject;
+import org.json.JSONTokener;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -32,6 +33,124 @@ public class NativeBridgeTest {
     private static final String KEY = "native-qa-device";
     private static final String OTHER_KEY = "native-qa-other-device";
     private static final String TOKEN = "native-qa-only-token-not-a-real-credential";
+
+    @Test
+    public void compactDashboardKeepsDeviceManagementAndTouchTargetsReachable() throws Exception {
+        try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
+            awaitBridge(app);
+            String savedDevices = evaluate(app, "localStorage.getItem('sandkasten.devices')");
+            String savedPanels = evaluate(app, "localStorage.getItem('sandkasten.panels')");
+            try {
+                app.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+                    "localStorage.removeItem('sandkasten.panels');localStorage.setItem('sandkasten.devices',JSON.stringify(["
+                        + "{name:'Saved workstation',address:'http://127.0.0.1:1'},"
+                        + "{name:'Other workstation',address:'http://127.0.0.1:2'}]));location.reload()", null));
+            awaitCondition(app, "document.querySelector('.launch-screen') === null && document.querySelector('button[aria-label=\"管理 Saved workstation\"]') !== null", "Saved device management did not appear");
+            JSONObject layout = new JSONObject(evaluate(app,
+                    "(() => { const refresh = document.querySelector('button[aria-label=\"刷新所有设备\"]').getBoundingClientRect(); const nav = document.querySelector('.bottom-navigation').getBoundingClientRect(); return {refreshWidth:refresh.width,refreshHeight:refresh.height,navBottom:nav.bottom,viewportHeight:innerHeight,viewportWidth:innerWidth}; })()"));
+            assertTrue("Refresh target must be at least 48 CSS px wide", layout.getDouble("refreshWidth") >= 48);
+            assertTrue("Refresh target must be at least 48 CSS px tall", layout.getDouble("refreshHeight") >= 48);
+            assertTrue("Saved device management must fit the WebView width", evaluate(app,
+                "document.querySelector('.page-content').scrollWidth <= document.querySelector('.page-content').clientWidth").equals("true"));
+            assertTrue("Bottom navigation must not extend below the WebView", layout.getDouble("navBottom") <= layout.getDouble("viewportHeight") + 1);
+            evaluate(app, "document.querySelector('button[aria-label=\"管理 Saved workstation\"]').click()");
+            awaitCondition(app, "document.querySelector('.form-panel input[inputmode=url]') !== null", "Saved device editor did not open");
+            assertEquals("Saved workstation", evaluateString(app, "document.querySelector('.form-panel input[maxlength=\"64\"]').value"));
+            assertTrue("Both saved-device actions must fit their container", evaluate(app,
+                "[...document.querySelectorAll('.saved-device')].every(device => [...device.querySelectorAll('button')].every(button => {const rect=button.getBoundingClientRect();const container=device.getBoundingClientRect();return rect.left>=container.left-1 && rect.right<=container.right+1;}))").equals("true"));
+            evaluate(app, "document.querySelector('button[aria-label=\"返回\"]').click()");
+            awaitCondition(app, "document.querySelectorAll('.device-dashboard').length === 2", "Dashboard did not reopen");
+            for (int index = 0; index < 2; index++) {
+                awaitCondition(app, "document.querySelectorAll('.device-dashboard').length === 2", "Dashboard was not available for project selection");
+                evaluate(app, "document.querySelectorAll('.device-dashboard')[" + index
+                    + "].querySelector('button.tonal-button').click()");
+                awaitCondition(app, "document.querySelector('.project-grid') !== null && document.querySelector('.picker-trigger')?.textContent.includes('"
+                    + (index == 0 ? "Saved workstation" : "Other workstation") + "')", "Project device was not selected");
+                evaluate(app, "document.querySelector('.project-grid .primary-button').click()");
+                awaitCondition(app, "document.querySelectorAll('.workbench > .workbench-heading > button').length === " + (index + 1), "Workbench did not open");
+                if (index == 0) evaluate(app, "document.querySelector('nav[aria-label=主导航] button').click()");
+            }
+            JSONObject workbenches = new JSONObject(evaluate(app,
+                "({closeButtons:[...document.querySelectorAll('.workbench > .workbench-heading > button')].map(button => {"
+                    + "const rect=button.getBoundingClientRect();const workbench=button.closest('.workbench');const scrollRect=workbench.parentElement.getBoundingClientRect();"
+                    + "const workbenchRect=button.closest('.workbench').getBoundingClientRect();const styles=getComputedStyle(button);"
+                    + "return {width:rect.width,height:rect.height,minWidth:parseFloat(styles.minWidth),minHeight:parseFloat(styles.minHeight),"
+                    + "left:rect.left,right:rect.right,scrollLeft:scrollRect.left,scrollRight:scrollRect.right,"
+                    + "workbenchLeft:workbenchRect.left,workbenchRight:workbenchRect.right};})})"));
+            assertEquals(2, workbenches.getJSONArray("closeButtons").length());
+            for (int index = 0; index < workbenches.getJSONArray("closeButtons").length(); index++) {
+                JSONObject button = workbenches.getJSONArray("closeButtons").getJSONObject(index);
+                assertTrue("Close button is narrower than 48 CSS pixels: " + button, button.getDouble("width") >= 48);
+                assertTrue("Close button is shorter than 48 CSS pixels: " + button, button.getDouble("height") >= 48);
+                assertTrue("Close button width override is below 48 CSS pixels: " + button, button.getDouble("minWidth") >= 48);
+                assertTrue("Close button height override is below 48 CSS pixels: " + button, button.getDouble("minHeight") >= 48);
+                assertTrue("Close button is clipped on the left by its workbench scroller: " + button, button.getDouble("left") >= button.getDouble("scrollLeft") - 1);
+                assertTrue("Close button is clipped on the right by its workbench scroller: " + button, button.getDouble("right") <= button.getDouble("scrollRight") + 1);
+                assertTrue("Workbench content is clipped on the left by its scroller: " + button, button.getDouble("workbenchLeft") >= button.getDouble("scrollLeft") - 1);
+                assertTrue("Workbench content is clipped on the right by its scroller: " + button, button.getDouble("workbenchRight") <= button.getDouble("scrollRight") + 1);
+                assertTrue("Workbench scroller is clipped by the WebView: " + button, button.getDouble("scrollRight") <= layout.getDouble("viewportWidth") + 1);
+            }
+            } finally {
+                evaluate(app, "const restore=(key,value) => value === null ? localStorage.removeItem(key) : localStorage.setItem(key,value);"
+                    + "restore('sandkasten.devices'," + savedDevices + ");restore('sandkasten.panels'," + savedPanels + ");void 0");
+            }
+        }
+    }
+
+    @Test
+    public void savedDeviceControlsUpdateTokenAndRemoveDevice() throws Exception {
+        String address = "http://127.0.0.1:39997";
+        String key = "sandkasten.token:" + address;
+        String historyKey = "sandkasten.jobs:" + address;
+        String originalToken = "native-device-original-token";
+        String replacementToken = "native-device-replacement-token";
+        try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
+            awaitBridge(app);
+            JSONObject previousStorage = new JSONObject(evaluate(app,
+                "Object.fromEntries(['sandkasten.devices','sandkasten.panels'," + JSONObject.quote(historyKey)
+                    + "].map(key => [key,localStorage.getItem(key)]))"));
+            JSONObject previousCredential = call(app, "Capacitor.Plugins.Credentials.get({key:" + JSONObject.quote(key) + "})");
+            try {
+                call(app, "Capacitor.Plugins.Credentials.set({key:" + JSONObject.quote(key)
+                    + ",value:" + JSONObject.quote(originalToken) + "})");
+                evaluate(app, "localStorage.setItem('sandkasten.devices',JSON.stringify([{name:'Managed workstation',address:"
+                    + JSONObject.quote(address) + "}]));localStorage.setItem(" + JSONObject.quote(historyKey)
+                    + ",JSON.stringify([{jobId:'managed-history'}]));location.reload()");
+                String manage = "Array.from(document.querySelectorAll('button[aria-label^=\"管理 \"]')).find(button => button.getAttribute('aria-label') === '管理 Managed workstation')";
+                awaitCondition(app, manage + " && !" + manage + ".disabled", "Saved device did not become manageable");
+                evaluate(app, "document.querySelector('.primary-button.full-button').click()");
+                awaitCondition(app, "document.querySelector('.saved-device') !== null", "Saved device management page did not open");
+                call(app, "Capacitor.Plugins.Credentials.set({key:" + JSONObject.quote(key)
+                    + ",value:" + JSONObject.quote(originalToken) + "})");
+                evaluate(app, "Array.from(document.querySelectorAll('.saved-device .remove-device')).find(button => button.textContent === '更新访问令牌').click()");
+                awaitCondition(app, "document.querySelector('.form-panel input[type=password]') !== null", "Token update form did not open");
+                assertEquals(address, evaluateString(app, "document.querySelector('.form-panel input[inputmode=url]').value"));
+                assertEquals("Managed workstation", evaluateString(app, "document.querySelector('.form-panel input[maxlength=\"64\"]').value"));
+                assertEquals("", evaluateString(app, "document.querySelector('.form-panel input[type=password]').value"));
+                evaluate(app, "const input=document.querySelector('.form-panel input[type=password]');input.value=" + JSONObject.quote(replacementToken)
+                    + ";input.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.form-panel').requestSubmit()");
+                awaitCondition(app, "Array.from(document.querySelectorAll('.saved-device strong')).some(name => name.textContent === 'Managed workstation')",
+                    "Token update did not return to saved device management");
+                assertEquals(replacementToken, call(app, "Capacitor.Plugins.Credentials.get({key:" + JSONObject.quote(key) + "})").getString("value"));
+                awaitCondition(app, "Array.from(document.querySelectorAll('.saved-device .remove-device')).some(button => button.textContent === '从本机移除' && !button.disabled)",
+                    "Saved device removal did not become available");
+                evaluate(app, "Array.from(document.querySelectorAll('.saved-device .remove-device')).find(button => button.textContent === '从本机移除').click()");
+                awaitCondition(app, "document.querySelector('.saved-device') === null && document.querySelector('.form-panel') !== null",
+                    "Saved device was not removed from management");
+                assertEquals("[]", evaluateString(app, "localStorage.getItem('sandkasten.devices')"));
+                assertEquals("null", evaluate(app, "localStorage.getItem(" + JSONObject.quote(historyKey) + ")"));
+                assertTrue(call(app, "Capacitor.Plugins.Credentials.get({key:" + JSONObject.quote(key) + "})").isNull("value"));
+            } finally {
+                evaluate(app, "Object.entries(" + previousStorage + ").forEach(([key,value]) => value === null ? localStorage.removeItem(key) : localStorage.setItem(key,value));void 0");
+                if (previousCredential.isNull("value")) {
+                    call(app, "Capacitor.Plugins.Credentials.remove({key:" + JSONObject.quote(key) + "})");
+                } else {
+                    call(app, "Capacitor.Plugins.Credentials.set({key:" + JSONObject.quote(key)
+                        + ",value:" + JSONObject.quote(previousCredential.getString("value")) + "})");
+                }
+            }
+        }
+    }
 
     @Test
     public void themeChangesAllSurfacesAndSurvivesActivityRecreation() throws Exception {
@@ -73,6 +192,12 @@ public class NativeBridgeTest {
         }
     }
 
+    private String evaluateString(ActivityScenario<MainActivity> app, String expression) throws Exception {
+        Object result = new JSONTokener(evaluate(app, expression)).nextValue();
+        assertTrue("WebView returned a non-string value for " + expression, result instanceof String);
+        return (String) result;
+    }
+
     private void awaitAppearanceReady(ActivityScenario<MainActivity> app) throws Exception {
         long deadline = SystemClock.elapsedRealtime() + 10000;
         while (SystemClock.elapsedRealtime() < deadline) {
@@ -80,6 +205,15 @@ public class NativeBridgeTest {
             Thread.sleep(30);
         }
         fail("Theme preference was not durably saved");
+    }
+
+    private void awaitCondition(ActivityScenario<MainActivity> app, String expression, String message) throws Exception {
+        long deadline = SystemClock.elapsedRealtime() + 30000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (evaluate(app, expression).equals("true")) return;
+            SystemClock.sleep(100);
+        }
+        fail(message);
     }
 
     private void awaitNativeBackground(ActivityScenario<MainActivity> app, int expected) throws Exception {

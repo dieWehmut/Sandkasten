@@ -35,6 +35,37 @@ beforeEach(() => {
 });
 afterEach(() => { for (const app of mounted) app.unmount(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 const connect = (fleet: ReturnType<typeof useRemoteFleet>, computer: string) => fleet.connectDevice({ address: computer, name: computer, token: `${computer}-token` });
+it('saves a replacement token before an updated device connects', async () => {
+  storage.set('sandkasten.devices', JSON.stringify([{ address: 'first', name: 'Saved workstation' }]));
+  const { fleet } = mountFleet();
+  await vi.advanceTimersByTimeAsync(0);
+
+  await fleet.connectDevice({ address: 'first', name: 'Saved workstation', token: 'first-token' });
+
+  expect(fleet.hosts.value).toHaveLength(1);
+  expect(fleet.hosts.value[0].name).toBe('Saved workstation');
+  expect(tokens.get(credentialKey(fleet.hosts.value[0].address))).toBe('first-token');
+  expect(credentials.set).toHaveBeenCalledTimes(1);
+});
+
+it('removes a saved device through the fleet without leaving credentials or history', async () => {
+  const { fleet } = mountFleet();
+  const host = (await connect(fleet, 'first'))!;
+  const panel = fleet.openPanel(host, fleet.projects.value[0])!;
+  storage.set(`sandkasten.jobs:${host.address}`, JSON.stringify([{ jobId: 'saved-history' }]));
+
+  await fleet.forgetHost(host);
+
+  expect(fleet.hosts.value).toEqual([]);
+  expect(fleet.panels.value).toEqual([]);
+  expect(JSON.parse(storage.get('sandkasten.devices')!)).toEqual([]);
+  expect(storage.has(`sandkasten.jobs:${host.address}`)).toBe(false);
+  expect(tokens.has(credentialKey(host.address))).toBe(false);
+  expect(credentials.remove).toHaveBeenCalledWith({ key: credentialKey(host.address) });
+  expect(requests.some(request => request.path.endsWith('/cancel'))).toBe(false);
+  expect(panel.project.source).toBe(fleet.projects.value[0].source);
+});
+
 it('keeps multi-device code drafts, submissions, output and stopping independent', async () => {
   const { fleet } = mountFleet(); const first = (await connect(fleet, 'first'))!, second = (await connect(fleet, 'second'))!;
   const project = fleet.projects.value[0];
