@@ -30,10 +30,11 @@ for (const candidate of [
 }
 if (!driver) throw new Error('Install Playwright before running desktop E2E flows.');
 const apiStub = await startE2eApiStub();
+const packagedExecutable = process.env.SANDKASTEN_E2E_EXECUTABLE;
 
 const app = await driver.launch({
-  executablePath: (await import('electron')).default,
-  args: ['.', `--user-data-dir=${path.join(scratch, 'profile')}`],
+  executablePath: packagedExecutable ?? (await import('electron')).default,
+  args: [...(packagedExecutable ? [] : ['.']), `--user-data-dir=${path.join(scratch, 'profile')}`],
   cwd: appRoot,
   env: {
     ...await terminalTestEnvironment(scratch),
@@ -42,7 +43,7 @@ const app = await driver.launch({
   },
 });
 
-const report = { platform: process.platform, flows: {}, console: [], screenshots: [] };
+const report = { platform: process.platform, mode: packagedExecutable ? 'packaged' : 'development', flows: {}, console: [], screenshots: [] };
 async function saveReport() {
   await writeFile(path.join(outputRoot, 'flows-report.json'), `${JSON.stringify(report, null, 2)}\n`);
 }
