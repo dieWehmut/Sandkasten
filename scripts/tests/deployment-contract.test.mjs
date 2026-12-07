@@ -85,25 +85,44 @@ test('upgrade does not recreate the bootstrap Job or rerun its schema', () => {
   assert.match(commands, /-f \/path\/to\/vX\.Y\.Z\/06-laeufer\.yaml/);
 });
 
+test('upgrade verifies the pre-migration backup and migrated database before rolling out workloads', () => {
+  const upgrade = runbookSection('Upgrade', 'Rollback and restore');
+  const stop = upgrade.indexOf('Follow [Stop database writers](#stop-database-writers)');
+  const verifyBackup = upgrade.indexOf('pg_restore --list < "$pending_backup"');
+  const publishBackup = upgrade.indexOf('ln "$pending_backup" "$backup"');
+  const migrate = upgrade.indexOf("follow the release's forward migration instructions");
+  const verifyMigration = upgrade.indexOf("Run the release's schema and data verification");
+  const apply = upgrade.indexOf('kubectl apply -f /path/to/vX.Y.Z/04-api.yaml');
+  assert.ok(stop >= 0 && verifyBackup > stop && publishBackup > verifyBackup);
+  assert.ok(migrate > publishBackup && verifyMigration > migrate && apply > verifyMigration);
+  assert.match(upgrade, /kubectl -n sandkasten exec -i statefulset\/sandkasten-postgres -- \\\n\s+pg_restore --list < "\$pending_backup"/);
+  assert.match(upgrade.slice(apply), /nodeSelector":\{"sandkasten\.dev\/maintenance":null\}/);
+});
+
 test('restore drains every API and runner writer before modifying the database', () => {
+  const pause = runbookSection('Stop database writers', 'Upgrade');
   const restore = runbookSection('Rollback and restore');
+  const stop = restore.indexOf('Follow [Stop database writers](#stop-database-writers)');
   const terminate = restore.indexOf('SELECT pg_terminate_backend(pid)');
   const pgRestore = restore.indexOf('pg_restore -U');
-  const restart = restore.indexOf('kubectl -n sandkasten patch daemonset sandkasten-laeufer --type=json');
-  assert.match(restore, /scale deployment\/sandkasten-api --replicas=0/);
-  assert.match(restore, /patch daemonset sandkasten-laeufer/);
-  assert.match(restore, /nodeSelector.*sandkasten\.dev\/maintenance.*restore/);
-  assert.match(restore, /wait --for=delete pod/);
-  assert.match(restore, /app\.kubernetes\.io\/name in \(sandkasten-api,sandkasten-laeufer\)/);
-  assert.match(restore, /Disable any external worker, scheduled migration, or administrative writer/);
-  assert.ok(terminate > restore.indexOf('wait --for=delete pod'), 'drain precedes backend termination');
+  const restart = restore.indexOf('kubectl -n sandkasten patch daemonset sandkasten-laeufer --type=merge');
+  assert.match(pause, /scale deployment\/sandkasten-api --replicas=0/);
+  assert.match(pause, /patch daemonset sandkasten-laeufer/);
+  assert.match(pause, /nodeSelector.*sandkasten\.dev\/maintenance.*restore/);
+  assert.match(pause, /wait --for=delete pod/);
+  assert.match(pause, /test -z "\$writer_pods"/);
+  assert.match(pause, /app\.kubernetes\.io\/name in \(sandkasten-api,sandkasten-laeufer\)/);
+  assert.match(pause, /disable any external worker, scheduled migration, or administrative writer/);
+  assert.ok(stop >= 0 && terminate > stop, 'drain precedes backend termination');
   assert.ok(pgRestore > terminate, 'backend termination precedes restore');
+  assert.equal([...restore.matchAll(/kubectl -n sandkasten exec([^\n]+)/g)].length, 2);
+  assert.doesNotMatch(restore, /kubectl -n sandkasten exec (?!-i )/);
   assert.match(restore, /datname = current_database\(\) AND pid <> pg_backend_pid\(\)/);
-  assert.match(restore, /FOR attempt IN 1\.\.30 LOOP/);
+  assert.match(restore, /FOR attempt IN 1\.\.30 LOOP\n\s+PERFORM pg_stat_clear_snapshot\(\)/);
   assert.match(restore, /RAISE EXCEPTION 'database connections remain after drain'/);
-  assert.match(restore, /--exit-on-error/);
+  assert.match(restore, /--exit-on-error --single-transaction/);
   assert.ok(restart > restore.indexOf('SELECT count(*) AS job_artifacts'), 'verification precedes restart');
-  assert.match(restore, /\{"op":"remove","path":"\/spec\/template\/spec\/nodeSelector\/sandkasten\.dev~1maintenance"\}/);
+  assert.match(restore, /nodeSelector":\{"sandkasten\.dev\/maintenance":null\}/);
   assert.ok(restart > restore.indexOf('-f /path/to/vA.B.C/06-laeufer.yaml'), 'rollback runner manifest precedes selector removal');
   assert.ok(restore.indexOf('rollout status') > restart, 'rollout verification follows restart');
   assert.doesNotMatch(restore, /(?:delete|create) job|recreate the migration Job/);
