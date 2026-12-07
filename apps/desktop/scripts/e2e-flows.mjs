@@ -6,9 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { assertNoUnexpectedConsoleErrors } from './e2e-console-errors.mjs';
+import { assertNoUnexpectedPageErrors, collectPageErrors } from './e2e-console-errors.mjs';
 import { startE2eApiStub } from './e2e-api-stub.mjs';
-import { verifyTerminal } from './e2e-terminal.mjs';
+import { terminalTestEnvironment, verifyTerminal } from './e2e-terminal.mjs';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputRoot = path.join(appRoot, 'tmp', 'desktop-e2e-final');
@@ -36,7 +36,7 @@ const app = await driver.launch({
   args: ['.', `--user-data-dir=${path.join(scratch, 'profile')}`],
   cwd: appRoot,
   env: {
-    ...process.env,
+    ...await terminalTestEnvironment(scratch),
     SANDKASTEN_WORKSPACE_ROOT: workspace,
     SANDKASTEN_API_BASE_URL: apiStub.url,
   },
@@ -47,6 +47,7 @@ async function saveReport() {
   await writeFile(path.join(outputRoot, 'flows-report.json'), `${JSON.stringify(report, null, 2)}\n`);
 }
 const page = await app.firstWindow();
+const rendererErrors = collectPageErrors(page);
 page.on('console', (message) => report.console.push(`${message.type()}: ${message.text()}`));
 page.on('pageerror', (error) => report.console.push(`pageerror: ${error.message}`));
 
@@ -181,7 +182,7 @@ try {
     };
   });
 } finally {
-  report.consoleErrors = report.console.filter((line) => line.startsWith('error: ') || line.startsWith('pageerror:'));
+  report.consoleErrors = rendererErrors;
   await writeFile(path.join(outputRoot, 'flows-report.json'), `${JSON.stringify(report, null, 2)}\n`);
   await writeFile(path.join(outputRoot, 'renderer-console.log'), `${report.console.join('\n')}\n`);
   await app.close().catch(() => {});
@@ -189,6 +190,6 @@ try {
   await rm(scratch, { recursive: true, force: true }).catch(() => {});
 }
 
-assertNoUnexpectedConsoleErrors(report.console, { context: 'desktop flows' });
+assertNoUnexpectedPageErrors(rendererErrors, { context: 'desktop flows' });
 assert.ok(Object.values(report.flows).every((result) => result.status === 'PASS'), JSON.stringify(report.flows, null, 2));
 process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);

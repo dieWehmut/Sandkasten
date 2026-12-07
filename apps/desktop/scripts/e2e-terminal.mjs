@@ -135,8 +135,14 @@ export async function verifyTerminal({ page, app, outputRoot, platform = process
   };
   const sizeBefore = await shellSize('BEFORE');
 
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1280, 720));
-  await page.waitForFunction(() => window.outerWidth === 1280);
+  const windowHandle = await app.browserWindow(page);
+  const [width, height] = await windowHandle.evaluate((browserWindow) => browserWindow.getSize());
+  const resizedWidth = width >= 1280 ? width - 160 : width + 160;
+  await windowHandle.evaluate((browserWindow, size) => {
+    browserWindow.setSize(size.width, size.height);
+    return browserWindow.getSize();
+  }, { width: resizedWidth, height });
+  await page.waitForFunction((expectedWidth) => window.outerWidth === expectedWidth, resizedWidth);
   const sizeAfter = await shellSize('AFTER');
   assert.notEqual(sizeAfter.cols, sizeBefore.cols, 'window resizing must reach the real PTY');
   await enter(firstId, platform === 'win32' ? 'echo E2E^_RESIZE^_OK' : "printf 'E2E%sRESIZE%sOK\\n' _ _");
