@@ -419,9 +419,11 @@ async function main() {
     // every directory open by default, so no toggle is needed to reach the file.
     await page.waitForSelector('[data-path="pkg/util.py"]');
     await page.click('[data-path="pkg/util.py"] .ide-tree__open');
+    await page.waitForSelector('[data-action="ide-tab-pkg/util.py"][aria-selected="true"]');
     await page.keyboard.press('Control+n');
     await page.waitForSelector('[data-testid="ide-new-file-form"]');
     checks.createRowParent = await page.locator('[data-testid="ide-inline-create"]').getAttribute('data-parent');
+    assert.equal(checks.createRowParent, 'pkg', 'new file row should use the selected file’s parent');
     checks.createRowInsideTree = await page.evaluate(() => {
       const row = document.querySelector('[data-testid="ide-inline-create"]');
       const tree = document.querySelector('.ide-tree');
