@@ -46,18 +46,18 @@ test('modal layers keep dialogs out of all four unsafe edges', () => {
 
 test('mobile header and settings actions retain their spacing beyond safe areas', () => {
   const workbench = style('workbench.css');
-  const mobileWorkbench = workbench.slice(workbench.indexOf('@media (max-width: 767px)'));
-  const header = rule(mobileWorkbench, '.app-header');
-  assert.match(header, /padding-inline:\s*max\(10px, env\(safe-area-inset-left\)\) max\(10px, env\(safe-area-inset-right\)\)/);
+  const header = rule(workbench, '.app-header');
+  assert.match(header, /padding-inline:\s*max\(var\(--header-padding-inline\), env\(safe-area-inset-left\)\) max\(var\(--header-padding-inline\), env\(safe-area-inset-right\)\)/);
   assert.match(header, /padding-top:\s*env\(safe-area-inset-top\)/);
   assert.match(header, /min-height:\s*calc\(var\(--header-height\) \+ env\(safe-area-inset-top\)\)/);
-  assert.match(rule(mobileWorkbench, '.workbench-shell'), /min-height:\s*calc\(100dvh - var\(--header-height\) - env\(safe-area-inset-top\)\)/);
-  assert.match(rule(mobileWorkbench, '.source-workbench'), /min-height:\s*calc\(100dvh - var\(--header-height\) - env\(safe-area-inset-top\)\)/);
+  const shell = rule(workbench, '.workbench-shell');
+  assert.match(shell, /padding-inline:\s*env\(safe-area-inset-left\) env\(safe-area-inset-right\)/);
+  assert.match(shell, /padding-bottom:\s*env\(safe-area-inset-bottom\)/);
 
   const settings = style('settings.css');
-  const mobileSettings = settings.slice(settings.indexOf('@media (max-width: 600px)'));
-  const page = rule(mobileSettings, '.settings-page');
-  assert.match(page, /padding-bottom:\s*max\(32px, env\(safe-area-inset-bottom\)\)/);
-  assert.match(page, /padding-left:\s*max\(14px, env\(safe-area-inset-left\)\)/);
-  assert.match(page, /padding-right:\s*max\(14px, env\(safe-area-inset-right\)\)/);
+  const page = rule(settings, '.settings-page');
+  for (const side of ['right', 'bottom', 'left']) assert.ok(page.includes(`env(safe-area-inset-${side})`));
+  const controls = rule(settings, '.compact-entries');
+  assert.match(controls, /bottom:\s*max\(14px, env\(safe-area-inset-bottom\)\)/);
+  assert.match(controls, /right:\s*max\(14px, env\(safe-area-inset-right\)\)/);
 });

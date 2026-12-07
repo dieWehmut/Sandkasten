@@ -7,15 +7,17 @@
 }
 
 .app-header {
+  --header-padding-inline: 14px;
   position: relative;
   z-index: 20;
   display: flex;
   min-width: 0;
-  min-height: var(--header-height);
+  min-height: calc(var(--header-height) + env(safe-area-inset-top));
   flex: 0 0 var(--header-height);
   align-items: center;
   gap: 14px;
-  padding: 0 14px;
+  padding-top: env(safe-area-inset-top);
+  padding-inline: max(var(--header-padding-inline), env(safe-area-inset-left)) max(var(--header-padding-inline), env(safe-area-inset-right));
   border-bottom: 1px solid var(--border);
   background: var(--chrome);
 }
@@ -308,6 +310,8 @@
   min-height: 0;
   flex: 1 1 auto;
   overflow: hidden;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .workbench-shell.layout-desktop {
@@ -618,29 +622,32 @@
   }
 }
 
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .workbench-shell,
+  .source-workbench {
+    min-height: calc(100dvh - var(--header-height) - env(safe-area-inset-top));
+  }
+}
+
 @media (max-width: 767px) {
   .workbench-app {
     min-height: 100dvh;
   }
 
   .app-header {
+    --header-padding-inline: 10px;
     position: sticky;
     top: 0;
-    min-height: calc(var(--header-height) + env(safe-area-inset-top));
     gap: 8px;
-    padding-top: env(safe-area-inset-top);
-    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
   }
 
   .workbench-shell {
-    min-height: calc(100dvh - var(--header-height) - env(safe-area-inset-top));
     flex: 1 0 auto;
     overflow: visible;
   }
 
   .source-workbench {
     grid-template-rows: auto clamp(18rem, 52vh, 30rem) auto minmax(15rem, auto);
-    min-height: calc(100dvh - var(--header-height) - env(safe-area-inset-top));
     overflow: visible;
   }
 
