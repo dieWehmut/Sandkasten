@@ -4,8 +4,8 @@
 
 ## 使用
 
-1. 启动电脑上的 Sandkasten API、Postgres 和 Rust 运行器。API 监听地址需允许手机访问，例如 `SANDKASTEN_API_HTTP_ADDR=0.0.0.0:8080`；访问令牌为电脑配置的 `SANDKASTEN_API_TOKEN`。
-2. 手机在“控制台 → 连接电脑”输入电脑 IP、名称和访问令牌。未写协议的地址默认使用 HTTPS 和端口 8080，完整地址可包含反向代理路径。服务没有设置令牌时可以留空。对外连接应通过 HTTPS 反向代理提供；只有 debug APK 为模拟器与设备本机测试 fixture 保留受限的 HTTP 例外。
+1. 生产环境启动电脑上的 Sandkasten API、Postgres 和 Rust 运行器。保持 API 回环监听，通过带认证的 HTTPS 反向代理提供访问。访问令牌为电脑配置的 `SANDKASTEN_API_TOKEN`。
+2. 手机在“控制台 → 连接电脑”输入电脑地址、名称和访问令牌。未写协议时默认使用 HTTPS 和端口 8080，完整 HTTPS 地址可包含反向代理路径。下面的局域网 HTTP 验收需要 debug APK。
 3. 在“项目”页选择运行设备，打开默认 Go/Python 示例或新建项目，从电脑返回的运行时目录中选择语言，编辑源码后保存。
 4. 在“任务”工作栏点击“运行”。“输入、参数与文件”可设置入口文件、标准输入、JSON 字符串数组参数、运行超时及最多 32 个文本文件。Go 单文件项目使用默认入口或自定义 `.go` 文件路径。超时为 0 时使用电脑默认值。
 5. “输出”显示编译/运行标准输出和错误输出、任务状态、退出码、信号、耗时和截断提示。运行中可停止；停止后继续补取运行器最后的输出。二进制输出不能转成 UTF-8 时保留 Base64 原文，HTML/SVG 作为文本显示。
@@ -22,7 +22,7 @@ Android 主题在原生偏好写入成功后确认保存，启动时从原生偏
 可检查任务 ID、状态、耗时和输出，运行中也能停止。验证任务沿用该设备的历史记录，不覆盖已有项目。
 点击设备旁的齿轮可更新令牌。成功返回控制台表示凭据已写入，移除时会等凭据和历史键都清理完毕。
 
-## 用 WSL 回环服务验收安装版
+## 用 WSL 的 Python 网关验收安装版
 
 在仓库根目录运行以下命令。需要 Linux Node.js 22.18+、Python 3、`bwrap`、`prlimit`、`setsid`、
 `curl` 和可用的非特权命名空间。可通过 `NODE_BIN` 指定 Linux Node 绝对路径。启动前先检查隔离环境，
@@ -35,26 +35,34 @@ bash apps/mobile/scripts/live-gateway.sh check
 ```
 
 这个测试服务绑定 `127.0.0.1:18082`，通过桌面运行器在独立的只读项目中执行 Python，并隔离网络。
-仅供本机可信测试。一次执行一个任务，请将 `check` 与模拟器测试串行运行。每个请求至多 64 KiB，
+仅供可信环境测试。一次执行一个任务，请将 `check` 与模拟器测试串行运行。每个请求至多 64 KiB，
 入口和附加文件使用单层英文文件名，支持标准输入、参数与 UTF-8 文本文件，超时上限 30 秒。
 最近 32 个任务留在内存。服务状态和日志在 `.sandkasten/android-live/`。
 `restart` 会停止正在运行的任务、清空本次服务的内存历史并生成新的测试令牌，之后要重新读取令牌。
 `stop` 关闭服务并移除临时令牌文件。重连测试期间保持服务运行。
 
-先在 `apps/mobile` 执行 `npm run build` 和 `npm run sync`。Windows 主控在
-`apps/mobile/android` 执行下列 PowerShell 命令，将序列号和 WSL 发行版换成本机对应值。
-Windows 回环须能访问 WSL 的 `/healthz`。只使用专用模拟器与测试令牌，避免开启命令追踪。
+### 手机通过可信局域网连接
+
+1. Windows 主控在 `0.0.0.0:18082` 提供仅限本机和同子网的入口，保留认证与限速，转发到 WSL 的 `127.0.0.1:18082`，后端 Host 保持回环地址。不要转发 WebView 调试或管理接口。
+2. 手机接入同一可信网络，安装 debug APK。在“控制台 → 连接电脑”输入完整地址，例如 `http://10.1.2.3:18082`，把示例 IP 换成电脑的实际局域网 IPv4，填入本次网关的临时令牌。HTTP 会明文传输令牌、代码和输出，测试结束后请移除设备并关闭临时入口。
+3. 点击“验证执行”，确认“验证通过”并查看随机短码。再从“项目”打开 Python 示例，执行 `import time; print("START", flush=True); time.sleep(25)`，超时设为 30000 毫秒。看到 `START` 后停止，重新打开应用查看同一任务的取消状态和最终输出。
+
+调试 HTTP 仅接受四段十进制私网 IPv4（`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`）、`127.0.0.1` 或 `localhost`，不附加路径、账号、查询或片段，不跟随重定向。发布版只支持 HTTPS。
+
+### Windows ADB 验收
+
+已在 WSL 构建时可直接使用对应的两个 APK。也可在 Windows 的 `apps/mobile` 执行 `npm run build` 和 `npm run sync`，再到 `apps/mobile/android` 执行 `.\gradlew.bat --max-workers=1 :app:assembleDebug :app:assembleDebugAndroidTest`。
+在 `apps/mobile/android` 运行下列 PowerShell 命令，替换序列号、WSL 发行版和电脑 IP。LAN 模式无需 `adb reverse`。要单独验证 USB 回环，可将 `$gateway` 改为 `http://127.0.0.1:18082`。
+只使用专用模拟器与测试令牌，避免开启命令追踪。
 令牌文件权限为 `600`，使用启动服务的 WSL 账号读取。传给 `am instrument` 时值会短暂出现在进程参数中。
 
 ```powershell
 $serial = 'emulator-5554'
 $distro = 'Ubuntu-22.04'
-$gateway = 'http://127.0.0.1:18082'
-if ((Invoke-RestMethod "$gateway/healthz").service -ne 'android-live') { throw 'Check WSL loopback' }
-.\gradlew.bat --max-workers=1 :app:assembleDebug :app:assembleDebugAndroidTest
+$gateway = 'http://10.1.2.3:18082'
 adb -s $serial install -r app/build/outputs/apk/debug/app-debug.apk
 adb -s $serial install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s $serial reverse tcp:18082 tcp:18082
+if ($gateway -eq 'http://127.0.0.1:18082') { adb -s $serial reverse tcp:18082 tcp:18082 }
 $token = (wsl.exe -d $distro -- cat /tmp/orchester-sandkasten-android.token).Trim()
 try {
   if ($token -cnotmatch '^[a-f0-9]{64}$') { throw 'Check WSL test token' }
@@ -66,11 +74,10 @@ try {
 
 `LiveControlTest` 应报告 `OK (2 tests)`。去掉 `-e class dev.sandkasten.mobile.LiveControlTest`，
 保留 `gateway` 和 `token`，整套应报告 `OK (8 tests)`。缺少参数、服务离线或凭据无效都会失败。
-以 JUnit 报告为准，单看进程退出码可能漏掉失败。测试结束后可执行
-`adb -s $serial reverse --remove tcp:18082` 和 WSL 的 `bash apps/mobile/scripts/live-gateway.sh stop`。
+以 JUnit 报告为准，单看进程退出码可能漏掉失败。测试结束后关闭 Windows 临时入口，在 WSL 执行 `bash apps/mobile/scripts/live-gateway.sh stop`。使用了回环映射时再执行 `adb -s $serial reverse --remove tcp:18082`。
 
 - 第一项从控制台验证执行，再通过工作栏运行含标准输入的程序。切换前后台、重建 Activity 后按原 ID
-  停止，再次重建后检查取消状态及最终输出。回环服务还会核对请求计数，预期两次提交和一次停止。
+  停止，再次重建后检查取消状态及最终输出。Python 网关还会核对请求计数，预期两次提交和一次停止。
 - 第二项让已保存的测试凭据过期，验证 401、更新后的持久化和重建后的输出，再检查移除后的密文和历史键。
   两项都会备份并还原使用的本机记录和已有凭据密文。Activity 重建与强制停止进程分开验收。
 - CI 将同一套测试通过 `adb reverse` 接到 18080 上的 Go API 和 Rust 运行器。
@@ -113,7 +120,7 @@ cd apps/mobile
 npm run build
 npm run sync
 cd android
-./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease
+./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 # 先按上文在同一台 Linux 主机上启动测试服务
