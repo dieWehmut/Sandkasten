@@ -106,10 +106,10 @@ jobs:
       DATABASE_URL: postgres://sandkasten:mobile-ci-password@127.0.0.1:55432/mobile_native_ci?sslmode=disable
       SANDKASTEN_API_TOKEN: mobile-native-ci-token
       SANDKASTEN_API_GRPC_ADDR: 127.0.0.1:55051
-      SANDKASTEN_API_HTTP_ADDR: 0.0.0.0:18080
+      SANDKASTEN_API_HTTP_ADDR: 127.0.0.1:18080
       SANDKASTEN_RUNTIME_VERSION: '1.25'
       MOBILE_E2E_DEVICE: emulator-5554
-      MOBILE_E2E_ADDRESS: http://10.0.2.2:18080
+      MOBILE_E2E_ADDRESS: http://127.0.0.1:18080
       MOBILE_E2E_TOKEN: mobile-native-ci-token
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

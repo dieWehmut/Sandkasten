@@ -130,3 +130,11 @@ describe('mobile workflow contract', () => {
     expect(triggerPaths('push').some((path) => path.startsWith('einsatz/'))).toBe(false)
   })
 })
+
+it('runs the installed live-control suite with the authenticated loopback API in CI', () => {
+  expect(workflow).toContain('SANDKASTEN_API_HTTP_ADDR: 127.0.0.1:18080')
+  expect(workflow).toContain('MOBILE_E2E_ADDRESS: http://127.0.0.1:18080')
+  expect(nativeAcceptance).toContain('reverse tcp:18080 tcp:18080')
+  expect(nativeAcceptance).toContain('-e gateway http://127.0.0.1:18080 -e token "$SANDKASTEN_API_TOKEN"')
+  expect(nativeAcceptance).toContain('^OK \\(8 tests\\)')
+})

@@ -1,6 +1,7 @@
 package dev.sandkasten.mobile;
 
 import static org.junit.Assert.*;
+import static dev.sandkasten.mobile.WebViewTestSupport.*;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -18,7 +19,6 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -199,41 +199,5 @@ public class NativeBridgeTest {
             assertTrue(headers.startsWith("GET /healthz HTTP/1.1\n"));
             assertTrue(headers.toLowerCase(java.util.Locale.ROOT).contains("authorization: bearer native-qa\n"));
         }
-    }
-
-    private void awaitBridge(ActivityScenario<MainActivity> app) throws Exception {
-        long deadline = SystemClock.elapsedRealtime() + 30000;
-        while (SystemClock.elapsedRealtime() < deadline) {
-            if (evaluate(app, "Boolean(window.Capacitor?.Plugins?.Credentials && window.Capacitor?.Plugins?.Appearance && window.Capacitor?.Plugins?.CapacitorHttp && document.querySelector('#app')?.textContent && !document.querySelector('.launch-screen') && document.documentElement.dataset.appearanceReady === 'true')").equals("true")) return;
-            SystemClock.sleep(100);
-        }
-        fail("Packaged app did not register its native bridge within 30 seconds");
-    }
-
-    private JSONObject call(ActivityScenario<MainActivity> app, String expression) throws Exception {
-        evaluate(app, "window.__nativeQaResult = undefined; Promise.resolve().then(() => (" + expression
-            + ")).then(value => {window.__nativeQaResult = {ok:true,value:value ?? {}}}, error => {window.__nativeQaResult = {ok:false,error:String(error)}}); void 0");
-        long deadline = SystemClock.elapsedRealtime() + 30000;
-        while (SystemClock.elapsedRealtime() < deadline) {
-            String result = evaluate(app, "window.__nativeQaResult ?? null");
-            if (!result.equals("null")) {
-                JSONObject parsed = new JSONObject(result);
-                assertTrue("Native bridge rejected: " + parsed.optString("error"), parsed.getBoolean("ok"));
-                return parsed.getJSONObject("value");
-            }
-            SystemClock.sleep(100);
-        }
-        throw new AssertionError("Native bridge call timed out");
-    }
-
-    private String evaluate(ActivityScenario<MainActivity> app, String script) throws Exception {
-        CountDownLatch completed = new CountDownLatch(1);
-        AtomicReference<String> result = new AtomicReference<>();
-        app.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(script, value -> {
-            result.set(value);
-            completed.countDown();
-        }));
-        assertTrue("WebView JavaScript timed out", completed.await(10, TimeUnit.SECONDS));
-        return result.get();
     }
 }
