@@ -20,7 +20,7 @@ import org.apache.http.message.BasicHttpEntityEnclosingRequest;
 import org.apache.http.protocol.BasicHttpContext;
 import org.apache.http.protocol.HttpRequestExecutor;
 
-/** Debug only. Android domain-config cannot express an IPv4 range. Keep its default deny. */
+/** Debug and LAN builds only. Keep Android's default deny and validate each IPv4 here. */
 record LanGateway(String authority, InetSocketAddress endpoint) {
     private static final Pattern ORIGIN = Pattern.compile(
         "http://(localhost|[0-9]{1,3}(?:\\.[0-9]{1,3}){3})(?::([1-9][0-9]{0,4}))?/?");

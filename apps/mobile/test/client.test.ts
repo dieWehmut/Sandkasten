@@ -43,7 +43,7 @@ describe('computer address', () => {
     'http://10.0.0.1?', 'http://10.0.0.1#', 'http://10.0.0.1/path', 'http://10.0.0.1\r\n',
   ])('rejects unsafe address %s', input => expect(() => normalizeAddress(input)).toThrow())
 
-  it('blocks HTTP on native builds without the debug bridge before any request', () => {
+  it('blocks HTTP on native builds without the LAN bridge before any request', () => {
     vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true)
     expect(() => new RemoteClient('http://10.1.2.3:18082', 'fixture')).toThrow('仅支持 HTTPS')
     expect(() => new RemoteClient('http://localhost:8080')).toThrow('仅支持 HTTPS')
@@ -53,7 +53,7 @@ describe('computer address', () => {
 })
 
 describe('Sandkasten HTTP protocol', () => {
-  it('uses only the debug bridge for LAN catalog, run, read and stop, with no redirect fallback', async () => {
+  it('uses only the LAN bridge for LAN catalog, run, read and stop, with no redirect fallback', async () => {
     vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true)
     vi.mocked(Capacitor.isPluginAvailable).mockImplementation(name => name === 'LanHttp')
     const fetcher = vi.fn()

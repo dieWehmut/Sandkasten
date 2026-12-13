@@ -47,11 +47,17 @@ describe('Android transport security build contract', () => {
     expect(networkConfig).not.toMatch(/<domain\b[^>]*includeSubdomains="true"/)
   })
 
-  it('registers the LAN bridge and its HTTP parser only in debug builds', () => {
-    const plugins = (variant: string) => read('android/app/src', variant, 'java/dev/sandkasten/mobile/DebugPlugins.java')
-    expect(plugins('debug')).toContain('registerPlugin(LanHttpPlugin.class)')
+  it('includes the LAN bridge and its HTTP parser only in debug and lan builds', () => {
+    const plugins = (variant: string) => read('android/app/src', variant, 'java/dev/sandkasten/mobile/LanPlugins.java')
+    const gradle = read('android/app/build.gradle')
+    expect(plugins('lanBridge')).toContain('registerPlugin(LanHttpPlugin.class)')
     expect(plugins('release')).not.toContain('LanHttpPlugin')
-    expect(read('android/app/build.gradle')).toMatch(/debugImplementation 'org\.apache\.httpcomponents:httpcore:/)
+    const sources = [...gradle.matchAll(/(\w+)\.java\.srcDir 'src\/lanBridge\/java'/g)]
+    const dependencies = [...gradle.matchAll(/(\w+) 'org\.apache\.httpcomponents:httpcore:/g)]
+    expect(sources.map(match => match[1]).sort()).toEqual(['debug', 'lan'])
+    expect(dependencies.map(match => match[1]).sort()).toEqual(['debugImplementation', 'lanImplementation'])
+    expect(gradle).not.toContain('src/debug/res')
+    expect(existsSync(resolve(mobileRoot, 'android/app/src/lan/res/xml/network_security_config.xml'))).toBe(false)
   })
 
   it('keeps release assembly and lint in the Android CI gate', () => {

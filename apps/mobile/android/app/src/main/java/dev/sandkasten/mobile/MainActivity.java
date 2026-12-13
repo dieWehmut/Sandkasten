@@ -42,7 +42,7 @@ public class MainActivity extends BridgeActivity {
         });
         registerPlugin(CredentialsPlugin.class);
         registerPlugin(AppearancePlugin.class);
-        DebugPlugins.register(this);
+        LanPlugins.register(this);
         super.onCreate(savedInstanceState);
         AppearancePlugin.apply(this, getBridge() == null ? null : getBridge().getWebView(), AppearancePlugin.savedTheme(this));
         // A missing or failed WebView must still reveal the native error UI.

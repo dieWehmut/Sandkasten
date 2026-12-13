@@ -7,8 +7,8 @@ android {
         applicationId "dev.sandkasten.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 10001
+        versionName "1.0.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -21,8 +21,18 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+        lan {
+            initWith release
+            debuggable false
+            signingConfig null
+            matchingFallbacks = ['release']
+        }
     }
     sourceSets {
+        // Share the IP-pinned transport only. Debug's WebView exceptions stay in debug.
+        debug.java.srcDir 'src/lanBridge/java'
+        lan.java.srcDir 'src/lanBridge/java'
+        testLan.java.srcDir 'src/testDebug/java'
         androidTest {
             // Instrumentation serves the committed production WebUI bundle from
             // Android's installed WebView without duplicating it in the repo.
@@ -43,8 +53,9 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
-    // HTTP framing for the debug gateway's single, IP-pinned connection.
+    // HTTP framing for the gateway's single, IP-pinned connection.
     debugImplementation 'org.apache.httpcomponents:httpcore:4.4.16'
+    lanImplementation 'org.apache.httpcomponents:httpcore:4.4.16'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
