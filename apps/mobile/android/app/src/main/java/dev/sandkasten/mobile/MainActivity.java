@@ -6,6 +6,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
+import dev.diewehmut.companion.CompanionPlugin;
 
 public class MainActivity extends BridgeActivity {
     private boolean webReady;
@@ -42,6 +43,7 @@ public class MainActivity extends BridgeActivity {
         });
         registerPlugin(CredentialsPlugin.class);
         registerPlugin(AppearancePlugin.class);
+        registerPlugin(CompanionPlugin.class);
         LanPlugins.register(this);
         super.onCreate(savedInstanceState);
         AppearancePlugin.apply(this, getBridge() == null ? null : getBridge().getWebView(), AppearancePlugin.savedTheme(this));

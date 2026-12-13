@@ -21,6 +21,17 @@ describe('Android transport security build contract', () => {
     expect(mappings).toEqual([{ domain: 'external-files-path', name: 'camera_images', path: '.' }])
   })
 
+  it('shares only downloaded update files through a separate non-exported provider', () => {
+    const manifest = read('android/app/src/main/AndroidManifest.xml')
+    const provider = manifest.match(/<provider\b[^>]*GithubUpdater\$UpdateProvider[\s\S]*?<\/provider>/)?.[0]
+    expect(provider).toContain('android:authorities="${applicationId}.companion.update"')
+    expect(provider).toContain('android:exported="false"')
+    expect(provider).toContain('android:grantUriPermissions="true"')
+    expect(provider).toContain('android:resource="@xml/companion_update_paths"')
+    const paths = read('android/app/src/main/res/xml/companion_update_paths.xml')
+    expect(paths.match(/<[\w-]+-path\b[^>]*>/g)).toEqual(['<cache-path name="updates" path="companion-updates/" />'])
+  })
+
   it('keeps Capacitor on HTTPS and disables mixed content', () => {
     expect(config.server?.cleartext).toBe(false)
     expect(config.android?.allowMixedContent).toBe(false)
