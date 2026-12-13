@@ -97,3 +97,8 @@ describe('encoded output', () => {
   it.each(['/w==', 'broken-base64'])('retains undecodable content %s with a visible warning', raw => expect(decodeOutput(raw, 'base64')).toMatchObject({ text: raw, raw, undecodable: true, warning: expect.any(String) }))
   it('labels unknown encodings instead of treating them as text', () => expect(decodeOutput('raw', 'gzip')).toMatchObject({ undecodable: true, warning: expect.stringContaining('gzip') }))
 })
+
+it.each(['job', 'cancel'] as const)('rejects a %s response for a different job', async method => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ jobId: 'other', status: 'JOB_STATUS_CANCELED' })))
+  await expect(new RemoteClient('host')[method]('active')).rejects.toThrow('任务 ID 与请求不符')
+})

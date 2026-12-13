@@ -197,3 +197,53 @@ it('does not let a closed workbench late submission replace a reopened workbench
   expect(reopened.selectedJobId.value).toBe('');
   expect(JSON.parse(storage.get('sandkasten.panels')!)[0].selectedJobId).toBe('');
 });
+
+it('acknowledges token replacement only after validating and committing the new credential', async () => {
+  const { fleet } = mountFleet();
+  const host = (await connect(fleet, 'first'))!;
+  const key = credentialKey(host.address);
+  tokens.set(key, 'expired');
+  await fleet.refreshHosts();
+  expect(host.control.connectionStatus.value).toBe('needs_token');
+  expect(await fleet.connectDevice({ address: host.address, name: host.name, token: 'bad' })).toBeNull();
+  expect(tokens.get(key)).toBe('expired');
+  let finishSave!: () => void;
+  const save = new Promise<void>(resolve => { finishSave = resolve; });
+  vi.mocked(credentials.set).mockImplementationOnce(async ({ key, value }) => { await save; tokens.set(key, value); });
+  const replacement = connect(fleet, 'first');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(host.control.busy.value).toBe(true);
+  expect(host.control.connectionStatus.value).toBe('connecting');
+  expect(tokens.get(key)).toBe('expired');
+  finishSave();
+  expect(await replacement).toBe(host);
+  expect(tokens.get(key)).toBe('first-token');
+  expect(host.control.connectionStatus.value).toBe('connected');
+});
+
+it('keeps device removal retryable until both credentials and the history key are gone', async () => {
+  const { fleet } = mountFleet();
+  const host = (await connect(fleet, 'first'))!;
+  const history = 'sandkasten.jobs:' + host.address;
+  const panel = fleet.openPanel(host, fleet.projects.value[0])!;
+  await host.control.submit(panel.project);
+  vi.mocked(credentials.remove).mockRejectedValueOnce(new Error('keystore busy'));
+  expect(await fleet.forgetHost(host)).toBe(false);
+  expect(fleet.error.value).toContain('重试');
+  expect(storage.has(history)).toBe(true);
+  let finishRemoval!: () => void;
+  const remove = new Promise<void>(resolve => { finishRemoval = resolve; });
+  vi.mocked(credentials.remove).mockImplementationOnce(async ({ key }) => { await remove; tokens.delete(key); });
+  const removal = fleet.forgetHost(host);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(fleet.hosts.value).toContain(host);
+  expect(fleet.panels.value).toContain(panel);
+  finishRemoval();
+  expect(await removal).toBe(true);
+  expect(fleet.hosts.value).toEqual([]);
+  expect(fleet.panels.value).toEqual([]);
+  expect(tokens.has(credentialKey(host.address))).toBe(false);
+  expect(storage.has(history)).toBe(false);
+  expect(storage.get('sandkasten.devices')).toBe('[]');
+  expect(requests.some(request => request.path.endsWith('/cancel'))).toBe(false);
+});

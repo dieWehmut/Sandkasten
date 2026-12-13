@@ -9,6 +9,7 @@ import { isTerminal } from './presentation';
 import AppIcon from './components/AppIcon.vue';
 import AppearancePage from './components/AppearancePage.vue';
 import RunWorkbench from './components/RunWorkbench.vue';
+import ExecutionCheck from './components/ExecutionCheck.vue';
 import RunList from './components/RunList.vue';
 import RunOutput from './components/RunOutput.vue';
 import ProjectEditor from './components/ProjectEditor.vue';
@@ -52,6 +53,14 @@ function popstate(event: PopStateEvent) {
   const saved = event.state?.sandkasten;
   screen.value = ['devices', 'appearance', 'about', 'editor', 'output'].includes(saved) ? saved : tab.value;
 }
+function resumePolling() {
+  if (document.visibilityState !== 'visible') return;
+  for (const host of hosts.value) {
+    if (usable(host)) void host.control.refresh(false);
+  }
+}
+onMounted(() => document.addEventListener('visibilitychange', resumePolling));
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', resumePolling));
 onMounted(() => { history.replaceState({ sandkasten: 'home' }, ''); window.addEventListener('popstate', popstate); });
 onBeforeUnmount(() => window.removeEventListener('popstate', popstate));
 watch(screen, async () => { await nextTick(); window.scrollTo(0, 0); heading.value?.focus(); });
@@ -67,7 +76,16 @@ async function connect(device?: SavedDevice) {
   } finally { connecting.value = false; }
 }
 function editDevice(device: SavedDevice) { address.value = device.address; name.value = device.name; token.value = ''; }
-async function forget(device: SavedDevice) { const host = hosts.value.find(h => h.address === device.address); if (host) await fleet.forgetHost(host); }
+async function forget(device: SavedDevice) {
+  const host = hosts.value.find(h => h.address === device.address);
+  if (!host || connecting.value) return;
+  connecting.value = true;
+  try {
+    if (await fleet.forgetHost(host) && address.value === device.address) {
+      address.value = ''; name.value = '我的电脑'; token.value = '';
+    }
+  } finally { connecting.value = false; }
+}
 function editProject(project?: Project) { editor.value = project ?? fleet.addProject(runtimeCatalog.value[0]?.language ?? 'go'); show('editor'); }
 function openPanel(project: Project, address = runHost.value) {
   const host = hosts.value.find(h => h.address === address);
@@ -90,10 +108,11 @@ function openJob(host: RemoteHost, job: JobRecord) { outputHost.value = host; ou
         <p class="page-intro">你的电脑与运行任务</p>
         <div v-if="!hosts.length" class="panel empty-state"><AppIcon name="computer" /><p>连接电脑后，在这里查看运行时与远程任务。</p></div>
         <article v-for="host in hosts" :key="host.address" class="panel device-dashboard">
-          <div class="section-line"><span class="icon-disc secondary"><AppIcon name="computer" /></span><div class="row-copy"><h2>{{ host.name }}</h2><small>{{ host.address }}</small></div><span class="connection-badge" :data-status="host.control.connectionStatus.value"><i />{{ statuses[host.control.connectionStatus.value] }}</span></div>
+          <div class="section-line"><span class="icon-disc secondary"><AppIcon name="computer" /></span><div class="row-copy"><h2>{{ host.name }}</h2><small>{{ host.address }}</small></div><span class="connection-badge" :data-status="host.control.connectionStatus.value"><i />{{ statuses[host.control.connectionStatus.value] }}</span><button class="text-button manage-device" :aria-label="`管理 ${host.name}`" @click="editDevice(host); show('devices')"><AppIcon name="settings" /></button></div>
           <p v-if="host.control.error.value" class="hint error-message" role="alert">{{ host.control.error.value }}</p>
           <div class="device-stats"><span><strong>{{ host.control.runtimes.value.length }}</strong>运行时</span><span><strong>{{ host.control.jobs.value.filter(j => !isTerminal(j.status)).length }}</strong>运行中</span><span><strong>{{ host.control.jobs.value.length }}</strong>任务</span></div>
           <div class="output-actions"><button class="tonal-button" @click="runHost = host.address; navigate('projects')"><AppIcon name="folder" />项目</button><button class="tonal-button" @click="hostFilter = host.address; navigate('tasks')">任务</button><button v-if="!usable(host)" class="tonal-button" @click="host.control.connectionStatus.value === 'needs_token' ? (editDevice(host), show('devices')) : fleet.connectSaved(host)">{{ host.control.connectionStatus.value === 'needs_token' ? '更新令牌' : '重连' }}</button></div>
+          <ExecutionCheck :host="host" @open="openJob(host, $event)" />
           <details v-if="host.control.runtimes.value.length"><summary>可用运行时</summary><div class="filter-chips runtime-catalog"><span v-for="runtime in host.control.runtimes.value" :key="runtime.language" class="agent-label">{{ runtime.language }} {{ runtime.version }}</span></div></details>
         </article>
         <button class="primary-button full-button" @click="show('devices')"><AppIcon name="computer" />连接电脑</button>

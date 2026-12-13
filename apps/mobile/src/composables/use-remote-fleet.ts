@@ -95,10 +95,15 @@ export function useRemoteFleet() {
     persistPanels();
   }
   async function forgetHost(host: RemoteHost) {
+    if (!hosts.value.includes(host)) return false;
+    error.value = '';
+    // Keep the device visible until both Keystore and history removal finish.
+    if (!await host.control.forget()) { error.value = host.control.error.value; return false; }
     for (const panel of [...panels.value].filter((p) => p.hostAddress === host.address)) closePanel(panel);
     remembered = remembered.filter((p) => p.hostAddress !== host.address); persistPanels();
     hosts.value = hosts.value.filter((h) => h !== host); persistDevices();
-    await host.control.forget(); host.scope.stop();
+    host.scope.stop();
+    return true;
   }
   async function refreshHosts() {
     // Probe idle computers as well as ones with jobs, and replace a stale runtime catalog.

@@ -44,6 +44,7 @@ export function useRemoteControl(device: SavedDevice) {
   const pending = ref(0), busy = computed(() => pending.value > 0), error = computed(() => actionError.value || pollError.value);
   let client: RemoteClient | null = null, timer: ReturnType<typeof setTimeout> | undefined, generation = 0, pollingGeneration: number | null = null, disposed = false;
   let connectionAttempt: Promise<boolean> | undefined;
+  let forgetting = false;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   let reconnectDelay = initialReconnectDelay;
   const jobVersions = new Map<string, number>();
@@ -119,7 +120,7 @@ export function useRemoteControl(device: SavedDevice) {
     } finally { if (pollingGeneration === version) pollingGeneration = null; if (version === generation) schedule(); }
   }
   function connect(token?: string, retrySaved = false) {
-    if (disposed) return Promise.resolve(false);
+    if (disposed || forgetting) return Promise.resolve(false);
     // Repeated refresh taps share the current handshake. A replacement token
     // starts a new generation and takes precedence over a saved-token retry.
     if (token === undefined && connectionAttempt) return connectionAttempt;
@@ -186,7 +187,7 @@ export function useRemoteControl(device: SavedDevice) {
       const job = await current.submit({ language: submitted.language, source: submitted.source, entrypoint: submitted.entrypoint || runtime.default_entrypoint || undefined, stdin: submitted.stdin, args, files: submitted.files, runTimeoutMs: submitted.runTimeoutMs || undefined });
       // The address is immutable: a successful response still belongs to this
       // computer after re-authentication. Keep its ID so it remains stoppable.
-      if (disposed) return undefined;
+      if (disposed || forgetting) return undefined;
       const record: JobRecord = { ...job, projectId: submitted.id, projectName: submitted.name, language: submitted.language, submittedAt: Date.now() };
       jobs.value = [record, ...jobs.value]; settle(record); persist(); schedule();
       return record;
@@ -217,11 +218,30 @@ export function useRemoteControl(device: SavedDevice) {
     if (job && isTerminal(job.status)) { retryReads.delete(jobId); settlingReads.delete(jobId); jobs.value = jobs.value.filter((j) => j.jobId !== jobId); persist(); }
   }
   async function forget() {
-    dispose();
-    await credentialOperation(device.address, () => credentials.remove({ key: credentialKey(device.address) }));
-    localStorage.removeItem(historyKey);
+    if (disposed || forgetting) return false;
+    forgetting = true;
+    pending.value++;
+    disconnect();
+    try {
+      await credentialOperation(device.address, async () => {
+        await credentials.remove({ key: credentialKey(device.address) });
+        localStorage.removeItem(historyKey);
+      });
+      disposed = true;
+      return true;
+    } catch {
+      actionError.value = '未能清除本机凭据或任务记录，请重试移除';
+      return false;
+    } finally {
+      pending.value--;
+      forgetting = false;
+    }
   }
-  function dispose() { disposed = true; generation++; clearTimeout(timer); clearTimeout(reconnectTimer); retryReads.clear(); client = null; }
+  function disconnect() {
+    generation++; clearTimeout(timer); clearTimeout(reconnectTimer);
+    retryReads.clear(); client = null; connectionStatus.value = 'disconnected';
+  }
+  function dispose() { disposed = true; disconnect(); }
   onScopeDispose(dispose);
   return { connectionStatus, runtimes, jobs, busy, error, actionError, connect, refresh, submit, cancel, remove, forget };
 }

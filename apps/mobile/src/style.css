@@ -961,3 +961,53 @@ details[open] summary::before {
     white-space: nowrap;
   }
 }
+
+.header-action,
+.manage-device,
+.workbench-heading button {
+  min-width: 48px;
+  flex-shrink: 0;
+}
+.device-dashboard .row-copy h2,
+.workbench-heading > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.saved-device .output-actions {
+  padding: 0 12px 12px;
+}
+.saved-device .remove-device {
+  margin: 0;
+}
+.execution-check {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.execution-check .row-copy strong {
+  font-size: 15px;
+}
+.execution-check [data-result="passed"] strong {
+  color: var(--secondary);
+}
+.execution-check [data-result="failed"] strong {
+  color: var(--primary);
+}
+.check-detail {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+  width: 100%;
+  font-size: 13px;
+  color: var(--primary);
+}
+.check-detail code {
+  margin-right: auto;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.check-detail svg {
+  width: 16px;
+}

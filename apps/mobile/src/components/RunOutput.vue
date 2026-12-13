@@ -14,7 +14,7 @@ const output = computed(() => [
 ].filter(item => !!item.value).map(item => ({ ...item, ...decodeOutput(item.value, item.encoding) })));
 </script>
 <template>
-  <section class="panel task-summary">
+  <section class="panel task-summary" :data-job-id="job.jobId" :data-status="job.status" :data-output-ready="job.outputReady">
     <div class="section-line"><span class="agent-label"><AppIcon name="agent" />{{ job.language }}</span><span class="run-status" :data-state="stateCategory(job.status)">{{ runState(job.status) }}</span></div>
     <p class="task-prompt">{{ job.projectName }}</p>
     <p class="hint project-path">任务 {{ job.jobId }}</p>

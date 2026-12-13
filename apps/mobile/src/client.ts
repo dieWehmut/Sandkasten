@@ -98,12 +98,13 @@ function object(value: unknown, description: string): Record<string, unknown> {
   }
   return value as Record<string, unknown>
 }
-function job(value: unknown): Job {
+function job(value: unknown, expectedId?: string): Job {
   const result = object(value, '任务响应')
   if (typeof result.jobId !== 'string' || !result.jobId.trim() || typeof result.status !== 'string' || !result.status.trim()) {
     throw new Error('任务响应缺少任务 ID 或状态')
   }
   if (result.outputReady !== undefined && typeof result.outputReady !== 'boolean') throw new Error('任务输出就绪标志格式无效')
+  if (expectedId !== undefined && result.jobId !== expectedId) throw new Error('电脑返回的任务 ID 与请求不符')
   return result as unknown as Job
 }
 
@@ -169,11 +170,11 @@ export class RemoteClient {
   }
   async job(id: string): Promise<Job> {
     if (!id.trim()) throw new Error('请输入任务 ID')
-    return job(await this.request(`/v1/jobs/${encodeURIComponent(id)}`))
+    return job(await this.request(`/v1/jobs/${encodeURIComponent(id)}`), id)
   }
   async cancel(id: string): Promise<Job> {
     if (!id.trim()) throw new Error('请输入任务 ID')
-    return job(await this.request(`/v1/jobs/${encodeURIComponent(id)}/cancel`, 'POST'))
+    return job(await this.request(`/v1/jobs/${encodeURIComponent(id)}/cancel`, 'POST'), id)
   }
 }
 
