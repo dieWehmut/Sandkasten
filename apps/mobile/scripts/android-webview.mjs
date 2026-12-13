@@ -29,7 +29,7 @@ export async function attachAndroidWebView({ adb, appId, port = 19222, timeout =
         forwardedSocket = socket;
       }
       diagnostics.stage = 'WebView page target';
-      const response = await fetch(`${endpoint}/json/list`, { signal: AbortSignal.timeout(Math.max(1, Math.min(1000, end - Date.now()))) });
+      const response = await fetch(`${endpoint}/json/list`, { redirect: 'error', signal: AbortSignal.timeout(Math.max(1, Math.min(1000, end - Date.now()))) });
       if (!response.ok) throw new Error(`WebView targets: HTTP ${response.status}`);
       const targets = await response.json();
       diagnostics.targets = targets.map(({ id, type, url }) => ({ id, type, url }));

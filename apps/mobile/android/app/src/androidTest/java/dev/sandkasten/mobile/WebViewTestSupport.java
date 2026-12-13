@@ -16,7 +16,10 @@ final class WebViewTestSupport {
     static void awaitBridge(ActivityScenario<MainActivity> app) throws Exception {
         long deadline = SystemClock.elapsedRealtime() + 30000;
         while (SystemClock.elapsedRealtime() < deadline) {
-            if (evaluate(app, "Boolean(window.Capacitor?.Plugins?.Credentials && window.Capacitor?.Plugins?.Appearance && window.Capacitor?.Plugins?.CapacitorHttp && document.querySelector('#app')?.textContent && !document.querySelector('.launch-screen') && document.documentElement.dataset.appearanceReady === 'true')").equals("true")) return;
+            if (evaluate(app, "Boolean(window.Capacitor?.Plugins?.Credentials && window.Capacitor?.Plugins?.Appearance"
+                + " && window.Capacitor?.Plugins?.CapacitorHttp && window.Capacitor?.Plugins?.LanHttp"
+                + " && document.querySelector('#app')?.textContent && !document.querySelector('.launch-screen')"
+                + " && document.documentElement.dataset.appearanceReady === 'true')").equals("true")) return;
             SystemClock.sleep(100);
         }
         fail("Packaged app did not register its native bridge within 30 seconds");

@@ -19,7 +19,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/** Requires the host over adb reverse. Run and stop go through the installed UI. */
+/** Connect to the trusted LAN gateway or use adb reverse. Run and stop go through the installed UI. */
 @RunWith(AndroidJUnit4.class)
 public class LiveControlTest {
     private static final String CONNECTED = ".device-dashboard .connection-badge[data-status=connected]";
@@ -32,10 +32,13 @@ public class LiveControlTest {
 
     @Before public void isolateTestProject() throws Exception {
         Bundle args = InstrumentationRegistry.getArguments();
-        gateway = args.getString("gateway", "");
+        try {
+            // Use the same canonical origin as the UI for history and encrypted credentials.
+            gateway = "http://" + LanGateway.parse(args.getString("gateway", "")).authority();
+        } catch (IllegalArgumentException invalid) {
+            throw new AssertionError("Pass -e gateway http://IP:PORT with a private IPv4 or loopback address");
+        }
         token = args.getString("token", "");
-        assertTrue("Pass -e gateway http://127.0.0.1:PORT after adb reverse",
-            gateway.matches("http://127\\.0\\.0\\.1:[0-9]{1,5}"));
         assertFalse("Pass -e token with the temporary gateway credential", token.trim().isEmpty());
         key = "sandkasten.token:" + gateway;
         history = "sandkasten.jobs:" + gateway;
@@ -107,7 +110,7 @@ public class LiveControlTest {
         app.moveToState(Lifecycle.State.RESUMED);
         recreate();
         openOutput(id);
-        // The loopback adapter streams flushed output. The Go API commits
+        // The Python gateway streams flushed output. The Go API commits
         // stdout only after the worker exits, including after cancellation.
         if (before != null) waitFor(outputIs(expected), "No flushed output while running");
         click(".workbench .task-summary .primary-button");
@@ -163,11 +166,10 @@ public class LiveControlTest {
     }
 
     private JSONObject catalogCounters() throws Exception {
-        JSONObject response = call(app, "Capacitor.Plugins.CapacitorHttp.request({method:'GET',url:"
-            + JSONObject.quote(gateway + "/v1/runtimes") + ",headers:{Authorization:"
-            + JSONObject.quote("Bearer " + token) + "},disableRedirects:true,connectTimeout:5000,readTimeout:5000,responseType:'json'})");
+        JSONObject response = call(app, "Capacitor.Plugins.LanHttp.request({method:'GET',path:'/v1/runtimes',address:"
+            + JSONObject.quote(gateway) + ",token:" + JSONObject.quote(token) + "})");
         assertEquals("Test gateway authentication failed", 200, response.getInt("status"));
-        return response.getJSONObject("data").optJSONObject("testCounters");
+        return new JSONObject(response.getString("data")).optJSONObject("testCounters");
     }
 
     private void connect() throws Exception {

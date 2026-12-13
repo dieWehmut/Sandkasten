@@ -8,7 +8,7 @@ const base = 'http://127.0.0.1:18082';
 const path = '/tmp/orchester-sandkasten-android.token';
 assert.equal(statSync(path).mode & 0o777, 0o600);
 const token = readFileSync(path, 'utf8').trim();
-assert.equal((await fetch(base + '/v1/runtimes')).status, 401);
+assert.equal((await fetch(base + '/v1/runtimes', { redirect: 'error' })).status, 401);
 async function request(url, method = 'GET', data, status = 200) {
   const response = await fetch(base + url, {
     method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
