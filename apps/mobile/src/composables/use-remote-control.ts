@@ -61,9 +61,20 @@ export function useRemoteControl(device: SavedDevice) {
   function persist() {
     try { localStorage.setItem(historyKey, JSON.stringify(jobs.value.map(({ jobId, status, projectId, projectName, language, submittedAt }) => ({ jobId, status, projectId, projectName, language, submittedAt })))); } catch { actionError.value = '手机无法保存任务记录，请检查存储空间'; }
   }
-  function apply(job: Job) {
-    const old = jobs.value.find((j) => j.jobId === job.jobId);
-    if (old) jobs.value = jobs.value.map((j) => j.jobId === job.jobId ? { ...j, ...job } : j);
+  function apply(job: Job, acknowledgement = false) {
+    jobs.value = jobs.value.map(current => {
+      if (current.jobId !== job.jobId) return current;
+      // A cancel acknowledgement is sparse. A GET (including a 404) replaces
+      // the snapshot so stale output and readiness cannot survive a restart.
+      const { projectId, projectName, language, submittedAt } = current;
+      const previous = acknowledgement ? current : { language, stdout: '' };
+      return { ...previous, ...job, projectId, projectName, submittedAt };
+    });
+  }
+  function missing(jobId: string, cause: RemoteError) {
+    retryReads.delete(jobId);
+    settlingReads.delete(jobId);
+    apply({ jobId, status: 'JOB_STATUS_SYSTEM_ERROR', errorMessage: cause.message });
   }
   // New servers explicitly report artifact readiness. Older servers acknowledge
   // cancellation before saving artifacts; allow six successful empty reads there.
@@ -110,7 +121,7 @@ export function useRemoteControl(device: SavedDevice) {
         } catch (cause) {
           if (disposed || version !== generation) return;
           if (jobVersion !== (jobVersions.get(job.jobId) ?? 0)) continue;
-          if (cause instanceof RemoteError && cause.status === 404) { retryReads.delete(job.jobId); settlingReads.delete(job.jobId); apply({ jobId: job.jobId, status: 'JOB_STATUS_SYSTEM_ERROR', errorMessage: cause.message }); }
+          if (cause instanceof RemoteError && cause.status === 404) missing(job.jobId, cause);
           else { retryReads.add(job.jobId); failed = true; failure(cause, pollError); }
         }
       }
@@ -189,6 +200,7 @@ export function useRemoteControl(device: SavedDevice) {
       // computer after re-authentication. Keep its ID so it remains stoppable.
       if (disposed || forgetting) return undefined;
       const record: JobRecord = { ...job, projectId: submitted.id, projectName: submitted.name, language: submitted.language, submittedAt: Date.now() };
+      if (job.status === 'JOB_STATUS_SUCCEEDED' && job.stdout === undefined && job.outputReady === undefined) retryReads.add(job.jobId);
       jobs.value = [record, ...jobs.value]; settle(record); persist(); schedule();
       return record;
     });
@@ -201,14 +213,14 @@ export function useRemoteControl(device: SavedDevice) {
       const result = await current.cancel(jobId);
       if (disposed || version !== generation) return;
       jobVersions.set(jobId, (jobVersions.get(jobId) ?? 0) + 1);
-      apply(result); settle(result); persist();
+      apply(result, true); settle(result); persist();
       try {
         const final = await current.job(jobId);
         if (disposed || version !== generation) return;
         retryReads.delete(jobId); apply(final); settle(final, true); pollError.value = ''; persist();
       } catch (cause) {
         if (disposed || version !== generation) return;
-        if (cause instanceof RemoteError && cause.status === 404) { retryReads.delete(jobId); settlingReads.delete(jobId); apply({ jobId, status: 'JOB_STATUS_SYSTEM_ERROR', errorMessage: cause.message }); persist(); }
+        if (cause instanceof RemoteError && cause.status === 404) { missing(jobId, cause); persist(); }
         else { retryReads.add(jobId); failure(cause, pollError); }
       } finally { if (!disposed && version === generation) schedule(); }
     });

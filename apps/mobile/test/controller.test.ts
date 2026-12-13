@@ -4,6 +4,7 @@ import { useRemoteControl, credentialKey } from '../src/composables/use-remote-c
 import { RemoteClient, RemoteError, type Job } from '../src/client';
 import { credentials } from '../src/credentials';
 import { newProject } from '../src/projects';
+import { checkResult, executionCheck } from '../src/execution-check';
 import { isTerminal } from '../src/presentation';
 let scope: ReturnType<typeof effectScope>, control: ReturnType<typeof useRemoteControl>;
 let stored: Map<string, string>;
@@ -326,4 +327,36 @@ it.each(['forget', 'dispose'] as const)('cancels saved-device reconnect attempts
   expect(vi.getTimerCount()).toBe(0);
   expect(await control.connect(undefined, true)).toBe(false);
   expect(catalog).toHaveBeenCalledTimes(1);
+});
+
+it('releases a pending execution check when a restarted host has lost the job', async () => {
+  await control.connect();
+  const submit = vi.spyOn(RemoteClient.prototype, 'submit').mockResolvedValue({
+    jobId: 'lost', status: 'JOB_STATUS_RUNNING', outputReady: false, stdout: 'partial',
+  });
+  vi.spyOn(RemoteClient.prototype, 'job').mockRejectedValue(new RemoteError(404, 'job not found'));
+  await control.submit(executionCheck());
+  expect(checkResult(control.jobs.value[0]).state).toBe('pending');
+  await control.connect('replacement');
+  const lost = control.jobs.value[0];
+  expect(checkResult(lost).state).toBe('failed');
+  expect(lost.outputReady).toBeUndefined();
+  expect(lost.stdout).toBe('');
+  expect(lost.errorMessage).toBe('job not found');
+  expect(vi.getTimerCount()).toBe(0);
+  expect(submit).toHaveBeenCalledTimes(1);
+});
+
+it('reads a metadata-only success once and reports empty output without replaying the check', async () => {
+  await control.connect();
+  const metadata = { jobId: 'empty-check', status: 'JOB_STATUS_SUCCEEDED' };
+  const submit = vi.spyOn(RemoteClient.prototype, 'submit').mockResolvedValue(metadata);
+  const read = vi.spyOn(RemoteClient.prototype, 'job').mockResolvedValue(metadata);
+  await control.submit(executionCheck());
+  expect(checkResult(control.jobs.value[0]).state).toBe('pending');
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(checkResult(control.jobs.value[0]).state).toBe('failed');
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(vi.getTimerCount()).toBe(0);
 });
