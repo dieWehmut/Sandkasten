@@ -134,3 +134,7 @@ MOBILE_E2E_DEVICE=emulator-5554 \
 ```
 
 应用 ID 为 `dev.sandkasten.mobile`，debug APK 由 [Android CI](../../.github/workflows/mobile.yml) 构建并保留为工作流安装产物；release 构建拒绝 cleartext 和 mixed content。本轮本机结果和截图见 [验收记录](../../docs/mobile/acceptance.md)。debug 包用于开发验收；这里没有声称完成商店发布、release 签名或物理手机验证。
+
+## 模拟器联调记录
+
+2026-12-13 在 Windows Android SDK 的 API 37 模拟器安装 debug APK 与测试 APK，使用 `adb reverse` 连接 WSL 的本机测试服务。完整 instrumentation 通过 8 项，包含执行校验、随机标准输入、读回 Python 输出、停止长任务、重建 Activity 和凭据失效后的重新连接。服务计数确认重连没有重发运行或停止请求。另用 `live-gateway.sh check` 检查隔离、超时、并发限制和取消。本次使用桌面运行器，未覆盖生产 Go API、Postgres 或实体手机网络。
