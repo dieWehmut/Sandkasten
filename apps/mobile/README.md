@@ -17,6 +17,65 @@ Android 主题在原生偏好写入成功后确认保存，启动时从原生偏
 
 离线启动时，已保存设备的工作栏和已选任务立即恢复显示；目录连接遇到临时网络故障、HTTP 408/429 或 5xx 时，按 1、2、4、8、16、30 秒间隔自动重试，之后保持最长 30 秒间隔。连接恢复后重新读取历史输出，不重放运行或停止请求。令牌失效、地址错误或本机凭据读取失败需要手动修正；更新令牌、移除设备或关闭应用会结束旧的重试。
 
+已连接的电脑提供 Python 时，控制台会显示“验证执行”。点击后手机提交 `print(input().upper())`，
+每次用新的随机短码做标准输入。返回的最终输出与预期一致才会显示“验证通过”。点击“查看任务”
+可检查任务 ID、状态、耗时和输出，运行中也能停止。验证任务沿用该设备的历史记录，不覆盖已有项目。
+点击设备旁的齿轮可更新令牌。成功返回控制台表示凭据已写入，移除时会等凭据和历史键都清理完毕。
+
+## 用 WSL 回环服务验收安装版
+
+在仓库根目录运行以下命令。需要 Linux Node.js 22.18+、Python 3、`bwrap`、`prlimit`、`setsid`、
+`curl` 和可用的非特权命名空间。可通过 `NODE_BIN` 指定 Linux Node 绝对路径。启动前先检查隔离环境，
+检查失败会退出。无需 Docker、数据库或安装系统服务。
+
+```bash
+bash apps/mobile/scripts/live-gateway.sh start
+bash apps/mobile/scripts/live-gateway.sh status
+bash apps/mobile/scripts/live-gateway.sh check
+```
+
+这个测试服务绑定 `127.0.0.1:18082`，通过桌面运行器在独立的只读项目中执行 Python，并隔离网络。
+仅供本机可信测试。一次执行一个任务，请将 `check` 与模拟器测试串行运行。每个请求至多 64 KiB，
+入口和附加文件使用单层英文文件名，支持标准输入、参数与 UTF-8 文本文件，超时上限 30 秒。
+最近 32 个任务留在内存。服务状态和日志在 `.sandkasten/android-live/`。
+`restart` 会停止正在运行的任务、清空本次服务的内存历史并生成新的测试令牌，之后要重新读取令牌。
+`stop` 关闭服务并移除临时令牌文件。重连测试期间保持服务运行。
+
+先在 `apps/mobile` 执行 `npm run build` 和 `npm run sync`。Windows 主控在
+`apps/mobile/android` 执行下列 PowerShell 命令，将序列号和 WSL 发行版换成本机对应值。
+Windows 回环须能访问 WSL 的 `/healthz`。只使用专用模拟器与测试令牌，避免开启命令追踪。
+令牌文件权限为 `600`，使用启动服务的 WSL 账号读取。传给 `am instrument` 时值会短暂出现在进程参数中。
+
+```powershell
+$serial = 'emulator-5554'
+$distro = 'Ubuntu-22.04'
+$gateway = 'http://127.0.0.1:18082'
+if ((Invoke-RestMethod "$gateway/healthz").service -ne 'android-live') { throw 'Check WSL loopback' }
+.\gradlew.bat --max-workers=1 :app:assembleDebug :app:assembleDebugAndroidTest
+adb -s $serial install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s $serial install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s $serial reverse tcp:18082 tcp:18082
+$token = (wsl.exe -d $distro -- cat /tmp/orchester-sandkasten-android.token).Trim()
+try {
+  if ($token -cnotmatch '^[a-f0-9]{64}$') { throw 'Check WSL test token' }
+  adb -s $serial shell am instrument -w -e class dev.sandkasten.mobile.LiveControlTest -e gateway $gateway -e token $token dev.sandkasten.mobile.test/androidx.test.runner.AndroidJUnitRunner
+} finally {
+  Remove-Variable token
+}
+```
+
+`LiveControlTest` 应报告 `OK (2 tests)`。去掉 `-e class dev.sandkasten.mobile.LiveControlTest`，
+保留 `gateway` 和 `token`，整套应报告 `OK (8 tests)`。缺少参数、服务离线或凭据无效都会失败。
+以 JUnit 报告为准，单看进程退出码可能漏掉失败。测试结束后可执行
+`adb -s $serial reverse --remove tcp:18082` 和 WSL 的 `bash apps/mobile/scripts/live-gateway.sh stop`。
+
+- 第一项从控制台验证执行，再通过工作栏运行含标准输入的程序。切换前后台、重建 Activity 后按原 ID
+  停止，再次重建后检查取消状态及最终输出。回环服务还会核对请求计数，预期两次提交和一次停止。
+- 第二项让已保存的测试凭据过期，验证 401、更新后的持久化和重建后的输出，再检查移除后的密文和历史键。
+  两项都会备份并还原使用的本机记录和已有凭据密文。Activity 重建与强制停止进程分开验收。
+- CI 将同一套测试通过 `adb reverse` 接到 18080 上的 Go API 和 Rust 运行器。
+  下方独立的 `test:android-e2e` 还需要 Go 编译器，覆盖强退恢复等场景。
+
 ## 构建与安装
 
 要求 Node.js 22.18+、JDK 21、Android SDK 36 / Build Tools 36.0.0。
@@ -45,7 +104,7 @@ Windows 验证时，在 Windows 仓库的 `apps\mobile` 目录运行 `npm ci`、
 
 配置尚未显示时，在 Project 面板打开 `app/src/androidTest/java/dev/sandkasten/mobile/NativeBridgeTest.java`，点击类名左侧绿色运行箭头运行 `NativeBridgeTest`。也可通过 Run → Edit Configurations → 新建 `Android Instrumented Tests`，Module 选择 app 对应模块，Test 选择 Class，填写 `dev.sandkasten.mobile.NativeBridgeTest`。
 
-另有共享配置 `Sandkasten SavedDeviceReconnectTest`，验证保存设备启动时目录服务暂不可用、工作栏立即恢复、网络恢复后自动补取输出，且不重放任务请求。`Sandkasten CompactSearchWebViewTest` 则把提交的 WebUI 生产包提供给安装版 WebView，验证 compact Search sheet 的快捷键/按钮打开、输入聚焦、Escape 与系统返回关闭。原有桥接测试四项加上两项回归共六项；命令行和 CI 运行完整测试包时会一起执行。测试使用模拟器内或 Android test APK 内的独立 HTTP fixture，保留并恢复应用已有的本机设备与项目数据。
+另有共享配置 `Sandkasten SavedDeviceReconnectTest`，验证保存设备启动时目录服务暂不可用、工作栏立即恢复、网络恢复后自动补取输出，且不重放任务请求。`Sandkasten CompactSearchWebViewTest` 则把提交的 WebUI 生产包提供给安装版 WebView，验证 compact Search sheet 的快捷键/按钮打开、输入聚焦、Escape 与系统返回关闭。桥接测试四项加上这两项回归共六项，再加上连接电脑的两项 LiveControlTest，共八项。
 
 Vitest 使用隔离 HTTP/凭据 fixture 覆盖请求契约、多设备与草稿隔离、异步重连、取消输出补取和本机恢复。原生测试使用安装版 WebView 验证 Keystore 加密、凭据重建、HTTP bearer 请求、主题与系统返回。以下命令用于 WSL/Linux 的原生命令行验证：
 
@@ -57,7 +116,11 @@ cd android
 ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w dev.sandkasten.mobile.test/androidx.test.runner.AndroidJUnitRunner
+# 先按上文在同一台 Linux 主机上启动测试服务
+adb reverse tcp:18082 tcp:18082
+adb shell am instrument -w -e gateway http://127.0.0.1:18082 \
+  -e token "$(cat /tmp/orchester-sandkasten-android.token)" \
+  dev.sandkasten.mobile.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 安装版端到端脚本要求启动 Android 模拟器和真实 API + Rust 运行器，通过 WebView 调试端口操作实际应用，使用原生 HTTP 桥接执行代码、上传文本文件、触发编译错误、停止运行进程，验证六主题/四导航和强退后恢复；保留 JSON 与 Android 屏幕截图。脚本不清除应用数据，会新增验收项目与任务。

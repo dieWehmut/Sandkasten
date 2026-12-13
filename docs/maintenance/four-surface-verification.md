@@ -19,7 +19,7 @@ Source of truth: `.github/workflows/pages.yml`, `.github/workflows/verify.yml`,
 | **GitHub Pages (web)** | `npm test`, `npm run build`, `npm run test:browser`, `SANDKASTEN_BUILD_ALREADY_RUN=1 bash scripts/webui-build-test.sh --test`, `bash scripts/pages-artifact-test.sh --check _site`, then `node scripts/pages-postdeploy-smoke.mjs` against the public deployment URL | `.github/workflows/pages.yml` on every push to `main` and on `workflow_dispatch`; deploy job on `ubuntu-latest` | GitHub-hosted `ubuntu-latest`, Node.js 22.18.0 and npm, an installed Chrome/Edge for the smoke (the script never downloads a browser); Pages source set to **GitHub Actions**; optional repository variable `SANDKASTEN_API_BASE_URL`; API CORS for the Pages origin when the API is cross-origin |
 | **Local browser build** (`apps/web/dist`) | `npm test`, `npm run typecheck`, `npm run build`, `npm run test:browser`, `bash scripts/webui-build-test.sh --test`, `bash scripts/pages-artifact-test.sh --test` | `.github/workflows/verify.yml` `unit` job on every pull request, push to `main`, and manual dispatch; otherwise a developer machine | Node.js 22.18.0 and npm; Chrome or Edge for `npm run test:browser`; bash with GNU `find` for the distribution scripts (Linux/WSL or Git Bash) |
 | **Desktop app (Electron)** | `npm test`, `npm run verify`, `npm run e2e`, `npm run e2e:refinement`; `npm run smoke` and release checks remain local | `.github/workflows/verify.yml`: `unit` runs desktop unit tests, `machine` runs capability probes, and `desktop-e2e` builds the WebUI then runs both E2E suites under Xvfb on `ubuntu-latest` | Node.js 22.18.0, `Xvfb`, `xauth`, Python 3, `git`, and the WebUI development dependencies; the Linux refinement run intentionally skips checks that require Windows `cmd.exe`; WSL2 remains required for isolated-backend execution |
-| **Android app** | `npm test`, `npm run build`, `npm run sync`; Gradle `:app:assembleDebug`, `:app:assembleDebugAndroidTest`, `:app:lintDebug`; AndroidJUnitRunner instrumented tests (5 expected); `npm run test:android-e2e` against a real API and runner | `.github/workflows/mobile.yml`: `android` job on `ubuntu-latest` and `native-acceptance` job on `ubuntu-24.04`; triggered by pull requests and pushes to `main` / `feat/android-mobile-remote` when the mobile path filter matches, and by `workflow_dispatch`. Otherwise local Android Studio or emulator | Node.js 22.18+, JDK 21, Android SDK 36 and Build Tools 36.0.0, `adb`; an emulator with hardware acceleration (KVM on Linux); native acceptance additionally needs Go, Rust, PostgreSQL and cgroup privileges |
+| **Android app** | `npm test`, `npm run build`, `npm run sync`; Gradle `:app:assembleDebug`, `:app:assembleDebugAndroidTest`, `:app:lintDebug`; AndroidJUnitRunner instrumented tests (8 expected, including 2 live); `npm run test:android-e2e` against a real API and runner | `.github/workflows/mobile.yml`: `android` job on `ubuntu-latest` and `native-acceptance` job on `ubuntu-24.04`; triggered by pull requests and pushes to `main` / `feat/android-mobile-remote` when the mobile path filter matches, and by `workflow_dispatch`. Otherwise local Android Studio or emulator | Node.js 22.18+, JDK 21, Android SDK 36 and Build Tools 36.0.0, `adb`; an emulator with hardware acceleration (KVM on Linux); native acceptance additionally needs Go, Rust, PostgreSQL and cgroup privileges |
 
 `./werkzeug/quality/test.sh` (also `make test`) is a local all-in-one entry,
 not a CI workflow. It runs the Go and Rust suites, WebUI `npm ci` / `npm test` /
@@ -250,11 +250,19 @@ cd android
 ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w dev.sandkasten.mobile.test/androidx.test.runner.AndroidJUnitRunner
+bash ../scripts/live-gateway.sh start
+adb reverse tcp:18082 tcp:18082
+adb shell am instrument -w -e gateway http://127.0.0.1:18082 \
+  -e token "$(cat /tmp/orchester-sandkasten-android.token)" \
+  dev.sandkasten.mobile.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-`npm run test:android` runs the connected instrumented tests through Gradle
-(`:app:connectedDebugAndroidTest`); it needs a running emulator or device.
+The [mobile guide](../../apps/mobile/README.md) includes the Linux prerequisites,
+Windows host commands, service restart and cleanup. The two live tests require
+both runner arguments. For `npm run test:android`, pass them after `--` as
+`-Pandroid.testInstrumentationRunnerArguments.gateway=...` and
+`-Pandroid.testInstrumentationRunnerArguments.token=...` using a disposable credential.
+Run on an isolated emulator and check the JUnit summary.
 `npm run build:android` is the shortcut for build + sync + debug APK.
 
 The installed-app end-to-end check is `npm run test:android-e2e`, which runs
@@ -289,8 +297,8 @@ CI placement in `.github/workflows/mobile.yml`:
 - `native-acceptance` (`ubuntu-24.04`, `needs: android`): starts a PostgreSQL 18
   service, builds the Go API and Rust runner, enables `/dev/kvm`, boots an API
   36 `google_apis` x86_64 Pixel 6 emulator, and runs
-  `.github/scripts/mobile-native-acceptance.sh`. That script installs both APKs,
-  runs the AndroidJUnitRunner suite (the workflow expects `OK (6 tests)`), runs
+  `.github/scripts/mobile-native-acceptance.sh`. That script installs both APKs, forwards loopback port 18080 with `adb reverse`,
+  runs the AndroidJUnitRunner suite (the workflow expects `OK (8 tests)`), runs
   `npm run test:android-e2e`, and cross-checks the recorded job IDs against the
   API.
 
