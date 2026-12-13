@@ -1,4 +1,9 @@
-import { Capacitor, CapacitorHttp } from '@capacitor/core'
+import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core'
+
+const lanHttp = registerPlugin<{
+  request(options: { address: string; path: string; method: string; token: string; body?: string }):
+    Promise<{ status: number; data: string }>
+}>('LanHttp')
 
 // The runtime catalog uses protobuf's snake_case fields; jobs use the HTTP
 // API's camelCase DTO. Keep those contracts separate from mobile UI labels.
@@ -67,17 +72,32 @@ export interface RunRequest {
   maxOutputBytes?: number
 }
 
+function isLocalHttpOrigin(value: string, url: URL): boolean {
+  // Check the supplied spelling too. URL canonicalizes octal, hex, short and escaped IPv4.
+  const match = /^http:\/\/(localhost|[0-9]{1,3}(?:\.[0-9]{1,3}){3})(?::[1-9][0-9]{0,4})?\/?$/i.exec(value)
+  if (!match || match[1].toLowerCase() !== url.hostname) return false
+  if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return true
+  const [first, second] = url.hostname.split('.').map(Number)
+  return first === 10 || (first === 172 && second >= 16 && second <= 31) || (first === 192 && second === 168)
+}
+
 export function normalizeAddress(input: string): string {
   const value = input.trim()
-  if (!value || /\s/.test(value)) throw new Error('请输入电脑 IP 或 HTTP(S) 地址')
-  const explicitScheme = value.includes('://')
+  if (!value || /\s/.test(value) || /[\x00-\x1f\x7f]/.test(input)) throw new Error('请输入电脑 IP 或 HTTP(S) 地址')
+  const explicitScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(value)
+  if (!explicitScheme && /^https?:/i.test(value)) throw new Error('请使用完整的 http:// 或 https:// 地址')
+  const authority = (explicitScheme ? value.slice(value.indexOf('://') + 3) : value).split('/')[0]
+  if (!authority || authority.includes('@') || /[\\?#]/.test(value)) {
+    throw new Error('请输入 HTTP(S) 地址，不要包含账号、查询参数或片段')
+  }
   let url: URL
   try { url = new URL(explicitScheme ? value : `https://${value}`) }
   catch { throw new Error('电脑地址无效，请检查 IP、主机名和端口') }
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
-    throw new Error('请输入 HTTP(S) 地址，不要包含账号、查询参数或片段')
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('请输入 HTTP(S) 地址')
+  if (url.protocol === 'http:') {
+    if (!isLocalHttpOrigin(value, url)) throw new Error('HTTP 仅支持可信局域网的私有 IPv4 或本机回环地址，请勿添加路径')
+    if (Capacitor.isNativePlatform() && !Capacitor.isPluginAvailable('LanHttp')) throw new Error('此安装包仅支持 HTTPS 地址')
   }
-  const authority = value.split('/')[0] ?? ''
   // URL.port removes an explicit :80. Inspect the supplied authority so that
   // :80 is not silently replaced by Sandkasten's default API port.
   const explicitPort = /^(?:\[[^\]]+\]|[^:]+):\d+$/.test(authority)
@@ -119,7 +139,14 @@ export class RemoteClient {
     if (this.token) headers.Authorization = `Bearer ${this.token}`
     const url = `${this.address}${path}`
     let status: number, body: unknown
-    if (Capacitor.isNativePlatform()) {
+    const native = Capacitor.isNativePlatform()
+    if (native && this.address.startsWith('http://')) {
+      const response = await lanHttp.request({
+        address: this.address, path, method, token: this.token, body: JSON.stringify(data),
+      })
+      status = response.status
+      body = response.data
+    } else if (native) {
       const response = await CapacitorHttp.request({
         url, method, headers, data, responseType: 'json',
         connectTimeout: 10000, readTimeout: 20000, disableRedirects: true,

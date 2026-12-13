@@ -35,6 +35,21 @@ beforeEach(() => {
 });
 afterEach(() => { for (const app of mounted) app.unmount(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 const connect = (fleet: ReturnType<typeof useRemoteFleet>, computer: string) => fleet.connectDevice({ address: computer, name: computer, token: `${computer}-token` });
+it('rechecks saved LAN addresses before reading credentials or reconnecting', async () => {
+  const address = 'http://10.0.0.8:18082';
+  storage.set('sandkasten.devices', JSON.stringify([
+    { address, name: 'LAN' },
+    { address: 'http://10.0.0.8.example:18082', name: 'domain' },
+    { address: 'http://012.0.0.8:18082', name: 'octal' },
+  ]));
+  tokens.set(credentialKey(address), '10.0.0.8-token');
+  const { fleet } = mountFleet();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(fleet.hosts.value.map(host => host.address)).toEqual([address]);
+  expect(fleet.hosts.value[0].control.connectionStatus.value).toBe('connected');
+  expect(credentials.get).toHaveBeenCalledTimes(1);
+  expect(requests).toEqual([{ address, path: '/v1/runtimes', body: {} }]);
+});
 it('keeps multi-device code drafts, submissions, output and stopping independent', async () => {
   const { fleet } = mountFleet(); const first = (await connect(fleet, 'first'))!, second = (await connect(fleet, 'second'))!;
   const project = fleet.projects.value[0];

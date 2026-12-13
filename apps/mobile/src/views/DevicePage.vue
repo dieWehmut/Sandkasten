@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { Capacitor } from '@capacitor/core';
 import AppIcon from '../components/AppIcon.vue';
 import type { SavedDevice } from '../composables/use-remote-control';
 defineProps<{ devices: SavedDevice[]; busy: boolean; native: boolean }>();
 const address = defineModel<string>('address', { required: true });
 const token = defineModel<string>('token', { required: true });
 const name = defineModel<string>('name', { required: true });
+const lanDebug = Capacitor.isPluginAvailable('LanHttp');
 defineEmits<{ connect: [device?: SavedDevice]; forget: [device: SavedDevice]; edit: [device: SavedDevice] }>();
 </script>
 <template>
@@ -17,7 +19,8 @@ defineEmits<{ connect: [device?: SavedDevice]; forget: [device: SavedDevice]; ed
   </div>
   <h2 class="subheading">连接电脑</h2>
   <form class="panel form-panel" @submit.prevent="$emit('connect')">
-    <label>电脑 IP 或地址<input v-model="address" placeholder="https://192.168.1.20:8080" required autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" /></label>
+    <label>电脑 IP 或地址<input v-model="address" :placeholder="lanDebug ? 'http://10.0.0.8:18082' : 'https://192.168.1.20:8080'" required autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" /></label>
+    <p v-if="lanDebug" class="hint">调试时请填电脑的实际 IP 和端口。HTTP 会明文传输令牌和代码，仅限可信局域网。</p>
     <label>电脑名称<input v-model="name" maxlength="64" required autocomplete="off" /></label>
     <label>访问令牌<input v-model="token" placeholder="电脑端 SANDKASTEN_API_TOKEN" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
     <button class="primary-button full-width" :disabled="busy">{{ busy ? '正在连接…' : '连接并保存' }}</button>
