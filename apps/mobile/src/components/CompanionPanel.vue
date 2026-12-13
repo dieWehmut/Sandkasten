@@ -1,15 +1,7 @@
-<script lang="ts">
-import { registerPlugin, Capacitor } from "@capacitor/core";
-
-type Host = { name: string; address: string; network: string };
-const bridge = registerPlugin<{
-  find(options: { hint: string }): Promise<{ devices: Host[] }>;
-  checkUpdate(): Promise<void>;
-}>("Companion");
-</script>
-
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import { Capacitor } from "@capacitor/core";
+import { companion as bridge, type DiscoveredHost as Host } from "../companion";
 
 const props = defineProps<{
   discovery?: boolean;
@@ -68,10 +60,12 @@ onMounted(() => {
         :disabled="finding"
         @click="find(hint?.trim() || '')"
       >{{ finding ? "正在查找…" : "刷新设备" }}</button>
-      <strong v-else>GitHub Releases</strong>
-      <button type="button" class="text-button" :disabled="checking" @click="checkUpdate">
-        {{ checking ? "正在检查…" : "检查更新" }}
-      </button>
+      <template v-else>
+        <strong>GitHub Releases</strong>
+        <button type="button" class="text-button" :disabled="checking" @click="checkUpdate">
+          {{ checking ? "正在检查…" : "检查更新" }}
+        </button>
+      </template>
     </div>
     <p v-if="updateError" class="hint" role="status">无法检查更新，请稍后重试。</p>
     <template v-if="discovery">

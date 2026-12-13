@@ -8,7 +8,6 @@ import type { Project } from './projects';
 import { isTerminal } from './presentation';
 import AppIcon from './components/AppIcon.vue';
 import AppearancePage from './components/AppearancePage.vue';
-import CompanionPanel from './components/CompanionPanel.vue';
 import RunWorkbench from './components/RunWorkbench.vue';
 import ExecutionCheck from './components/ExecutionCheck.vue';
 import RunList from './components/RunList.vue';
@@ -26,7 +25,7 @@ const tab = ref<Tab>('dashboard'), screen = ref<Screen>('dashboard'), heading = 
 const navigation: { id: Tab; name: string; icon: string }[] = [
   { id: 'dashboard', name: '控制台', icon: 'dashboard' }, { id: 'tasks', name: '任务', icon: 'agent' }, { id: 'projects', name: '项目', icon: 'folder' }, { id: 'settings', name: '设置', icon: 'settings' },
 ];
-const titles: Record<Screen, string> = { dashboard: '控制台', tasks: '任务', projects: '项目', settings: '设置', devices: '电脑设备', appearance: '主题', about: '关于', editor: '编辑项目', output: '任务详情' };
+const titles: Record<Screen, string> = { dashboard: '控制台', tasks: '任务', projects: '项目', settings: '设置', devices: '电脑配对', appearance: '主题', about: '关于', editor: '编辑项目', output: '任务详情' };
 const statuses: Record<string, string> = { disconnected: '未连接', connecting: '正在连接', connected: '已连接', reconnecting: '正在重连', needs_token: '需要访问令牌' };
 const address = ref(''), token = ref(''), name = ref('我的电脑'), connecting = ref(false), hostFilter = ref('all'), runHost = ref('');
 const editor = ref<Project | null>(null), outputHost = shallowRef<RemoteHost | null>(null), outputJobId = ref('');
@@ -135,11 +134,11 @@ function openJob(host: RemoteHost, job: JobRecord) { outputHost.value = host; ou
       </template>
       <template v-else-if="screen === 'settings'">
         <p class="page-intro">按你的方式使用 Sandkasten</p>
-        <div class="list-panel"><button class="list-row" @click="show('devices')"><span class="icon-disc secondary"><AppIcon name="computer" /></span><span class="row-copy"><strong>电脑设备</strong><small>连接与管理电脑</small></span><AppIcon name="chevron" /></button><button class="list-row" @click="show('appearance')"><span class="icon-disc"><AppIcon name="palette" /></span><span class="row-copy"><strong>主题</strong><small>选择你的配色</small></span><AppIcon name="chevron" /></button></div>
+        <div class="list-panel"><button class="list-row pairing-entry" @click="show('devices')"><span class="icon-disc tertiary"><AppIcon name="scan" /></span><span class="row-copy"><strong>电脑配对</strong><small>扫码或手动连接，发现、更新与设备管理</small></span><AppIcon name="chevron" /></button></div>
+        <div class="list-panel"><button class="list-row" @click="show('appearance')"><span class="icon-disc"><AppIcon name="palette" /></span><span class="row-copy"><strong>主题</strong><small>选择你的配色</small></span><AppIcon name="chevron" /></button></div>
         <section class="panel"><h2>工作栏布局</h2><p class="hint">任务页同时显示多个设备和项目</p><div class="filter-chips"><button :aria-pressed="columns === 1" @click="setColumns(1)">单栏</button><button :aria-pressed="columns === 2" @click="setColumns(2)">双栏</button></div></section>
         <div class="list-panel">
           <button class="list-row" @click="show('about')"><span class="icon-disc"><AppIcon name="info" /></span><span class="row-copy"><strong>关于 Sandkasten</strong><small>远程代码运行工作台</small></span><AppIcon name="chevron" /></button>
-          <CompanionPanel />
         </div>
       </template>
       <DevicePage v-else-if="screen === 'devices'" v-model:address="address" v-model:token="token" v-model:name="name" :devices="hosts" :busy="connecting" :native="Capacitor.isNativePlatform()" @connect="connect" @forget="forget" @edit="editDevice" />
