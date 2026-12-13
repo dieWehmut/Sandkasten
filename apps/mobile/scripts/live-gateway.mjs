@@ -7,6 +7,10 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { createLocalRunner } from '../../desktop/src/local-runner.mjs';
 
+const port = process.env.SANDKASTEN_LAN_BACKEND_PORT ?? '18082';
+if (!/^[1-9][0-9]{0,4}$/.test(port) || Number(port) > 65535) {
+  throw new Error('SANDKASTEN_LAN_BACKEND_PORT must be a decimal port from 1 to 65535');
+}
 const tokenPath = '/tmp/orchester-sandkasten-android.token';
 const token = randomBytes(32).toString('hex');
 const maxBytes = 64 * 1024;
@@ -142,7 +146,7 @@ const server = createServer({ requestTimeout: 10000 }, (req, res) => {
   handle(req, res).catch(() => res.destroy());
 });
 server.maxConnections = 16;
-server.listen(18082, '127.0.0.1', () => {
+server.listen(Number(port), '127.0.0.1', () => {
   if (existsSync(tokenPath)) {
     const info = lstatSync(tokenPath);
     if (!info.isFile() || info.uid !== process.getuid() || (info.mode & 0o777) !== 0o600 ||
@@ -151,7 +155,7 @@ server.listen(18082, '127.0.0.1', () => {
   const temp = tokenPath + '.' + randomUUID();
   writeFileSync(temp, token + '\n', { mode: 0o600, flag: 'wx' });
   renameSync(temp, tokenPath);
-  console.log('Android live gateway ready on http://127.0.0.1:18082 (' + version + ')');
+  console.log(`Android live gateway ready on http://127.0.0.1:${port} (${version})`);
 });
 function stop() {
   server.close();
