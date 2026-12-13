@@ -47,6 +47,15 @@ export const settingsEnglish = {
   'settings.excludeGitIgnore': "Hide Git-Ignored Files",
   'settings.excludeGitIgnoreDescription': "Remove files and folders matched by a .gitignore from the Explorer. Off by default, in which case they are shown tinted instead.",
   'settings.invalidNumber': "Enter a whole number from {min} to {max}.",
+  'settings.pairing': "Phone Pairing",
+  'settings.pairingTitle': "Sandkasten Phone Pairing",
+  'settings.pairingDescription': "Pair a phone with this computer through the desktop pairing service. The QR code and pairing steps appear in the panel below once the service is running.",
+  'settings.pairingLanNote': "This pairs a phone with this computer. The Connection section configures the API gateway, and SSH hosts stay in the Remote Explorer.",
+  'settings.pairingLoading': "Waiting for the pairing service…",
+  'settings.pairingReady': "Pairing service ready. Follow the steps in the panel.",
+  'settings.pairingUnavailable': "The pairing service did not respond.",
+  'settings.pairingHint': "Start the Windows desktop app by running Open.cmd, then reload this panel.",
+  'settings.pairingReload': "Reload",
 } as const;
 
 export const settingsChinese: Record<keyof typeof settingsEnglish, string> = {
@@ -98,4 +107,13 @@ export const settingsChinese: Record<keyof typeof settingsEnglish, string> = {
   'settings.excludeGitIgnore': "隐藏被 Git 忽略的文件",
   'settings.excludeGitIgnoreDescription': "从资源管理器中移除被 .gitignore 匹配的文件和文件夹。默认关闭；关闭时这些条目会以灰色显示。",
   'settings.invalidNumber': "请输入 {min} 到 {max} 之间的整数。",
+  'settings.pairing': "手机配对",
+  'settings.pairingTitle': "Sandkasten 手机配对",
+  'settings.pairingDescription': "通过桌面端配对服务把手机与本机配对。服务运行后，下方会显示二维码和配对步骤。",
+  'settings.pairingLanNote': "这里用于把手机与本机配对；API 网关在“连接”分区设置，SSH 远程主机仍在远程资源管理器中。",
+  'settings.pairingLoading': "正在等待配对服务…",
+  'settings.pairingReady': "配对服务已就绪，请按面板中的步骤操作。",
+  'settings.pairingUnavailable': "配对服务没有响应。",
+  'settings.pairingHint': "请先运行 Windows 电脑端的 Open.cmd 启动桌面应用，然后重新加载此面板。",
+  'settings.pairingReload': "重新加载",
 };

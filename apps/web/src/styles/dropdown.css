@@ -43,6 +43,10 @@
   border-color: var(--accent);
 }
 
+.dropdown--open .dropdown__chevron {
+  color: var(--accent);
+}
+
 .dropdown--disabled .dropdown__trigger {
   opacity: 0.55;
   cursor: default;
@@ -68,6 +72,9 @@
   margin-top: -7px;
   color: var(--text-muted);
   pointer-events: none;
+  /* The trigger's own colour glide comes from base.css; the chevron is an SVG
+     outside that rule, so it gets the same step to tint in sync. */
+  transition: color var(--transition-fast);
 }
 
 /* The list floats over whatever follows the control, so it must not be clipped by
@@ -84,10 +91,33 @@
   border-radius: var(--radius-md, 6px);
   background: var(--surface-raised);
   box-shadow: var(--shadow-float);
+  /* Fallback above; where color-mix() resolves, a hairline along the top rim
+     separates the popup from the surface behind it on dark chrome, where the
+     black drop shadow alone reads flat. */
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-bright) 7%, transparent), var(--shadow-float);
   list-style: none;
   /* A long runtime list scrolls inside the popup rather than off the window. */
   max-height: 260px;
   overflow-y: auto;
+  /* Wheeling past the list's end must not scroll the page underneath it. */
+  overscroll-behavior: contain;
+  transform-origin: top left;
+  animation: dropdown-pop-in 140ms cubic-bezier(.22, 1, .36, 1);
+}
+
+/* Entry tween only. The list leaves the DOM the moment it closes, so an exit
+   animation would need the component to hold the node open; the fast settle
+   keeps dismissal reading as immediate, like the workbench's own popups. */
+@keyframes dropdown-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .dropdown__option {
@@ -101,6 +131,9 @@
   font-size: 12px;
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
 }
 
 .dropdown__option--active {
@@ -110,6 +143,11 @@
 
 .dropdown__option--selected {
   font-weight: 600;
+  color: var(--accent-strong);
+  /* A 2 px accent bar marks the current value even while another row is hovered.
+     The bar is an inset shadow so it follows the row's 3 px corner and never
+     shifts the label; the soft-accent background keeps its measured contrast. */
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .dropdown__option--disabled {
@@ -117,11 +155,12 @@
   cursor: default;
 }
 
-/* The check occupies its slot in every row so labels stay aligned whether or not
-   they carry the mark; only the selected row shows it. */
+/* The check renders only on the selected row and takes the strong accent role,
+   which the scheme table guarantees readable on both the surface and the soft
+   highlight. */
 .dropdown__check {
   flex: 0 0 auto;
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .dropdown__option-label {
@@ -131,8 +170,26 @@
   text-overflow: ellipsis;
 }
 
+/* A long runtime list gets a slimmer rail than the workbench's 14 px editor
+   slider, tinted from the same text roles so every scheme keeps its contrast. */
+.dropdown__list::-webkit-scrollbar {
+  width: 10px;
+}
+
+.dropdown__list::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 5px;
+  background-clip: padding-box;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .dropdown__trigger {
+  .dropdown__trigger,
+  .dropdown__chevron,
+  .dropdown__option {
     transition: none;
+  }
+
+  .dropdown__list {
+    animation: none;
   }
 }

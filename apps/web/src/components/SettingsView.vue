@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import { ArrowLeft, BookOpen, Clock, Code, ExternalLink, Files, Info, Palette, RotateCcw, Search, Server, Settings, X } from '@lucide/vue';
+import { ArrowLeft, BookOpen, Clock, Code, ExternalLink, Files, Info, Palette, RotateCcw, Search, Server, Settings, Smartphone, X } from '@lucide/vue';
 import type { AppearanceColor, AppearanceColors } from '../composables/useAppearance';
 import type { Theme, ThemePreference } from '../composables/useTheme';
 import type { ConnectionState } from '../composables/useRunner';
@@ -14,6 +14,7 @@ import LocaleSwitcher from './LocaleSwitcher.vue';
 import SearchMatch from './SearchMatch.vue';
 import DropdownSelect from './DropdownSelect.vue';
 import type { DropdownOption } from './dropdownOptions';
+import PhonePairingSettings from './PhonePairingSettings.vue';
 const props = defineProps<{
   preference: ThemePreference; theme: Theme; colors: AppearanceColors; colorScheme: ColorScheme;
   locale: Locale; t: Translator; connectionState: ConnectionState; apiEndpoint: string;
@@ -29,7 +30,7 @@ const emit = defineEmits<{
   changeWorkbenchSetting: [key: keyof WorkbenchSettings, value: boolean];
   openApiEndpoint: []; openSetup: []; showHistory: []; showInspector: []; openGithub: [];
 }>();
-type Section = 'general' | 'appearance' | 'editor' | 'files' | 'connection' | 'workbench';
+type Section = 'general' | 'appearance' | 'editor' | 'files' | 'connection' | 'pairing' | 'workbench';
 const search = ref('');
 const searchInput = ref<HTMLInputElement>();
 const searchShortcutAria = computed(() => ariaKeyshortcuts(SETTINGS_SEARCH_SHORTCUTS, props.platform));
@@ -43,6 +44,7 @@ const sections: { id: Section; icon: typeof Settings; keys: MessageKey[] }[] = [
   { id: 'editor', icon: Code, keys: [] },
   { id: 'files', icon: Files, keys: [] },
   { id: 'connection', icon: Server, keys: ['apiEndpoint.title', 'apiEndpoint.label', 'settings.connectionStatus'] },
+  { id: 'pairing', icon: Smartphone, keys: ['settings.pairingTitle', 'settings.pairingDescription', 'settings.pairingLanNote', 'settings.pairingHint', 'settings.pairingReload'] },
   { id: 'workbench', icon: Info, keys: ['header.history.show', 'header.inspector.show'] },
 ];
 const values = computed(() => props.userSettings ?? normalizeUserSettings());
@@ -83,6 +85,7 @@ function existingCount(section: Section): number {
   if (section === 'general') return Number(matches(['locale.label'], props.locale !== 'en', 'workbench.language', section, props.t(`locale.${props.locale === 'en' ? 'english' : 'chinese'}`))) + Number(matches(['setup.guide'], false, '', section)) + Number(matches(['header.github'], false, '', section));
   if (section === 'appearance') return Number(matches(['settings.theme', 'settings.system', 'settings.light', 'settings.dark'], props.preference !== 'system', 'workbench.colorTheme', section, props.t(`settings.${props.preference}`))) + Number(matches(['header.colorScheme'], props.colorScheme !== DEFAULT_COLOR_SCHEME, 'workbench.colorScheme', section, props.t(`colorScheme.${props.colorScheme}`))) + colorKeys.filter((key) => matches([`settings.${key}`], Boolean(props.customized?.[key]), `workbench.colorCustomizations.${key}`, section, props.colors[key])).length;
   if (section === 'connection') return Number(matches(['settings.connectionStatus'], false, '', section, props.t(`connection.${props.connectionState}`))) + Number(matches(['apiEndpoint.title', 'apiEndpoint.label'], Boolean(props.apiEndpoint), 'connection.apiEndpoint', section, props.apiEndpoint || props.t('settings.defaultEndpoint')));
+  if (section === 'pairing') return Number(matches(['settings.pairingTitle', 'settings.pairingDescription', 'settings.pairingLanNote', 'settings.pairingHint', 'settings.pairingReload'], false, '', section));
   if (section === 'workbench') return Number(matches(['header.history.show'], false, '', section)) + Number(matches(['header.inspector.show'], false, '', section));
   return 0;
 }
@@ -237,6 +240,14 @@ onMounted(() => heading.value?.focus());
             <div v-if="matches(['settings.connectionStatus'], false, '', 'connection', t(`connection.${connectionState}`))" class="settings-row"><span>{{ t('settings.connectionStatus') }}</span><span class="settings-connection" :data-state="connectionState"><i aria-hidden="true" />{{ t(`connection.${connectionState}`) }}</span></div>
             <div v-if="matches(['apiEndpoint.title', 'apiEndpoint.label'], Boolean(apiEndpoint), 'connection.apiEndpoint', 'connection', apiEndpoint || t('settings.defaultEndpoint'))" class="settings-row settings-row--endpoint" :class="{ 'settings-row--modified': apiEndpoint }"><div><h2>{{ t('apiEndpoint.title') }}</h2><p>{{ apiEndpoint || t('settings.defaultEndpoint') }}</p></div><button type="button" class="settings-text-button" data-action="open-api-endpoint" @click="emit('openApiEndpoint')">{{ t('settings.configure') }}</button></div>
           </section>
+          <template v-if="section.id === 'pairing'">
+            <!-- The embed mounts only once this section is actually open. A search
+                 hit offers a jump instead, so typing never starts the pairing frame. -->
+            <PhonePairingSettings v-if="!searching" :t="t" />
+            <section v-else class="settings-card">
+              <button class="settings-link-row" type="button" data-action="settings-open-pairing" @click="search = ''; selectSection('pairing')"><Smartphone :size="19" aria-hidden="true" />{{ t('settings.pairingTitle') }}<span aria-hidden="true">→</span></button>
+            </section>
+          </template>
           <div v-for="item in visibleRows(section.id)" :key="item.id" class="settings-row settings-preference" :class="{ 'settings-row--modified': valueOf(item) !== defaultOf(item) }" :data-setting-row="item.id">
             <div class="settings-preference__copy">
               <label :for="`settings-${item.id}`"><SearchMatch :text="t(item.label)" :terms="queryTerms" /></label>
