@@ -155,7 +155,7 @@ public class LiveControlTest {
         waitFor("document.querySelector('.execution-check [data-result=passed]')", "Saved credential did not restore history");
         click(".manage-device");
         click(".saved-device .remove-device:last-child");
-        waitFor("!document.querySelector('.saved-device') && document.querySelector('.form-panel button:enabled')",
+        waitFor("!document.querySelector('.saved-device') && document.querySelector('.form-panel button[type=submit]:enabled')",
             "Device removal never finished");
         assertEquals("\"[]\"", evaluate(app, "localStorage.getItem('sandkasten.devices')"));
         assertEquals("null", evaluate(app, "localStorage.getItem(" + JSONObject.quote(history) + ")"));
@@ -181,7 +181,7 @@ public class LiveControlTest {
 
     private void saveToken() throws Exception {
         fill(".form-panel input[type=password]", token);
-        click(".form-panel button");
+        click(".form-panel button[type=submit]");
         waitFor("document.querySelector('" + CONNECTED + "') && !document.querySelector('.form-panel')",
             "Device was not saved and connected");
     }

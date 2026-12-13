@@ -8,6 +8,7 @@ import type { Project } from './projects';
 import { isTerminal } from './presentation';
 import AppIcon from './components/AppIcon.vue';
 import AppearancePage from './components/AppearancePage.vue';
+import CompanionPanel from './components/CompanionPanel.vue';
 import RunWorkbench from './components/RunWorkbench.vue';
 import ExecutionCheck from './components/ExecutionCheck.vue';
 import RunList from './components/RunList.vue';
@@ -136,7 +137,10 @@ function openJob(host: RemoteHost, job: JobRecord) { outputHost.value = host; ou
         <p class="page-intro">按你的方式使用 Sandkasten</p>
         <div class="list-panel"><button class="list-row" @click="show('devices')"><span class="icon-disc secondary"><AppIcon name="computer" /></span><span class="row-copy"><strong>电脑设备</strong><small>连接与管理电脑</small></span><AppIcon name="chevron" /></button><button class="list-row" @click="show('appearance')"><span class="icon-disc"><AppIcon name="palette" /></span><span class="row-copy"><strong>主题</strong><small>选择你的配色</small></span><AppIcon name="chevron" /></button></div>
         <section class="panel"><h2>工作栏布局</h2><p class="hint">任务页同时显示多个设备和项目</p><div class="filter-chips"><button :aria-pressed="columns === 1" @click="setColumns(1)">单栏</button><button :aria-pressed="columns === 2" @click="setColumns(2)">双栏</button></div></section>
-        <div class="list-panel"><button class="list-row" @click="show('about')"><span class="icon-disc"><AppIcon name="info" /></span><span class="row-copy"><strong>关于 Sandkasten</strong><small>远程代码运行工作台</small></span><AppIcon name="chevron" /></button></div>
+        <div class="list-panel">
+          <button class="list-row" @click="show('about')"><span class="icon-disc"><AppIcon name="info" /></span><span class="row-copy"><strong>关于 Sandkasten</strong><small>远程代码运行工作台</small></span><AppIcon name="chevron" /></button>
+          <CompanionPanel />
+        </div>
       </template>
       <DevicePage v-else-if="screen === 'devices'" v-model:address="address" v-model:token="token" v-model:name="name" :devices="hosts" :busy="connecting" :native="Capacitor.isNativePlatform()" @connect="connect" @forget="forget" @edit="editDevice" />
       <AppearancePage v-else-if="screen === 'appearance'" :theme="theme" :themes="themes" @select="setTheme" />
