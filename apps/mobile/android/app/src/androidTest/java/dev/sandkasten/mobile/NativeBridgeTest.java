@@ -192,7 +192,7 @@ public class NativeBridgeTest {
             awaitBridge(app);
             JSONObject response = call(app, "Capacitor.Plugins.CapacitorHttp.request({method:'GET',url:"
                 + JSONObject.quote("http://127.0.0.1:" + server.getLocalPort() + "/healthz")
-                + ",headers:{Authorization:'Bearer native-qa'},connectTimeout:10000,readTimeout:10000})");
+                + ",headers:{Authorization:'Bearer native-qa'},disableRedirects:true,connectTimeout:10000,readTimeout:10000})");
             assertEquals(200, response.getInt("status"));
             assertEquals("native-qa", response.getJSONObject("data").getString("device"));
             String headers = request.get(15, TimeUnit.SECONDS);
