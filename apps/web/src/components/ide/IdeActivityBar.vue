@@ -61,7 +61,7 @@ const themeLabel = computed(() => t(props.theme === 'light' ? 'header.theme.useD
       :aria-pressed="active === item.id && sidebarVisible"
       @click="emit('select', item.id)"
     >
-      <component :is="item.icon" :size="22" aria-hidden="true" />
+      <component :is="item.icon" :size="24" :stroke-width="1.65" aria-hidden="true" />
       <span
         v-if="badgeFor(item.id)"
         class="ide-activity__badge"

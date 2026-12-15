@@ -14,6 +14,7 @@ const props = defineProps<{
   iconTheme?: IconTheme;
   id?: string;
   panelId?: string;
+  compact?: boolean;
 }>();
 const generatedId = useId();
 const instanceId = computed(() => props.id ?? generatedId);
@@ -79,7 +80,7 @@ function openTabMenu(path: string, event: MouseEvent): void {
     index,
     total: props.files.length,
     dirtyCount: props.files.filter((entry) => entry.dirty).length,
-  });
+  }).filter((entry) => !props.compact || entry.kind !== 'item' || entry.id !== 'reveal');
   menuPath.value = path;
   menuAt.value = { x: event.clientX, y: event.clientY };
   menuOpen.value = true;

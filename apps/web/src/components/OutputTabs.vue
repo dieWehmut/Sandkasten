@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Play } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import { decodeOutput, type JobResponse } from '../services/sandkastenApi';
 import type { OutputTab } from '../composables/useRunner';
@@ -10,8 +11,8 @@ import TerminalPanel from './ide/TerminalPanel.vue';
 import WebPreview from './WebPreview.vue';
 import { webPreviewDocument } from '../editor/preview';
 
-const props = withDefaults(defineProps<{ result?: JobResponse; error?: string; modelValue?: OutputTab; terminal?: TerminalController; language?: string; source?: string }>(), { modelValue: 'output' });
-const emit = defineEmits<{ 'update:modelValue': [value: OutputTab] }>();
+const props = withDefaults(defineProps<{ canRun?: boolean; result?: JobResponse; error?: string; modelValue?: OutputTab; terminal?: TerminalController; language?: string; source?: string }>(), { modelValue: 'output' });
+const emit = defineEmits<{ run: []; 'update:modelValue': [value: OutputTab] }>();
 const t = useTranslation();
 type PanelTab = OutputTab | 'terminal' | 'preview';
 const preview = computed(() => webPreviewDocument(props.language ?? '', props.source, props.result));
@@ -125,6 +126,12 @@ async function move(event: KeyboardEvent, index: number) {
     >
       <TerminalPanel v-if="terminal && active === 'terminal'" :controller="terminal" />
       <WebPreview v-else-if="active === 'preview' && preview" :document="preview" />
+      <button v-else-if="active === 'output' && canRun && !result && !error"
+        type="button" class="output-tabs__run" data-action="run-current-file" @click="emit('run')">
+        <Play :size="14" aria-hidden="true" />
+        {{ t('palette.run') }}
+        <kbd>F5</kbd>
+      </button>
       <OutputViewer v-else :result="result" :error="error" :tab="selected === 'preview' ? modelValue : selected" />
     </div>
   </section>

@@ -256,7 +256,7 @@
 .command-palette__error { color: var(--danger); }
 
 @media (max-width: 1199px) {
-  .app-header:not(.app-header--integrated) {
+  .workbench-app:not(.workbench-app--integrated) {
     --header-height: 42px;
   }
 
@@ -503,23 +503,106 @@
 
 .source-workbench {
   display: grid;
-  grid-template-rows: auto minmax(18rem, 1fr) auto minmax(12rem, .74fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto minmax(96px, 32%);
   min-width: 0;
   min-height: 0;
   overflow: hidden;
   background: var(--canvas);
 }
 
+.source-workbench:not(:has(.output-region)) {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.workbench-app:has(.source-workbench) {
+  height: 100dvh;
+}
+
+.workbench-shell:has(.source-workbench) {
+  grid-template-rows: minmax(0, 1fr);
+  min-height: calc(100dvh - var(--header-height) - env(safe-area-inset-top));
+  flex: 1 1 0;
+}
+
+/* The offline notice has variable height. Let flexbox reserve its space. */
+.runtime-mode-notice ~ .workbench-shell:has(.source-workbench) {
+  min-height: 0;
+}
+
+.compact-tabs {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  background: var(--tab-inactive-background);
+  border-bottom: 1px solid var(--border);
+}
+
+.compact-tabs > button {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 34px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+}
+
+.compact-tabs .ide-tab {
+  min-height: 34px;
+}
+
+.compact-tabs .ide-tab__close {
+  opacity: 1;
+  height: 28px;
+  width: 28px;
+  flex-basis: 28px;
+}
+
+.compact-status {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-right: 12px;
+  color: var(--text-muted);
+  background: var(--chrome);
+  font-size: var(--font-control);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.compact-status > span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.compact-status .job-timeline {
+  background: transparent;
+}
+
 .workbench-toolbar {
   display: flex;
   min-width: 0;
-  min-height: 58px;
-  align-items: end;
+  min-height: 0;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 9px 14px;
+  gap: 8px;
+  padding: 4px 10px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
+}
+
+.workbench-toolbar .runtime-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(420px, 60%);
+}
+
+.workbench-toolbar .runtime-select .dropdown {
+  flex: 1;
+  min-width: 0;
 }
 
 .runtime-select {
@@ -574,6 +657,11 @@
   background: var(--accent-fill);
 }
 
+.workbench-toolbar .run-controls .run-source-action:hover:not(:disabled) {
+  color: var(--on-accent);
+  background: color-mix(in srgb, var(--accent-fill) 90%, var(--on-accent));
+}
+
 .run-controls [data-action="stop-polling"] {
   border-color: var(--danger);
   color: var(--danger);
@@ -587,8 +675,21 @@
 }
 
 .editor-region {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   min-height: 0;
-  padding: 12px 14px;
+  padding: 0;
+}
+
+.compact-start-file {
+  place-self: center;
+  padding: 6px 10px;
+  color: var(--accent);
+}
+
+.ide-body .job-timeline--idle {
+  display: none;
 }
 
 .job-timeline {
@@ -616,8 +717,9 @@
 .output-region {
   min-height: 0;
   overflow: auto;
-  padding: 10px 14px 14px;
+  padding: 0;
   background: var(--surface);
+  overscroll-behavior: contain;
 }
 
 .inspector-section {
@@ -691,10 +793,10 @@
   }
 }
 
-@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
-  .workbench-shell,
+@media (max-height: 430px) {
   .source-workbench {
-    min-height: calc(100dvh - var(--header-height) - env(safe-area-inset-top));
+    grid-template-rows: auto auto minmax(120px, 1fr) auto minmax(110px, 32%);
+    overflow-y: auto;
   }
 }
 
@@ -727,21 +829,8 @@
     min-height: 36px;
   }
 
-  .workbench-shell {
-    flex: 1 0 auto;
-    overflow: visible;
-  }
-
-  .source-workbench {
-    grid-template-rows: auto clamp(18rem, 52vh, 30rem) auto minmax(15rem, auto);
-    overflow: visible;
-  }
-
-  .workbench-toolbar {
-    min-height: 0;
-    align-items: stretch;
-    gap: 8px;
-    padding: 8px 10px;
+  .workbench-toolbar .runtime-select__label {
+    display: none;
   }
 
   .runtime-select {
@@ -759,13 +848,12 @@
     padding-inline: 9px;
   }
 
-  .run-controls button span {
-    display: none;
+  .workbench-toolbar .run-source-action span {
+    display: inline;
   }
 
-  .editor-region,
-  .output-region {
-    padding-inline: 10px;
+  .run-controls button span {
+    display: none;
   }
 
   .job-timeline {
@@ -774,7 +862,4 @@
     padding-inline: 10px;
   }
 
-  .output-region {
-    overflow: visible;
-  }
 }

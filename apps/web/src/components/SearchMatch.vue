@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-const props = defineProps<{ text: string; terms: readonly string[] }>();
+const props = defineProps<{ text: string; terms: readonly string[]; caseSensitive?: boolean }>();
 
 interface TextPart {
   text: string;
@@ -19,7 +19,7 @@ const parts = computed<TextPart[]>(() => {
   if (!terms.length) return [{ text: props.text, matched: false }];
 
   return props.text
-    .split(new RegExp(`(${terms.join('|')})`, 'gi'))
+    .split(new RegExp(`(${terms.join('|')})`, props.caseSensitive ? 'g' : 'gi'))
     .map((text, index) => ({ text, matched: index % 2 === 1 }))
     .filter((part) => part.text.length > 0);
 });

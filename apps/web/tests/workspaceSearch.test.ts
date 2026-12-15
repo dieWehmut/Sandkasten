@@ -121,7 +121,7 @@ describe('workspace search view', () => {
     expect(wrapper.text()).toContain('3');
 
     await wrapper.get('[data-match-path="pkg/util.py"] [data-line="9"]').trigger('click');
-    expect(wrapper.emitted('select')).toEqual([['pkg/util.py']]);
+    expect(wrapper.emitted('select')).toEqual([['pkg/util.py', 9]]);
 
     // The case control is a pressed-state button, so it reports the next value
     // rather than carrying its own checked state.

@@ -154,7 +154,7 @@ describe('output inspection', () => {
     expect(copyButton.find('.lucide-check').exists()).toBe(true);
 
     await wrapper.setProps({ result: { jobId: 'job-2', status: 'JOB_STATUS_SUCCEEDED' } });
-    expect(copyButton.find('.lucide-check').exists()).toBe(false);
+    expect(wrapper.find('button[aria-label="Copy Output"]').exists()).toBe(false);
     expect(wrapper.find('[role="tabpanel"]').text()).toContain('No output');
   });
 

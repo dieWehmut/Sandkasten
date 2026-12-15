@@ -127,7 +127,8 @@ const settingsView = ref<{ clearSearch: () => boolean; focusSearch: () => void }
 let settingsTrigger: HTMLElement | null = null;
 
 provide(TRANSLATOR_KEY, locale.t);
-provide(EDITOR_MENU, shallowRef<EditorMenuController>());
+const editorMenu = shallowRef<EditorMenuController>();
+provide(EDITOR_MENU, editorMenu);
 const modalSurfaces = provideModalSurfaceRegistry();
 
 const PHASE_KEYS: Readonly<Record<ExecutionPhase, MessageKey>> = {
@@ -215,7 +216,7 @@ const canRun = computed(() => {
   if (executionPhase.value === 'booting' || executionPhase.value === 'unavailable') return false;
   if (backend.value === 'local') return localReady.value;
   if (backend.value === 'isolated') return isolatedReady.value;
-  return runner.connectionState.value === 'connected' && Boolean(language.value);
+  return runner.connectionState.value === 'connected' && Boolean(selectedRuntime.value);
 });
 const canResume = computed(() => backend.value === 'api' && runner.canResumePolling.value);
 const statusText = computed(() => {
@@ -570,11 +571,7 @@ function discardAndClose(): void {
   if (next) pendingClose.value = next;
 }
 
-// The new-file form lives inside the explorer, and the explorer only exists in
-// the desktop shell: on the compact layouts nothing would ever render it, so the
-// shortcut (and the header button) silently did nothing. There the file is
-// created straight away instead, which is the only way to get a second file on a
-// layout that has no tree and no tab strip.
+// Compact layouts have tabs but no explorer, so create a named scratch file directly.
 let creatingCompactFile = false;
 async function requestNewFile(): Promise<void> {
   if (!ideMode.value) {
@@ -595,7 +592,7 @@ async function requestNewFile(): Promise<void> {
 
 // Untitled names count up so a second new file does not overwrite the first.
 function nextUntitledPath(): string {
-  const taken = new Set(workspace.openPaths());
+  const taken = new Set(workspacePaths.value);
   let index = 1;
   while (taken.has(`untitled-${index}.py`)) index += 1;
   return `untitled-${index}.py`;
@@ -623,11 +620,14 @@ function runSearch(query: string): void {
   void search.run(query);
 }
 
-function selectSearchResult(path: string): void {
-  void workspace.openFile(path);
+async function selectSearchResult(path: string, line: number): Promise<void> {
+  await workspace.openFile(path);
+  settingsOpen.value = false;
   // The compact sheet covers the workbench, so a chosen match has to get out of
   // the way for the file it just opened. The desktop sidebar stays as it is.
   if (!ideMode.value) compactSearchOpen.value = false;
+  await nextTick();
+  if (workspace.activePath.value === path) editorMenu.value?.reveal(line, search.query.value.trim(), search.caseSensitive.value);
 }
 
 // The Remote Explorer never browses the remote machine itself: a chosen host or
@@ -1171,7 +1171,7 @@ onBeforeUnmount(() => {
       @toggle-theme="theme.toggleTheme"
       @open-palette="openPalette()"
       @select-file="selectFile"
-      @close-file="closeFile"
+      @close-file="closeFiles([$event])"
       @close-files="closeFiles"
       @copy-file-path="copyFilePath"
       @reveal-file="revealInExplorer"

@@ -96,6 +96,7 @@
      black drop shadow alone reads flat. */
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-bright) 7%, transparent), var(--shadow-float);
   list-style: none;
+  text-transform: none;
   /* A long runtime list scrolls inside the popup rather than off the window. */
   max-width: calc(100vw - 24px);
   max-height: min(320px, 54dvh);

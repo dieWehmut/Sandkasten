@@ -184,7 +184,8 @@ describe('workbench style boundaries', () => {
     expect(tokens).toContain('--vscode-pane-header: 22px');
     expect(ide).toContain('height: var(--vscode-tab-height);');
     expect(ide).toContain('min-height: var(--vscode-pane-header);');
-    expect(ide).toContain('box-shadow: inset 0 1px 0 var(--border);');
+    expect(ide).toContain('box-shadow: inset 0 var(--vscode-tab-marker) 0 var(--accent-fill);');
+    expect(ide).toContain('box-shadow: inset var(--vscode-activity-marker) 0 0 var(--accent-fill);');
     // The collapsed twisty turns a quarter turn, the way VS Code's twisty does.
     expect(ide).toMatch(/\.ide-pane-header__twisty--collapsed \{\s*transform: rotate\(-90deg\);/);
     // The reference marks the pane title's case on a separate rule from the header

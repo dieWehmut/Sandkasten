@@ -4,6 +4,7 @@ import { Check, ChevronDown, ChevronRight, FilePlus, FolderPlus, ListCollapse, R
 import type { WorkspaceRoot, WorkspaceTreeNode } from '../../services/desktopBridge';
 import type { Runtime } from '../../services/sandkastenApi';
 import type { IconTheme } from '../../editor/fileIcon';
+import { languageForPath } from '../../editor/language';
 import { ancestorPaths } from '../../editor/breadcrumbs';
 import { useTranslation } from '../../i18n/useTranslation';
 import FileIcon from '../FileIcon.vue';
@@ -258,7 +259,7 @@ function submitNewFile(): void {
     .join('/');
   const leaf = typed.includes('/') ? typed.slice(typed.lastIndexOf('/') + 1) : typed;
   if (!leaf) return;
-  emit('create', { name: leaf, language: draftLanguage.value, folder });
+  emit('create', { name: leaf, language: languageForPath(leaf) || draftLanguage.value, folder });
   closeCreateRow();
   draftName.value = '';
 }

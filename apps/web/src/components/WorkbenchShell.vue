@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import type { DeepReadonly } from 'vue';
-import { FilePlus, FolderPlus, ListCollapse, PanelLeftClose, RefreshCw, Trash2 } from '@lucide/vue';
+import { ChevronDown, ChevronRight, FilePlus, FolderPlus, ListCollapse, PanelLeftClose, RefreshCw, Trash2 } from '@lucide/vue';
 import type { OutputTab } from '../composables/useRunner';
 import type { ConnectionState } from '../composables/useRunner';
 import type { ExecutionBackend, ExecutionPhase } from '../composables/execution';
@@ -209,7 +209,7 @@ const emit = defineEmits<{
   toggleTerminal: [];
   selectFile: [path: string];
   revealFile: [path: string];
-  selectSearchResult: [path: string];
+  selectSearchResult: [path: string, line: number];
   'update:searchQuery': [value: string];
   'update:searchCaseSensitive': [value: boolean];
   clearSearch: [];
@@ -244,6 +244,10 @@ const editorPanelId = `${editorTabsId}-panel`;
 // new request token and the explorer folds every open directory when it changes.
 const isIde = computed(() => props.layoutMode === 'desktop');
 const dirtyPaths = computed(() => props.files.filter((file) => file.dirty).map((file) => file.path));
+const treeExpanded = ref(true);
+watch(() => [props.creatingFile, props.creatingFolder, props.revealRequest?.token], () => {
+  treeExpanded.value = true;
+});
 const sidebarTitle = computed(() => {
   if (props.activity === 'search') return t('ide.activity.search');
   if (props.activity === 'runs') return t('history.title');
@@ -347,9 +351,24 @@ onBeforeUnmount(() => {
       />
       <aside v-if="sidebarVisible" class="ide-sidebar" :aria-label="t('ide.sidebar.label')">
         <header class="ide-sidebar__header">
-          <span class="ide-sidebar__title" :title="workspaceRoot?.path ?? sidebarTitle">{{ sidebarTitle }}</span>
+          <span v-if="activity === 'explorer'" class="ide-sidebar__caption">{{ t('ide.activity.explorer') }}</span>
+          <span v-else class="ide-sidebar__title">{{ sidebarTitle }}</span>
           <span class="ide-sidebar__actions">
-            <template v-if="activity === 'explorer'">
+            <button type="button" class="ide-sidebar__collapse" data-action="ide-collapse-sidebar"
+              :aria-label="t('ide.sidebar.collapse')" :title="t('ide.sidebar.collapse')" @click="emit('toggleSidebar')">
+              <PanelLeftClose :size="15" aria-hidden="true" />
+            </button>
+          </span>
+        </header>
+        <template v-if="activity === 'explorer'">
+          <div class="ide-workspace-root">
+            <button type="button" class="ide-workspace-root__toggle" data-action="toggle-workspace"
+              :aria-expanded="treeExpanded" :title="workspaceRoot?.path || sidebarTitle" @click="treeExpanded = !treeExpanded">
+              <ChevronDown v-if="treeExpanded" :size="14" aria-hidden="true" />
+              <ChevronRight v-else :size="14" aria-hidden="true" />
+              <span class="ide-sidebar__title">{{ sidebarTitle }}</span>
+            </button>
+            <span class="ide-sidebar__actions">
               <button type="button" data-action="ide-new-file" :aria-label="t('ide.explorer.newFile')" :title="t('ide.explorer.newFile')" @click="emit('update:creatingFile', true)">
                 <FilePlus :size="15" aria-hidden="true" />
               </button>
@@ -359,7 +378,7 @@ onBeforeUnmount(() => {
               <button type="button" data-action="ide-refresh-tree" :aria-label="t('ide.explorer.refresh')" :title="t('ide.explorer.refresh')" :disabled="workspaceBusy" @click="emit('refreshTree')">
                 <RefreshCw :size="15" aria-hidden="true" />
               </button>
-<button
+              <button
                 type="button"
                 class="ide-sidebar__collapse-folders"
                 data-action="ide-collapse-folders"
@@ -369,21 +388,10 @@ onBeforeUnmount(() => {
               >
                 <ListCollapse :size="15" aria-hidden="true" />
               </button>
-            </template>
-            <button
-              type="button"
-              class="ide-sidebar__collapse"
-              data-action="ide-collapse-sidebar"
-              :aria-label="t('ide.sidebar.collapse')"
-              :title="t('ide.sidebar.collapse')"
-              @click="emit('toggleSidebar')"
-            >
-              <PanelLeftClose :size="15" aria-hidden="true" />
-            </button>
-          </span>
-        </header>
-        <template v-if="activity === 'explorer'">
+            </span>
+          </div>
           <WorkspaceExplorer
+            v-show="treeExpanded"
             :tree="tree"
             :root="workspaceRoot"
             :kind="workspaceKind"
@@ -442,7 +450,7 @@ onBeforeUnmount(() => {
           @update:query="emit('update:searchQuery', $event)"
           @update:case-sensitive="emit('update:searchCaseSensitive', $event)"
           @search="emit('searchFiles', $event)"
-          @select="emit('selectSearchResult', $event)"
+          @select="(path, line) => emit('selectSearchResult', path, line)"
           @clear="emit('clearSearch')"
         />
         <RemoteExplorer
@@ -497,47 +505,48 @@ onBeforeUnmount(() => {
         <!-- The tab strip, breadcrumbs and run toolbar all describe the file in the
              editor. While the settings page occupies the editor group they would
              name a file that is not on screen, so they step aside. -->
-        <EditorTabs
-          v-if="files.length && !settingsOpen && zenShowTabs"
-          :id="editorTabsId"
-          :panel-id="editorPanelId"
-          :files="singleVisibleFile"
-          :active-path="activePath"
-          :icon-theme="iconTheme"
-          @select="emit('selectFile', $event)"
-          @close="emit('closeFile', $event)"
-          @close-many="emit('closeFiles', $event)"
-          @copy-path="emit('copyFilePath', $event)"
-          @reveal="emit('revealFile', $event)"
-          @move="emit('moveFile', $event)"
-        />
+        <div v-if="files.length && !settingsOpen" class="ide-editor-heading">
+          <EditorTabs
+            v-if="zenShowTabs"
+            :id="editorTabsId"
+            :panel-id="editorPanelId"
+            :files="singleVisibleFile"
+            :active-path="activePath"
+            :icon-theme="iconTheme"
+            @select="emit('selectFile', $event)"
+            @close="emit('closeFile', $event)"
+            @close-many="emit('closeFiles', $event)"
+            @copy-path="emit('copyFilePath', $event)"
+            @reveal="emit('revealFile', $event)"
+            @move="emit('moveFile', $event)"
+          />
+          <IdeEditorToolbar
+            :runtimes="runtimes"
+            :language="language"
+            :backend="backend"
+            :desktop="workspaceKind === 'desktop'"
+            :local-available="localAvailable"
+            :isolated-available="isolatedAvailable"
+            :phase="phase"
+            :can-run="canRun"
+            :can-resume="canResume"
+            :dirty="dirtyPaths.includes(activePath)"
+            @update:language="emit('update:language', $event)"
+            @update:backend="emit('update:backend', $event)"
+            @save="emit('saveFile')"
+            @run="emit('run')"
+            @stop="emit('stop')"
+            @resume="emit('resume')"
+          />
+        </div>
         <IdeBreadcrumbs
           v-if="files.length && !settingsOpen"
           :file-path="activePath"
-          :root-path="workspaceRoot?.path"
+          :root-path="workspaceRoot?.path || (workspaceKind === 'memory' ? t('ide.explorer.scratch') : '')"
           :tree="tree"
           :icon-theme="iconTheme"
           @reveal="emit('revealFile', $event)"
           @select="emit('selectFile', $event)"
-        />
-        <IdeEditorToolbar
-          v-if="files.length && !settingsOpen"
-          :runtimes="runtimes"
-          :language="language"
-          :backend="backend"
-          :desktop="workspaceKind === 'desktop'"
-          :local-available="localAvailable"
-          :isolated-available="isolatedAvailable"
-          :phase="phase"
-          :can-run="canRun"
-          :can-resume="canResume"
-          :dirty="dirtyPaths.includes(activePath)"
-          @update:language="emit('update:language', $event)"
-          @update:backend="emit('update:backend', $event)"
-          @save="emit('saveFile')"
-          @run="emit('run')"
-          @stop="emit('stop')"
-          @resume="emit('resume')"
         />
         <div class="ide-body">
           <section ref="editorPane" class="ide-editor" :class="{ 'ide-editor--welcome': !files.length, 'ide-editor--settings': settingsOpen }" :aria-label="t('workbench.editor')">
@@ -557,32 +566,35 @@ onBeforeUnmount(() => {
               } : {}"
               class="ide-editor__content"
             >
-            <SourceEditor
-              v-if="files.length"
-              :model-value="source"
-              :language="language"
-              :label="t('workbench.programSource')"
-              :options="effectiveEditorSettings"
-              minimap
-              @update:model-value="emit('update:source', $event)"
-              @update:cursor="emit('update:cursor', $event)"
-            />
-            <EditorWelcome
-              v-else
-              :desktop="workspaceKind === 'desktop'"
-              :platform="platform"
-              :recent="recentFiles"
-              @new-file="emit('update:creatingFile', true)"
-              @open-folder="emit('openFolder')"
-              @open-setup="emit('openSetup')"
-              @open-settings="emit('openSettings')"
-              @open-palette="emit('openPalette')"
-              @select-file="emit('selectFile', $event)"
-            />
+              <SourceEditor
+                v-if="files.length"
+                :key="workspaceRoot?.path"
+                :document-id="activePath"
+                :open-paths="files.map(file => file.path)"
+                :model-value="source"
+                :language="language"
+                :label="t('workbench.programSource')"
+                :options="effectiveEditorSettings"
+                minimap
+                @update:model-value="emit('update:source', $event)"
+                @update:cursor="emit('update:cursor', $event)"
+              />
+              <EditorWelcome
+                v-else
+                :desktop="workspaceKind === 'desktop'"
+                :platform="platform"
+                :recent="recentFiles"
+                @new-file="emit('update:creatingFile', true)"
+                @open-folder="emit('openFolder')"
+                @open-setup="emit('openSetup')"
+                @open-settings="emit('openSettings')"
+                @open-palette="emit('openPalette')"
+                @select-file="emit('selectFile', $event)"
+              />
             </div>
             <slot v-if="settingsOpen" name="editor" />
           </section>
-          <JobTimeline :phase="phase" :current-job="currentJob" :error="error" :polling-stopped="pollingStopped" />
+          <JobTimeline :class="{ 'job-timeline--idle': phase === 'ready' && !error }" :phase="phase" :current-job="currentJob" :error="error" :polling-stopped="pollingStopped" />
           <!-- The panel's splitter is a sibling of the panel rather than a child,
                because the panel is its own scrollport and an absolutely
                positioned handle inside it would scroll away with the output.
@@ -605,6 +617,8 @@ onBeforeUnmount(() => {
                 :source="source"
                 :language="language"
                 :terminal="terminal"
+                :can-run="canRun && !settingsOpen"
+                @run="emit('run')"
                 :result="result"
                 :error="error"
                 :model-value="activeOutputTab"
@@ -657,6 +671,18 @@ onBeforeUnmount(() => {
       <RunHistory v-if="layoutMode === 'desktop' && historyOpen" :items="history" :selected-job-id="result?.jobId" @select="emit('selectHistory', $event)" />
       <SourceWorkbench
         v-show="!settingsOpen"
+        :active-path="activePath"
+        :files="files"
+        :icon-theme="iconTheme"
+        :cursor="cursor"
+        @update:cursor="emit('update:cursor', $event)"
+        @select-file="emit('selectFile', $event)"
+        @close-file="emit('closeFile', $event)"
+        @close-files="emit('closeFiles', $event)"
+        @save-file="emit('saveFile')"
+        @move-file="emit('moveFile', $event)"
+        @copy-file-path="emit('copyFilePath', $event)"
+        @new-file="emit('update:creatingFile', true)"
         :editor-settings="editorSettings"
         :terminal="terminal"
         :panel-visible="panelVisible"
@@ -715,7 +741,7 @@ onBeforeUnmount(() => {
           @update:query="emit('update:searchQuery', $event)"
           @update:case-sensitive="emit('update:searchCaseSensitive', $event)"
           @search="emit('searchFiles', $event)"
-          @select="emit('selectSearchResult', $event)"
+          @select="(path, line) => emit('selectSearchResult', path, line)"
           @clear="emit('clearSearch')"
         />
       </EdgeSheet>

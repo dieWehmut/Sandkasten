@@ -6,6 +6,7 @@ import type { WorkspaceSearchState } from '../../composables/useWorkspaceSearch'
 import type { IconTheme } from '../../editor/fileIcon';
 import { useTranslation } from '../../i18n/useTranslation';
 import FileIcon from '../FileIcon.vue';
+import SearchMatch from '../SearchMatch.vue';
 
 // The view renders whatever the controller found. It never issues a search of
 // its own, so the shell keeps one authoritative result set.
@@ -31,7 +32,7 @@ const emit = defineEmits<{
   'update:query': [value: string];
   'update:caseSensitive': [value: boolean];
   search: [query: string];
-  select: [path: string];
+  select: [path: string, line: number];
   clear: [];
 }>();
 
@@ -99,11 +100,7 @@ function emptyLabel(): string {
         >
           <X :size="13" aria-hidden="true" />
         </button>
-      </div>
-      <div class="ide-search__toggles">
-        <!-- The reference toggles these as icon buttons that stay pressed, the
-             same pattern the editor's find widget uses; a checkbox with a
-             printed label is a second control language for the same idea. -->
+
         <button
           type="button"
           class="ide-search__toggle"
@@ -150,13 +147,15 @@ function emptyLabel(): string {
           <span class="ide-search__file-head">
             <FileIcon :path="file.path" :name="file.name" :theme="iconTheme" :size="14" />
             <span class="ide-search__file-name">{{ file.name }}</span>
-            <span class="ide-search__file-path">{{ file.path }}</span>
+            <span v-if="file.name !== file.path" class="ide-search__file-path">{{ file.path }}</span>
           </span>
           <ul class="ide-search__lines">
             <li v-for="match in file.matches" :key="`${file.path}:${match.line}`">
-              <button type="button" class="ide-search__line" :data-line="match.line" @click="emit('select', file.path)">
+              <button type="button" class="ide-search__line" :data-line="match.line" @click="emit('select', file.path, match.line)">
                 <span class="ide-search__line-number">{{ match.line }}</span>
-                <span class="ide-search__line-text">{{ match.text }}</span>
+                <span class="ide-search__line-text" :title="match.text">
+                  <SearchMatch :text="match.text" :terms="[query.trim()]" :case-sensitive="caseSensitive" />
+                </span>
               </button>
             </li>
           </ul>

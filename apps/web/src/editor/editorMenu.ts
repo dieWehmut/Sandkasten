@@ -31,6 +31,7 @@ import type { Translator } from '../i18n/locale';
 export interface EditorMenuController {
   entries(): ContextMenuEntry[];
   execute(id: string): void;
+  reveal(lineNumber: number, query: string, caseSensitive: boolean): void;
 }
 export const EDITOR_MENU: InjectionKey<ShallowRef<EditorMenuController | undefined>> = Symbol('editor-menu');
 

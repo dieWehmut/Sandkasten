@@ -923,21 +923,29 @@ describe('desktop workbench', () => {
   test('keeps the sidebar collapse control at the top-right of the sidebar header', async () => {
     const bridge = stubBridge();
     installBridge(bridge);
-    const wrapper = mount(App);
+    const wrapper = mount(App, { attachTo: document.body });
     await flushPromises();
 
     const header = wrapper.get('.ide-sidebar__header');
-    expect(header.get('.ide-sidebar__title').text()).toBe('ws');
-    const controls = header.findAll('button').map((button) => button.attributes('data-action'));
-    expect(controls.at(-1)).toBe('ide-collapse-sidebar');
-// The reference resource-manager header plus the sidebar collapse control:
-    // new file, new folder, refresh, collapse folders, then collapse sidebar.
+    expect(header.get('.ide-sidebar__caption').text()).toBe('Explorer');
+    const root = wrapper.get('.ide-workspace-root');
+    expect(root.get('.ide-sidebar__title').text()).toBe('ws');
+    const toggle = root.get('[data-action="toggle-workspace"]');
+    await toggle.trigger('click');
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    expect(wrapper.get('[data-testid="workspace-explorer"]').isVisible()).toBe(false);
+    // A new file must reveal its input even when the workspace was folded.
+    await root.get('[data-action="ide-new-file"]').trigger('click');
+    await flushPromises();
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+    expect(wrapper.get('[data-testid="ide-new-file-form"]').isVisible()).toBe(true);
+    await wrapper.get('[data-action="ide-cancel-create"]').trigger('click');
+    const controls = root.findAll('.ide-sidebar__actions button').map((button) => button.attributes('data-action'));
     expect(controls).toEqual([
       'ide-new-file',
       'ide-new-folder',
       'ide-refresh-tree',
       'ide-collapse-folders',
-      'ide-collapse-sidebar',
     ]);
     expect(header.get('[data-action="ide-collapse-sidebar"]').attributes('aria-label')).toContain('Collapse sidebar');
 
@@ -1261,7 +1269,12 @@ describe('desktop workbench', () => {
     await input.setValue('HELLO');
     await wrapper.get('[data-testid="workspace-search-form"]').trigger('submit');
     await flushPromises();
-    expect(wrapper.get('[data-match-path="main.py"]').text()).toContain('Hello');
+    const result = wrapper.get('[data-match-path="main.py"] [data-line="2"]');
+    expect(result.get('mark').text()).toBe('Hello');
+    await result.trigger('click');
+    await flushPromises();
+    const state = editorViewOf(wrapper).state;
+    expect(state.sliceDoc(state.selection.main.from, state.selection.main.to)).toBe('Hello');
     await wrapper.get('[data-testid="workspace-search-case"]').trigger('click');
     await wrapper.get('[data-testid="workspace-search-form"]').trigger('submit');
     await flushPromises();

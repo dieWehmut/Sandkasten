@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import {
   BookOpen,
+  CircleCheck,
   CircleX,
   Cpu,
   FolderOpen,
@@ -240,6 +241,7 @@ const duration = computed(() => (typeof props.durationMs === 'number' ? `${(prop
         @click="emit('showPanel')"
       >
         <LoaderCircle v-if="busy" :size="12" class="ide-status__spinner" aria-hidden="true" />
+        <CircleCheck v-else-if="phase === 'ready' || phaseState === 'success'" :size="13" aria-hidden="true" />
         <span data-testid="ide-status-phase">{{ statusText }}</span>
       </button>
       <span v-if="duration" class="ide-status__item ide-status__item--secondary" :title="t('ide.status.duration')">{{ duration }}</span>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { CirclePlay, CircleStop, RotateCcw } from '@lucide/vue';
+import { CircleStop, Play, RotateCcw } from '@lucide/vue';
 import type { ExecutionPhase } from '../composables/execution';
 import { isExecutionRunnable } from '../composables/execution';
 import { useTranslation } from '../i18n/useTranslation';
@@ -37,10 +37,12 @@ const stopLabel = computed(() => t(props.phase === 'running' ? 'controls.stopRun
         data-action="run-source"
         class="run-source-action"
         :aria-label="resumable ? t('controls.runNewSource') : t('controls.runSource')"
+        :title="`${t('controls.runSource')} (F5)`"
+        aria-keyshortcuts="F5"
         :disabled="!canRun || !runnable"
         @click="emit('run')"
       >
-        <CirclePlay :size="17" aria-hidden="true" />
+        <Play :size="15" aria-hidden="true" />
         <span>{{ props.phase === 'submitting' ? t('controls.submitting') : resumable ? t('controls.runNew') : t('controls.run') }}</span>
       </button>
     </template>

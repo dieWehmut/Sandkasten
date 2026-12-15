@@ -34,12 +34,13 @@
 
 .source-editor .cm-scroller {
   overflow: auto;
+  overscroll-behavior: contain;
   font-family: var(--font-mono);
 }
 
 .source-editor .cm-content {
   min-width: max-content;
-  padding: 12px 0 28px;
+  padding: 6px 0 28px;
   caret-color: var(--accent-strong);
   /* CodeMirror's base theme pins the line box at 1.4; the VS Code line box is
      1.5, and the measured default is that ratio at a 14 px font size. */
@@ -310,6 +311,19 @@
   color: var(--text);
 }
 
+.source-editor .cm-focused .cm-activeLineGutter {
+  color: var(--text-bright);
+}
+
+.source-editor .cm-focused .cm-foldMarker--closed {
+  color: var(--accent);
+}
+
+.source-editor .cm-selectionMatch:not(.cm-selectionMatch-main) {
+  outline: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  outline-offset: -1px;
+}
+
 /* Bracket matching and occurrence highlighting follow the reference roles:
    `.bracket-match { background-color: editorBracketMatch-background; border: 1px
    solid editorBracketMatch-border }` and `.focused .selectionHighlight
@@ -344,7 +358,8 @@
 
 .source-editor .cm-cursor,
 .source-editor .cm-dropCursor {
-  border-left-color: var(--accent-strong);
+  border-left-color: var(--text-bright);
+  border-left-width: 2px;
 }
 
 .source-editor .cm-panels,
@@ -595,7 +610,29 @@
   background: var(--warning-soft);
 }
 
+.editor-region .source-editor,
+.editor-region .source-editor__surface,
+.editor-region .source-editor .cm-editor {
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+
 @media (max-width: 767px) {
+  .editor-region .cm-lineNumbers .cm-gutterElement,
+  .editor-region .cm-stickyLine__number {
+    min-width: calc(3ch + 10px);
+    padding-inline: 2px 5px;
+  }
+
+  .editor-region .cm-line {
+    padding-inline: 3px 10px;
+  }
+
+  .editor-region .cm-content {
+    padding-top: 8px;
+  }
+
   .source-editor,
   .source-editor__surface,
   .source-editor .cm-editor {

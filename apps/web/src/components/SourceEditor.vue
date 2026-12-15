@@ -26,6 +26,8 @@ import { normalizeUserSettings, type EditorSettings } from '../state/editorSetti
 
 const props = withDefaults(defineProps<{
   modelValue: string;
+  documentId?: string;
+  openPaths?: readonly string[];
   language?: string;
   disabled?: boolean;
   label?: string;
@@ -47,7 +49,7 @@ const editorOptions = computed(() => ({
   minimap: props.options?.minimap ?? props.minimap,
 }));
 const editorHost = ref<HTMLElement>();
-// A CodeMirror view must stay raw: a reactive proxy would make the state the// commands read differ from the state the view dispatches against.
+// CodeMirror commands must see the same unproxied state as the view.
 const editorView = shallowRef<EditorView>();
 let editorResizeObserver: ResizeObserver | undefined;
 const languageCompartment = new Compartment();
@@ -133,11 +135,13 @@ async function runEditorMenuAction(id: string): Promise<void> {
   try {
     if (id === 'cut' && selected) {
       await navigator.clipboard.writeText(selected);
+      if (view.state !== target.state) return;
       view.dispatch({ changes: { from: selection.from, to: selection.to, insert: '' } });
     } else if (id === 'copy' && selected) {
       await navigator.clipboard.writeText(selected);
     } else if (id === 'paste') {
       const clip = await navigator.clipboard.readText();
+      if (view.state !== target.state) return;
       if (clip) view.dispatch(view.state.replaceSelection(clip));
     }
   } catch {
@@ -323,9 +327,40 @@ onMounted(() => {
   }
 });
 
-watch(() => props.modelValue, (value) => {
+// A tab switch must never be an edit that Undo can replay into another file.
+// Keep each open file's selection, undo stack and scroll offsets with its state.
+const savedTabs = new Map<string, { state: EditorState; top: number; left: number }>();
+watch(() => props.openPaths, (paths) => {
+  for (const id of savedTabs.keys()) if (!paths?.includes(id)) savedTabs.delete(id);
+});
+
+watch([() => props.documentId, () => props.modelValue], ([id, value], [previousId]) => {
   const view = editorView.value;
-  if (!view || value === view.state.doc.toString()) return;
+  if (!view) return;
+  if (previousId !== id) {
+    const scroller = view.scrollDOM;
+    if (previousId && props.openPaths?.includes(previousId)) {
+      savedTabs.set(previousId, { state: view.state, top: scroller.scrollTop, left: scroller.scrollLeft });
+    }
+    const cached = id ? savedTabs.get(id) : undefined;
+    if (id) savedTabs.delete(id);
+    // A file edited outside this view must use its latest contents. Apply any
+    // settings changed while the tab was in the background before restoring it.
+    const tab = cached?.state.doc.toString() === value ? cached : undefined;
+    const state = tab ? tab.state.update({ effects: [
+      optionsCompartment.reconfigure(optionsExtensions()),
+      languageCompartment.reconfigure(languageExtension()),
+      completionCompartment.reconfigure(completionExtension()),
+      minimapCompartment.reconfigure(minimapExtension()),
+      editableCompartment.reconfigure(editableExtensions(props.label, props.disabled)),
+    ] }).state : EditorState.create({ doc: value, extensions: editorExtensions() });
+    view.setState(state);
+    scroller.scrollTop = tab?.top ?? 0;
+    scroller.scrollLeft = tab?.left ?? 0;
+    emit('update:cursor', cursorOf(state));
+    return;
+  }
+  if (value === view.state.doc.toString()) return;
   applyingExternalValue = true;
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
   applyingExternalValue = false;
@@ -358,9 +393,23 @@ onBeforeUnmount(() => {
   editorView.value = undefined;
 });
 
+// Search results use 1-based line numbers. A file may have changed since
+// the search, so always land on a valid line even if the text no longer matches.
+function reveal(lineNumber: number, query: string, caseSensitive: boolean): void {
+  const view = currentView();
+  if (!view) return;
+  const line = view.state.doc.line(Math.min(view.state.doc.lines, Math.max(1, lineNumber)));
+  const normalize = (value: string) => caseSensitive ? value : value.toLowerCase();
+  const index = normalize(line.text).indexOf(normalize(query));
+  const anchor = Math.min(line.to, line.from + Math.max(0, index));
+  const head = index < 0 ? anchor : Math.min(line.to, anchor + query.length);
+  view.dispatch({ selection: { anchor, head }, effects: EditorView.scrollIntoView(anchor, { y: 'center' }) });
+  view.focus();
+}
+
 const menuController = inject(EDITOR_MENU, undefined);
 onMounted(() => {
-  if (menuController) menuController.value = { entries: readEditorMenu, execute: menuAction };
+  if (menuController) menuController.value = { entries: readEditorMenu, execute: menuAction, reveal };
 });
 onBeforeUnmount(() => {
   if (menuController?.value?.execute === menuAction) menuController.value = undefined;

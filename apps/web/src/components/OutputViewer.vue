@@ -66,7 +66,7 @@ async function copyVisible() {
 
 <template>
   <div class="output-viewer">
-    <button type="button" :aria-label="copyLabel" :title="copyLabel" :disabled="!visibleText" @click="copyVisible">
+    <button v-if="visibleText" type="button" :aria-label="copyLabel" :title="copyLabel" @click="copyVisible">
       <Check v-if="copied" :size="16" aria-hidden="true" />
       <Copy v-else :size="16" aria-hidden="true" />
     </button>

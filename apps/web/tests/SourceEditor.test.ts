@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { undo, undoDepth } from '@codemirror/commands';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import SourceEditor from '../src/components/SourceEditor.vue';
@@ -26,6 +27,27 @@ describe('SourceEditor', () => {
     view.contentDOM.dispatchEvent(event);
     return event;
   }
+
+  test('keeps undo and selection with each open tab and forgets closed files', async () => {
+    const openPaths = ['a.py', 'b.py'];
+    const wrapper = mount(SourceEditor, {
+      attachTo: document.body, props: { modelValue: 'one', language: 'python', documentId: 'a.py', openPaths },
+    });
+    const view = wrapper.vm.editorView as EditorView;
+    view.dispatch({ changes: { from: 3, insert: '!' }, selection: { anchor: 4 } });
+    await wrapper.setProps({ documentId: 'b.py', modelValue: 'two' });
+    expect(undoDepth(view.state)).toBe(0);
+    expect(view.state.selection.main.head).toBe(0);
+    view.dispatch({ changes: { from: 3, insert: '?' } });
+    await wrapper.setProps({ documentId: 'a.py', modelValue: 'one!' });
+    expect(view.state.selection.main.head).toBe(4);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('one');
+    await wrapper.setProps({ openPaths: ['a.py'] });
+    await wrapper.setProps({ documentId: 'b.py', modelValue: 'two?', openPaths });
+    expect(undoDepth(view.state)).toBe(0);
+    wrapper.unmount();
+  });
 
   test('uses keyboard shortcuts to add, edit, and collapse multiple selections', async () => {
     const { wrapper, view } = mountEditor('name = 1\nname = 2\nname = 3');

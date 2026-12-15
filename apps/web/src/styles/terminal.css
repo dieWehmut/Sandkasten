@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 0 8px 4px;
+  padding: 0;
 }
 
 .output-tabs--terminal {
@@ -12,16 +12,12 @@
   flex-direction: column;
 }
 
-.ide-panel .output-tabs > [role="tablist"] {
-  padding-right: 48px;
-}
-
-.output-tabs--terminal > [role="tablist"] { flex-shrink: 0; }
+.output-tabs--terminal > .output-tabs__title { flex-shrink: 0; }
 .output-tabs--terminal > [role="tabpanel"] {
   display: flex;
   flex: 1;
   min-height: 0;
-  padding-top: 0;
+  padding: 0 8px 4px;
 }
 
 .terminal-panel {
@@ -36,7 +32,9 @@
 
 .terminal-toolbar {
   display: flex;
-  min-height: 28px;
+  min-height: 30px;
+  padding: 1px 0 3px 4px;
+  border-bottom: 1px solid var(--border);
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -44,9 +42,10 @@
 }
 
 .terminal-toolbar__title {
+  min-width: 0;
   overflow: hidden;
-  color: var(--text-muted);
-  font-size: 11px;
+  color: var(--text);
+  font: var(--font-control)/1.5 var(--font-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -63,8 +62,10 @@
   color: var(--text-muted);
   background: transparent;
 }
-.terminal-toolbar button:hover, .terminal-profile-picker:hover { color: var(--text); background: var(--surface-subtle); }
-.terminal-toolbar button:disabled { opacity: .4; }
+.terminal-toolbar button:hover:not(:disabled), .terminal-profile-picker:hover:not(:has(select:disabled)) { color: var(--text); background: var(--surface-subtle); }
+.terminal-toolbar button:disabled, .terminal-profile-picker:has(select:disabled) { opacity: .5; }
+.terminal-toolbar button:focus-visible, .terminal-sessions button:focus-visible { outline-offset: -2px; }
+.terminal-toolbar button[data-action="terminal-close"]:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); }
 .terminal-profile-picker { position: relative; }
 .terminal-profile-picker select { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
 .terminal-profile-picker:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -79,15 +80,26 @@
 .terminal-host { width: 100%; height: 100%; }
 .terminal-host .xterm { height: 100%; }
 .terminal-pane__exit { flex-shrink: 0; padding: 5px 0; color: var(--text-muted); font-size: 11px; }
-.terminal-sessions { display: flex; flex: 0 0 142px; min-width: 0; overflow: auto; flex-direction: column; border-left: 1px solid var(--border); padding-left: 4px; }
+.terminal-sessions { display: flex; flex: 0 0 clamp(112px, 17%, 188px); min-width: 0; overflow: auto; flex-direction: column; border-left: 1px solid var(--border); padding-left: 4px; }
 .terminal-sessions button { display: flex; min-width: 0; min-height: 28px; align-items: center; gap: 5px; padding: 4px 6px; border: 0; border-radius: 3px; color: var(--text-muted); background: transparent; text-align: left; font-size: 11px; }
 .terminal-sessions button > svg { flex-shrink: 0; }
 .terminal-sessions button > span:first-of-type { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.terminal-sessions button:hover, .terminal-sessions button[aria-pressed="true"] { color: var(--text); background: var(--surface-subtle); }
+.terminal-sessions button:hover { color: var(--text); background: var(--surface-subtle); }
+.terminal-sessions button[aria-pressed="true"] {
+  color: var(--text-bright);
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent-fill);
+}
 .terminal-session__exited { color: var(--text-faint); font-size: 10px; }
 .terminal-empty { display: flex; flex: 1; min-height: 70px; align-items: center; justify-content: center; gap: 12px; color: var(--text-muted); font-size: 12px; }
 .terminal-error { flex-shrink: 0; margin: 0; padding: 4px; color: var(--danger); font-size: 12px; }
-.source-workbench .output-tabs--terminal { height: 320px; }
+.source-workbench .output-tabs--terminal { height: 100%; min-height: 160px; }
+
+@container editor-group (max-width: 740px) {
+  .terminal-workspace { flex-direction: column; }
+  .terminal-sessions { flex: 0 0 30px; flex-direction: row; border-left: 0; border-top: 1px solid var(--border); }
+  .terminal-sessions button { max-width: 160px; flex-shrink: 0; }
+}
 
 @media (max-width: 900px) {
   .terminal-workspace { flex-direction: column; }
