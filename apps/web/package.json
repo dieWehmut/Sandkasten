@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/check-bundle-budget.mjs",
+    "build:hosted": "vite build --config vite.hosted.config.ts && node scripts/check-bundle-budget.mjs --hosted",
     "check:bundle": "node scripts/check-bundle-budget.mjs",
     "typecheck": "tsc --noEmit",
     "serve": "node scripts/serve.mjs",

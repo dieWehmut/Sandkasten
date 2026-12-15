@@ -89,7 +89,7 @@ export function languageExtensionForRuntime(runtime: string | undefined | null):
 
 // Extension to canonical Sandkasten runtime name. Shared by the workspace
 // explorer (which language a file opens as) and the local runner.
-const EXTENSION_LANGUAGES: Readonly<Record<string, string>> = {
+export const EXTENSION_LANGUAGES: Readonly<Record<string, string>> = {
   py: 'python', pyw: 'python',
   js: 'javascript', mjs: 'javascript', cjs: 'javascript',
   ts: 'typescript', mts: 'typescript', cts: 'typescript',
@@ -145,7 +145,7 @@ const EXTENSION_LANGUAGES: Readonly<Record<string, string>> = {
 // The status bar names the language mode the way VS Code does: branded and
 // acronym runtime names keep their own spelling instead of a naive
 // capitalize-first, and anything unknown falls back to that capitalization.
-const LANGUAGE_MODE_NAMES: Readonly<Record<string, string>> = {
+export const LANGUAGE_MODE_NAMES: Readonly<Record<string, string>> = {
   assembly: 'Assembly',
   bash: 'Shell Script',
   c: 'C',

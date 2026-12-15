@@ -53,7 +53,12 @@ export function checkDistributionBudget({
 
 function main() {
   try {
-    const { appJs, files, gzipBytes, budgetBytes } = checkDistributionBudget();
+    const hosted = process.argv.includes('--hosted');
+    const { appJs, files, gzipBytes, budgetBytes } = checkDistributionBudget(hosted ? {
+      distDirectory: path.resolve(DEFAULT_DIST_DIRECTORY, '..', 'deploy', 'dist'),
+      appJsBudgetBytes: 800_000,
+      budgetBytes: 850_000,
+    } : {});
     for (const [name, size] of Object.entries(files)) {
       const limit = name === 'app.js' ? ` (limit: ${appJs.budgetBytes} bytes)` : '';
       process.stdout.write(`${name} gzip: ${size} bytes${limit}\n`);

@@ -299,6 +299,19 @@ across reloads, and `apps/web/tests/colorScheme.test.ts`,
 `apps/web/tests/appearance.test.ts`, `apps/web/tests/styles.test.ts`, and the
 browser smoke cover the catalog, contrast, persistence, and switch behavior.
 
+## Optional hosted build
+
+From `apps/web`, run `npm run build:hosted` to write the four static files to
+`apps/web/deploy/dist`. This directory is separate from the tracked installer
+payload. The command only builds files. Configure the API in the hosted copy
+of `config.js` before serving it.
+
+The hosted build retains the icons for runtime languages, common file types,
+project settings and folders in both themes. It uses the regular file and folder
+glyphs for unmatched names. All icons are inline and require no extra requests.
+The build checks gzip limits of 800,000 bytes for `app.js` and 850,000 bytes
+for the complete distribution. The default build keeps the full icon catalog.
+
 ## Production distribution
 
 Create the production payload with:

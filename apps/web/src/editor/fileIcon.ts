@@ -14,7 +14,7 @@ import {
   ICON_GLYPHS,
   LANGUAGE_ICONS,
   LIGHT_ICON_OVERRIDES,
-} from './fileIconTable';
+} from './fileIconTable.ts';
 
 export type IconTheme = 'light' | 'dark';
 
@@ -51,7 +51,7 @@ const LANGUAGE_INDEX: ReadonlyMap<string, string> = new Map(
 );
 
 // Runtime and extension spellings that upstream keys by another language id.
-const LANGUAGE_ALIASES: Readonly<Record<string, string>> = {
+export const LANGUAGE_ALIASES: Readonly<Record<string, string>> = {
   js: 'javascript',
   node: 'javascript',
   ts: 'typescript',
