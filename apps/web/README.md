@@ -301,10 +301,10 @@ browser smoke cover the catalog, contrast, persistence, and switch behavior.
 
 ## Optional hosted build
 
-From `apps/web`, run `npm run build:hosted` to write the four static files to
-`apps/web/deploy/dist`. This directory is separate from the tracked installer
-payload. The command only builds files. Configure the API in the hosted copy
-of `config.js` before serving it.
+From `apps/web`, run `npm run build:hosted`. It creates `./deploy/dist` in
+that directory and writes the four static files there. This output is ignored
+by Git and leaves the tracked installer payload unchanged. Configure the API
+in the generated `config.js` before serving the files.
 
 The hosted build retains the icons for runtime languages, common file types,
 project settings and folders in both themes. It uses the regular file and folder
