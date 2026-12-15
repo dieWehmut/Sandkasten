@@ -21,9 +21,18 @@
 // `Copy As` and `Share` are also absent: `Copy As` is populated by extensions at
 // runtime, and `Share` opens a share target the desktop shell does not have.
 
+import type { InjectionKey, ShallowRef } from 'vue';
 import type { ContextMenuEntry } from '../components/contextMenu';
 import { menuSeparator } from '../components/contextMenu';
 import type { Translator } from '../i18n/locale';
+
+// The title menu and the context menu use the same editor instance and
+// history. Reading on open keeps selection-dependent commands current.
+export interface EditorMenuController {
+  entries(): ContextMenuEntry[];
+  execute(id: string): void;
+}
+export const EDITOR_MENU: InjectionKey<ShallowRef<EditorMenuController | undefined>> = Symbol('editor-menu');
 
 export interface EditorMenuState {
   hasSelection: boolean;

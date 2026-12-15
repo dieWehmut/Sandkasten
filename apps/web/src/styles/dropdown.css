@@ -97,7 +97,8 @@
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-bright) 7%, transparent), var(--shadow-float);
   list-style: none;
   /* A long runtime list scrolls inside the popup rather than off the window. */
-  max-height: 260px;
+  max-width: calc(100vw - 24px);
+  max-height: min(320px, 54dvh);
   overflow-y: auto;
   /* Wheeling past the list's end must not scroll the page underneath it. */
   overscroll-behavior: contain;
@@ -124,7 +125,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 8px;
+  padding: 3px 8px;
+  min-height: 25px;
   /* `.quick-input-list .monaco-list-row { border-radius: 3px }` */
   border-radius: 3px;
   color: var(--text);
@@ -136,9 +138,19 @@
     color var(--transition-fast);
 }
 
-.dropdown__option--active {
-  background: var(--accent-soft);
-  color: var(--text);
+.dropdown__option--active:not(.dropdown__option--disabled) {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+.dropdown__option--active .dropdown__check {
+  color: inherit;
+}
+
+@media (pointer: coarse) {
+  .dropdown__option {
+    min-height: 36px;
+  }
 }
 
 .dropdown__option--selected {
@@ -179,6 +191,7 @@
 .dropdown__list::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-radius: 5px;
+  background-color: color-mix(in srgb, var(--text-muted) 45%, transparent);
   background-clip: padding-box;
 }
 

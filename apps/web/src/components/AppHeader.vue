@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue';
-import { ArrowLeft, ArrowRight, Search } from '@lucide/vue';
+import { ArrowLeft, ArrowRight, Maximize, Minimize, PanelBottom, PanelLeft, Search } from '@lucide/vue';
 import type { Theme } from '../composables/useTheme';
 import { createTranslator, type Locale, type Translator } from '../i18n/locale';
 import type { WindowChromeBridge } from '../services/desktopBridge';
 import { ariaKeyshortcuts, isMacPlatform, shortcutLabel } from '../state/keyboardShortcuts';
+import type { PaletteCommand } from '../composables/useCommandCenter';
+import WebMenu from './WebMenu.vue';
 import DesktopMenu from './DesktopMenu.vue';
 
 const props = withDefaults(defineProps<{
@@ -18,9 +20,15 @@ const props = withDefaults(defineProps<{
   canBack?: boolean;
   canForward?: boolean;
   paletteOpen?: boolean;
+  commands?: readonly PaletteCommand[];
+  compact?: boolean;
+  sidebarVisible?: boolean;
+  panelVisible?: boolean;
+  zenActive?: boolean;
+  editing?: boolean;
 }>(), { theme: 'light', locale: 'en' });
 
-const emit = defineEmits<{ navigateBack: []; navigateForward: []; quickOpen: [] }>();
+const emit = defineEmits<{ navigateBack: []; navigateForward: []; quickOpen: []; commands: []; togglePanel: []; toggleSidebar: []; toggleZen: [] }>();
 
 const englishTranslator = createTranslator('en');
 const translate = computed(() => props.t ?? englishTranslator);
@@ -49,6 +57,8 @@ const commandCenterLabel = computed(() => shortcutLabel('commandCenter', props.p
     :class="{ 'app-header--integrated': integrated, 'app-header--mac': integrated && isMac }"
     data-testid="app-header"
   >
+    <WebMenu v-if="commands && !integrated" :commands="commands" :compact="compact" :editing="editing"
+      :t="translate" @commands="emit('commands')" />
     <nav class="editor-navigation" :aria-label="translate('navigation.label')">
       <button type="button" data-action="navigate-back" :disabled="!canBack"
         :aria-label="translate('navigation.back')" :title="`${translate('navigation.back')} (Alt+Left)`"
@@ -74,5 +84,21 @@ const commandCenterLabel = computed(() => shortcutLabel('commandCenter', props.p
       <Search :size="14" aria-hidden="true" />
       <span class="app-header__title" data-testid="window-title">{{ windowTitle || translate('brand.name') }}</span>
     </button>
+    <div v-if="commands" class="layout-actions">
+      <button v-if="!compact" type="button" data-action="toggle-sidebar" :aria-pressed="sidebarVisible"
+        :aria-label="translate('palette.sidebar')" :title="translate('palette.sidebar')" @click="emit('toggleSidebar')">
+        <PanelLeft :size="17" aria-hidden="true" />
+      </button>
+      <button type="button" data-action="toggle-panel" :aria-pressed="panelVisible"
+        :aria-label="translate('palette.panel')" :title="translate('palette.panel')" @click="emit('togglePanel')">
+        <PanelBottom :size="17" aria-hidden="true" />
+      </button>
+      <button v-if="!compact" type="button" data-action="toggle-zen" :aria-pressed="zenActive"
+        :aria-label="translate('palette.zenMode')" :title="translate('palette.zenMode')" @click="emit('toggleZen')">
+        <Minimize v-if="zenActive" :size="16" aria-hidden="true" />
+        <Maximize v-else :size="16" aria-hidden="true" />
+      </button>
+      <slot />
+    </div>
   </header>
 </template>

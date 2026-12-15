@@ -7,9 +7,9 @@
 }
 
 .app-header {
-  --header-padding-inline: 14px;
+  --header-padding-inline: 8px;
   position: relative;
-  z-index: 20;
+  z-index: 45;
   display: flex;
   min-width: 0;
   min-height: calc(var(--header-height) + env(safe-area-inset-top));
@@ -59,18 +59,71 @@
   white-space: nowrap;
 }
 
-/* Equal side tracks keep search at the center of the window even when native
-   menus occupy the left side. At smaller sizes it uses the available space. */
 .app-header {
   gap: 8px;
+}
+
+.web-menu,
+.layout-actions,
+.compact-entries {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+}
+
+.web-menu > .desktop-menu__button {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text);
+  font: 400 var(--font-body)/1 var(--font-ui);
+}
+
+.web-menu > .desktop-menu__button[aria-expanded="true"],
+.layout-actions button:hover:not(:disabled),
+.editor-navigation button:hover:not(:disabled) {
+  color: var(--text-bright);
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+.layout-actions {
+  margin-left: auto;
+}
+
+.layout-actions button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+  background: transparent;
+}
+
+.layout-actions button[aria-pressed="true"] {
+  color: var(--text-bright);
+}
+
+.layout-actions button[aria-pressed="true"] svg rect:first-of-type {
+  fill: color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+/* Keep history controls adjacent to Quick Open, clear of the menu at 1200px. */
+@media (min-width: 1200px) {
+  .web-menu + .editor-navigation {
+    position: absolute;
+    right: calc(50% + min(19%, 290px) + 8px);
+  }
 }
 
 .command-center {
   position: absolute;
   left: 50%;
   display: flex;
-  width: min(40%, 580px);
-  height: 28px;
+  width: min(38%, 580px);
+  height: 25px;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -97,7 +150,7 @@
 .command-palette {
   position: fixed;
   z-index: 80;
-  top: calc(var(--header-height) + 6px);
+  top: calc(var(--header-height) + env(safe-area-inset-top) + 4px);
   left: 50%;
   width: min(600px, calc(100vw - 24px));
   padding: 0;
@@ -203,6 +256,22 @@
 .command-palette__error { color: var(--danger); }
 
 @media (max-width: 1199px) {
+  .app-header:not(.app-header--integrated) {
+    --header-height: 42px;
+  }
+
+  .app-header:not(.app-header--integrated) .command-center {
+    height: 30px;
+  }
+
+  .web-menu > button,
+  .layout-actions button {
+    width: 32px;
+    height: 32px;
+    justify-content: center;
+    padding: 0;
+  }
+
   .command-center {
     position: static;
     width: auto;
@@ -635,10 +704,27 @@
   }
 
   .app-header {
-    --header-padding-inline: 10px;
+    --header-padding-inline: 6px;
     position: sticky;
     top: 0;
-    gap: 8px;
+    gap: 4px;
+  }
+
+  .web-menu + .editor-navigation {
+    display: none;
+  }
+
+  .command-center {
+    margin-left: 0;
+    padding: 0 6px;
+  }
+
+  .command-center svg {
+    flex-shrink: 0;
+  }
+
+  .command-palette__item {
+    min-height: 36px;
   }
 
   .workbench-shell {

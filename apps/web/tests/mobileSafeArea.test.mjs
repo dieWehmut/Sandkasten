@@ -57,7 +57,6 @@ test('mobile header and settings actions retain their spacing beyond safe areas'
   const settings = style('settings.css');
   const page = rule(settings, '.settings-page');
   for (const side of ['right', 'bottom', 'left']) assert.ok(page.includes(`env(safe-area-inset-${side})`));
-  const controls = rule(settings, '.compact-entries');
-  assert.match(controls, /bottom:\s*max\(14px, env\(safe-area-inset-bottom\)\)/);
-  assert.match(controls, /right:\s*max\(14px, env\(safe-area-inset-right\)\)/);
+  // Compact buttons live in the title row and share its safe-area insets.
+  assert.match(rule(workbench, '.compact-entries'), /display:\s*flex/);
 });

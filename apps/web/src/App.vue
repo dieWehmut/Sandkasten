@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue';
 import AppHeader from './components/AppHeader.vue';
 import CommandPalette from './components/CommandPalette.vue';
 import ApiEndpointDialog from './components/ApiEndpointDialog.vue';
@@ -11,6 +11,7 @@ import KeyboardShortcutsReference from './components/KeyboardShortcutsReference.
 import NotificationToasts from './components/NotificationToasts.vue';
 import RuntimeModeNotice from './components/RuntimeModeNotice.vue';
 import { Moon, Settings, Sun } from '@lucide/vue';
+import { EDITOR_MENU, type EditorMenuController } from './editor/editorMenu';
 import { useLocale } from './composables/useLocale';
 import { useSetupWelcome } from './composables/useSetupWelcome';
 import { useRunner, type OutputTab } from './composables/useRunner';
@@ -126,6 +127,7 @@ const settingsView = ref<{ clearSearch: () => boolean; focusSearch: () => void }
 let settingsTrigger: HTMLElement | null = null;
 
 provide(TRANSLATOR_KEY, locale.t);
+provide(EDITOR_MENU, shallowRef<EditorMenuController>());
 const modalSurfaces = provideModalSurfaceRegistry();
 
 const PHASE_KEYS: Readonly<Record<ExecutionPhase, MessageKey>> = {
@@ -1018,8 +1020,30 @@ onBeforeUnmount(() => {
       @navigate-back="editorHistory.back"
       @navigate-forward="editorHistory.forward"
       :palette-open="commandCenter.open.value"
+      :commands="paletteCommands"
+      :compact="layout.isCompact.value"
+      :sidebar-visible="ide.sidebarVisible.value"
+      :panel-visible="ide.panelVisible.value"
+      :zen-active="zen.active.value"
+      :editing="Boolean(activeFile) && !settingsOpen"
+      @toggle-panel="ide.togglePanel"
+      @toggle-sidebar="ide.toggleSidebar"
+      @toggle-zen="zen.toggle"
       @quick-open="openPalette()"
-    />
+      @commands="openPalette('commands')"
+    >
+      <div v-if="layout.isCompact.value && !settingsOpen" class="compact-entries">
+        <button type="button" data-action="toggle-theme"
+          :aria-label="locale.t(theme.theme.value === 'light' ? 'header.theme.useDark' : 'header.theme.useLight')"
+          @click="theme.toggleTheme">
+          <Sun v-if="theme.theme.value === 'dark'" :size="17" aria-hidden="true" />
+          <Moon v-else :size="17" aria-hidden="true" />
+        </button>
+        <button type="button" data-action="open-settings" :aria-label="locale.t('settings.title')" @click="openSettings">
+          <Settings :size="17" aria-hidden="true" />
+        </button>
+      </div>
+    </AppHeader>
     <RuntimeModeNotice
       v-if="!setupWelcome.isGuideOpen.value"
       :offline="apiRuntime.offline.value"
@@ -1220,15 +1244,6 @@ onBeforeUnmount(() => {
       </template>
     </WorkbenchShell>
     <NotificationToasts :toasts="notifications.toasts.value" @dismiss="notifications.dismiss" />
-    <div v-if="!layout.isDesktop.value && !setupWelcome.isGuideOpen.value && !settingsOpen" class="compact-entries">
-      <!-- The compact layouts have no activity bar, so the two app-wide leaves
-           the lane carries have to float here as well; without the toggle the
-           narrow layout would have no way to change the theme at all. -->
-      <button type="button" class="compact-settings-entry compact-settings-entry--icon" data-action="toggle-theme" :aria-label="theme.theme.value === 'light' ? locale.t('header.theme.useDark') : locale.t('header.theme.useLight')" :title="theme.theme.value === 'light' ? locale.t('header.theme.useDark') : locale.t('header.theme.useLight')" @click="theme.toggleTheme">
-        <Sun v-if="theme.theme.value === 'dark'" :size="17" aria-hidden="true" />
-        <Moon v-else :size="17" aria-hidden="true" />
-      </button>
-      <button type="button" class="compact-settings-entry" data-action="open-settings" @click="openSettings"><Settings :size="17" aria-hidden="true" />{{ locale.t('settings.title') }}</button>
-    </div>
+
   </div>
 </template>

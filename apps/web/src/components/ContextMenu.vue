@@ -17,6 +17,7 @@ const props = withDefaults(defineProps<{
   y: number;
   entries: readonly ContextMenuEntry[];
   label: string;
+  anchor?: HTMLElement;
 }>(), { x: 0, y: 0 });
 
 const emit = defineEmits<{ select: [id: string]; close: [] }>();
@@ -55,6 +56,7 @@ async function focusActive(): Promise<void> {
   if (active.value < 0) return;
   const element = menu.value?.querySelector<HTMLElement>(`#${itemId(active.value)}`);
   element?.focus({ preventScroll: true });
+  element?.scrollIntoView?.({ block: 'nearest' });
 }
 
 function move(step: 1 | -1): void {
@@ -81,7 +83,8 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 function onPointerdown(event: PointerEvent): void {
-  if (props.open && event.target instanceof Node && !menu.value?.contains(event.target)) emit('close');
+  if (props.open && event.target instanceof Node && !menu.value?.contains(event.target)
+    && !props.anchor?.contains(event.target)) emit('close');
 }
 onMounted(() => document.addEventListener('pointerdown', onPointerdown, true));
 onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerdown, true));

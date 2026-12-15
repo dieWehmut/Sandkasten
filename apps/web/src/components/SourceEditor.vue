@@ -6,7 +6,7 @@ import { openSearchPanel, highlightSelectionMatches, search, searchKeymap } from
 import { Compartment, EditorState, type Extension, type Transaction } from '@codemirror/state';
 import { EditorView, crosshairCursor, drawSelection, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, rectangularSelection } from '@codemirror/view';
 import { showMinimap } from '@replit/codemirror-minimap';
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { languageExtensionForRuntime } from '../editor/language';
 import { sourceCompletion } from '../editor/completion';
 import { sourceHighlighting } from '../editor/highlight';
@@ -18,7 +18,7 @@ import { bracketColorization } from '../editor/rainbowBrackets';
 import { scrollBeyondLastLine } from '../editor/scrollBeyond';
 import { renderWhitespace } from '../editor/renderWhitespace';
 import { FindWidgetPanel } from '../editor/findWidget';
-import { editorMenuEntries, type EditorMenuAction } from '../editor/editorMenu';
+import { EDITOR_MENU, editorMenuEntries, type EditorMenuAction } from '../editor/editorMenu';
 import type { ContextMenuEntry } from './contextMenu';
 import ContextMenu from './ContextMenu.vue';
 import { useTranslation } from '../i18n/useTranslation';
@@ -100,18 +100,23 @@ function openEditorMenu(event: MouseEvent): void {
   if (at != null && (at < selection.from || at > selection.to)) {
     view.dispatch({ selection: { anchor: at } });
   }
-  const latest = view.state.selection.main;
-  menuEntries.value = editorMenuEntries(t, {
-    hasSelection: !latest.empty,
+  menuEntries.value = readEditorMenu();
+  menuAt.value = { x: event.clientX, y: event.clientY };
+  clipboardMessage.value = '';
+  menuOpen.value = true;
+  view.focus();
+}
+
+function readEditorMenu(): ContextMenuEntry[] {
+  const view = currentView();
+  if (!view) return [];
+  return editorMenuEntries(t, {
+    hasSelection: !view.state.selection.main.empty,
     canPaste: Boolean(globalThis.navigator?.clipboard?.readText),
     canUndo: undoDepth(view.state) > 0,
     canRedo: redoDepth(view.state) > 0,
     modifier: isMac ? 'Cmd' : 'Ctrl',
   });
-  menuAt.value = { x: event.clientX, y: event.clientY };
-  clipboardMessage.value = '';
-  menuOpen.value = true;
-  view.focus();
 }
 
 async function runEditorMenuAction(id: string): Promise<void> {
@@ -119,6 +124,7 @@ async function runEditorMenuAction(id: string): Promise<void> {
   const view = currentView();
   if (!view) return;
   const selection = view.state.selection.main;
+  clipboardMessage.value = '';
   const selected = view.state.sliceDoc(selection.from, selection.to);
   // CodeMirror's history and selection commands take a state target rather than
   // a view, so hand them one bound to this editor.
@@ -140,7 +146,10 @@ async function runEditorMenuAction(id: string): Promise<void> {
   }
 
   if (id === 'selectAll') selectAll(target);
-  else if (id === 'find') openSearchPanel(view);
+  else if (id === 'find') {
+    openSearchPanel(view);
+    return;
+  }
   else if (id === 'undo') undo(target);
   else if (id === 'redo') redo(target);
   view.focus();
@@ -347,6 +356,14 @@ onBeforeUnmount(() => {
   editorResizeObserver = undefined;
   editorView.value?.destroy();
   editorView.value = undefined;
+});
+
+const menuController = inject(EDITOR_MENU, undefined);
+onMounted(() => {
+  if (menuController) menuController.value = { entries: readEditorMenu, execute: menuAction };
+});
+onBeforeUnmount(() => {
+  if (menuController?.value?.execute === menuAction) menuController.value = undefined;
 });
 
 defineExpose({ editorView });

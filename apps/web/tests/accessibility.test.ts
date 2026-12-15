@@ -282,8 +282,12 @@ describe('Sidebar view shortcuts', () => {
     };
     await press('F');
     expect(active(wrapper)).toBe('Search');
+    // Git and remote views are unavailable in an in-browser workspace.
     await press('G');
-    expect(active(wrapper)).toBe('Source Control');
+    await press('M');
+    expect(active(wrapper)).toBe('Search');
+    await press('I');
+    expect(active(wrapper)).toBe('Inspector');
     await press('U');
     expect(active(wrapper)).toBe('Recent runs');
     await press('E');

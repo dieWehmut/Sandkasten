@@ -19,6 +19,9 @@
   z-index: 60;
   display: flex;
   min-width: 180px;
+  max-height: calc(100dvh - 8px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   max-width: min(360px, calc(100vw - 8px));
   flex-direction: column;
   padding: 4px 0;
@@ -72,6 +75,7 @@
 .context-menu__item {
   display: flex;
   min-height: 24px;
+  flex: 0 0 auto;
   margin: 0 4px;
   align-items: center;
   justify-content: space-between;
@@ -96,11 +100,24 @@
    index now drives `[data-active]`, which the pointer sets too, so both input
    paths light the same row. `:focus-visible` stays as the fallback for a tab-stop
    that is active without being the highlighted row. */
-.context-menu__item:hover,
+.web-menu .context-menu {
+  min-width: min(232px, calc(100vw - 10px));
+  max-height: calc(100dvh - var(--header-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 10px);
+}
+
+.web-menu .context-menu__item {
+  min-height: 26px;
+  padding-inline: 12px;
+  font-size: var(--font-body);
+  border-radius: var(--radius-control);
+  transition: none;
+}
+
+.context-menu__item:hover:not(:disabled),
 .context-menu__item[data-active="true"],
 .context-menu__item:focus-visible {
-  color: var(--text);
-  background: var(--accent-soft);
+  color: var(--on-accent);
+  background: var(--accent-fill);
   outline: none;
 }
 
@@ -137,6 +154,17 @@
   flex: 0 0 auto;
   color: var(--text-muted);
   font: 11px var(--font-ui);
+}
+
+.context-menu__item:is(:hover, [data-active="true"], :focus-visible):not(:disabled) :is(kbd, .context-menu__check) {
+  color: inherit;
+}
+
+@media (max-width: 1199px), (pointer: coarse) {
+  .context-menu__item,
+  .web-menu .context-menu__item {
+    min-height: 36px;
+  }
 }
 
 .context-menu__separator {
