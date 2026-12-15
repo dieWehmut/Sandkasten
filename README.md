@@ -44,6 +44,7 @@
 
 ## 示例
 
+- [公开工作台、同源部署与博客运行接口](einsatz/public-runner/README.md)
 - [交付计划与验收清单](docs/delivery-plan.md)（Linux 纯后端、博客接入与四端验证）
 - 运行时索引页：<https://run.diesw.tech/v1/runtimes>
 - GitHub Pages WebUI：<https://diewehmut.github.io/Sandkasten/>

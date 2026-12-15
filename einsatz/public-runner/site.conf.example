@@ -1,0 +1,157 @@
+# Sandkasten public editor and personal blog runner. Dedicated vhost only.
+# Current ranges from https://www.cloudflare.com/ips/ for real client limits.
+geo $realip_remote_addr $sk_edge {
+    default 0;
+    103.21.244.0/22 1;
+    103.22.200.0/22 1;
+    103.31.4.0/22 1;
+    104.16.0.0/13 1;
+    104.24.0.0/14 1;
+    108.162.192.0/18 1;
+    131.0.72.0/22 1;
+    141.101.64.0/18 1;
+    162.158.0.0/15 1;
+    172.64.0.0/13 1;
+    173.245.48.0/20 1;
+    188.114.96.0/20 1;
+    190.93.240.0/20 1;
+    197.234.240.0/22 1;
+    198.41.128.0/17 1;
+    2400:cb00::/32 1;
+    2606:4700::/32 1;
+    2803:f800::/32 1;
+    2405:b500::/32 1;
+    2405:8100::/32 1;
+    2a06:98c0::/29 1;
+    2c0f:f248::/32 1;
+}
+map "$scheme:$sk_edge:$http_x_forwarded_proto" $sk_https {
+    default 0;
+    ~^https: 1;
+    "http:1:https" 1;
+}
+map $http_origin $sk_public_origin {
+    default "";
+    "https://code.example.org" "https://code.example.org";
+    "https://blog.example.org" "https://blog.example.org";
+}
+map "$request_method:$sk_public_origin" $sk_origin_forbidden {
+    default 0;
+    "POST:" 1;
+    "OPTIONS:" 1;
+}
+map "$request_method:$http_content_type" $sk_wrong_body {
+    default 0;
+    ~*^POST:application/json(?:\s*\x3b|$) 0;
+    ~^POST: 1;
+}
+map $request_method $sk_submit_key {
+    default "";
+    POST $binary_remote_addr;
+}
+map $request_method $sk_pool_key {
+    default "";
+    POST $server_name;
+}
+map "$status:$uri:$arg_v" $sk_cache {
+    default "private, no-store";
+    "~^(200|304):/(app\\.js|styles\\.css):[0-9a-f]{16}$" "public, max-age=86400, immutable";
+}
+map $status $sk_retry {
+    default "";
+    429 10;
+}
+limit_req_zone $sk_submit_key zone=sk_client:1m rate=8r/m;
+limit_req_zone $sk_pool_key zone=sk_total:1m rate=30r/m;
+limit_req_zone $binary_remote_addr zone=sk_poll:1m rate=12r/s;
+limit_conn_zone $binary_remote_addr zone=sk_connections:1m;
+
+server {
+    listen 80;
+    listen [::]:80;
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name code.example.org;
+    root /opt/sandkasten/webui;
+    ssl_certificate /etc/letsencrypt/live/code.example.org/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/code.example.org/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:sk_tls:1m;
+    ssl_session_tickets off;
+    # No raw source, command output, job IDs or query strings in access logs.
+    access_log off;
+    error_log /var/log/nginx/sandkasten-error.log warn;
+    server_tokens off;
+    real_ip_header CF-Connecting-IP;
+    set_real_ip_from 103.21.244.0/22;
+    set_real_ip_from 103.22.200.0/22;
+    set_real_ip_from 103.31.4.0/22;
+    set_real_ip_from 104.16.0.0/13;
+    set_real_ip_from 104.24.0.0/14;
+    set_real_ip_from 108.162.192.0/18;
+    set_real_ip_from 131.0.72.0/22;
+    set_real_ip_from 141.101.64.0/18;
+    set_real_ip_from 162.158.0.0/15;
+    set_real_ip_from 172.64.0.0/13;
+    set_real_ip_from 173.245.48.0/20;
+    set_real_ip_from 188.114.96.0/20;
+    set_real_ip_from 190.93.240.0/20;
+    set_real_ip_from 197.234.240.0/22;
+    set_real_ip_from 198.41.128.0/17;
+    set_real_ip_from 2400:cb00::/32;
+    set_real_ip_from 2606:4700::/32;
+    set_real_ip_from 2803:f800::/32;
+    set_real_ip_from 2405:b500::/32;
+    set_real_ip_from 2405:8100::/32;
+    set_real_ip_from 2a06:98c0::/29;
+    set_real_ip_from 2c0f:f248::/32;
+    limit_req_status 429;
+    limit_conn_status 429;
+    client_max_body_size 384k;
+    client_body_timeout 12s;
+    send_timeout 20s;
+    gzip on;
+    gzip_vary on;
+    gzip_static on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; connect-src 'self'; worker-src 'self' blob:; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'self' https://blog.example.org; base-uri 'none'; form-action 'none'" always;
+    add_header Cache-Control $sk_cache always;
+    add_header Access-Control-Allow-Headers "Content-Type" always;
+    add_header Vary "Origin" always;
+    add_header Access-Control-Allow-Origin $sk_public_origin always;
+    add_header Access-Control-Expose-Headers "Retry-After" always;
+    add_header Retry-After $sk_retry always;
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/code-acme;
+        try_files $uri =404;
+    }
+    location ~ ^/(?:index\.html|app\.js|styles\.css|config\.js)?$ {
+        if ($sk_https = 0) { return 308 https://code.example.org$request_uri; }
+        if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+        index index.html;
+        try_files $uri $uri/ =404;
+    }
+    location ~ "^/(?:healthz|v1/(?:runtimes|jobs/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}))$" {
+        if ($sk_https = 0) { return 308 https://code.example.org$request_uri; }
+        if ($request_method !~ ^(GET|HEAD|OPTIONS)$) { return 405; }
+        if ($sk_origin_forbidden) { return 403; }
+        limit_req zone=sk_poll burst=28 nodelay;
+        limit_conn sk_connections 16;
+        include /etc/sandkasten/public-proxy.inc;
+    }
+    location ~ ^/v1/(?:assembly|bash|c|cpp|go|javascript|lua|perl|php|python|r|ruby|rust|sql|typescript)/run$ {
+        if ($sk_https = 0) { return 403; }
+        if ($request_method !~ ^(POST|OPTIONS)$) { return 405; }
+        if ($sk_origin_forbidden) { return 403; }
+        if ($sk_wrong_body) { return 415; }
+        limit_req zone=sk_client burst=5 nodelay;
+        limit_req zone=sk_total burst=7 nodelay;
+        limit_req zone=sk_poll burst=12 nodelay;
+        limit_conn sk_connections 6;
+        include /etc/sandkasten/public-proxy.inc;
+    }
+    location / { return 404; }
+}
