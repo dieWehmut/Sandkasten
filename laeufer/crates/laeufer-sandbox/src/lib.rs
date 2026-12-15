@@ -423,7 +423,6 @@ const REQUIRED_CGROUP_CONTROLLERS: [&str; 3] = ["cpu", "memory", "pids"];
 const DEFAULT_PIDS_MAX: u64 = 64;
 const GUEST_WORKSPACE: &str = "/workspace";
 const EMPTY_MASK_DIR: &CStr = c"/.sandkasten-empty";
-const OLD_ROOT_NAME: &str = ".sandkasten-old-root";
 const CGROUP_EMPTY_WAIT_TIMEOUT: Duration = Duration::from_millis(500);
 const CGROUP_EMPTY_POLL_INTERVAL: Duration = Duration::from_millis(10);
 static NEXT_CGROUP_ID: AtomicU64 = AtomicU64::new(1);
@@ -964,21 +963,11 @@ fn apply_child_rlimits(limits: ChildRlimits) -> io::Result<()> {
 
 fn setup_rootfs(rootfs: &CStr, workspace_host: &CStr) -> io::Result<()> {
     unsafe {
-        let old_root = CString::new(format!("/{OLD_ROOT_NAME}"))
-            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "invalid old root path"))?;
-        let old_root_relative = CString::new(OLD_ROOT_NAME).map_err(|_| {
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "invalid old root relative path",
-            )
-        })?;
-
         mkdirat_path(rootfs, c"/workspace")?;
         mkdirat_path(rootfs, c"/tmp")?;
         mkdirat_path(rootfs, c"/proc")?;
         mkdirat_path(rootfs, c"/dev")?;
         mkdirat_path(rootfs, EMPTY_MASK_DIR)?;
-        mkdirat_path(rootfs, old_root.as_c_str())?;
 
         mount_bind(rootfs, rootfs, true)?;
         remount_readonly(rootfs)?;
@@ -999,21 +988,17 @@ fn setup_rootfs(rootfs: &CStr, workspace_host: &CStr) -> io::Result<()> {
         if libc::chdir(rootfs.as_ptr()) != 0 {
             return Err(io::Error::last_os_error());
         }
-        if libc::syscall(
-            libc::SYS_pivot_root,
-            c".".as_ptr(),
-            old_root_relative.as_ptr(),
-        ) != 0
-        {
+        // pivot_root(2) documents this sequence for a new root which
+        // already is a mount point. Both arguments name our current
+        // directory. Detach the stacked old root before changing cwd.
+        // No shared directory is created or removed on the read-only mount.
+        if libc::syscall(libc::SYS_pivot_root, c".".as_ptr(), c".".as_ptr()) != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        if libc::umount2(c".".as_ptr(), libc::MNT_DETACH) != 0 {
             return Err(io::Error::last_os_error());
         }
         if libc::chdir(c"/".as_ptr()) != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        if libc::umount2(old_root.as_ptr(), libc::MNT_DETACH) != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        if libc::rmdir(old_root.as_ptr()) != 0 {
             return Err(io::Error::last_os_error());
         }
     }
@@ -1164,6 +1149,11 @@ fn create_char_device(parent: &CStr, name: &CStr, major: u64, minor: u64) -> io:
     let mode = (libc::S_IFCHR | 0o666) as libc::mode_t;
     let result = unsafe { libc::mknod(path.as_ptr(), mode, linux_makedev(major, minor)) };
     if result == 0 {
+        // The supervisor may have umask 022 or stricter. Only these freshly
+        // created private tmpfs devices must also work after dropping uid/gid.
+        if unsafe { libc::chmod(path.as_ptr(), 0o666) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
         Ok(())
     } else {
         let error = io::Error::last_os_error();
@@ -1294,6 +1284,9 @@ fn seccomp_filter_instructions(profile: SeccompProfile) -> Vec<libc::sock_filter
         (libc::BPF_LD | libc::BPF_W | libc::BPF_ABS) as u16,
         SECCOMP_DATA_NR_OFFSET,
     ));
+    if profile == SeccompProfile::Compile {
+        allow_rustc_exec_receipt(&mut instructions);
+    }
     for syscall in denied_syscalls {
         instructions.push(bpf_jump(
             (libc::BPF_JMP | libc::BPF_JEQ | libc::BPF_K) as u16,
@@ -1305,6 +1298,33 @@ fn seccomp_filter_instructions(profile: SeccompProfile) -> Vec<libc::sock_filter
     }
     instructions.push(seccomp_ret(libc::SECCOMP_RET_ALLOW));
     instructions
+}
+
+/// Linux rustc checks its child's exec result with an eight-byte recv() on
+/// an unnamed socketpair. glibc implements recv as recvfrom(..., NULL, NULL).
+/// Limit this to the compiler's exact receipt shape; keep the runtime policy
+/// and the denial of socket addressing, transmission and connection unchanged.
+fn allow_rustc_exec_receipt(instructions: &mut Vec<libc::sock_filter>) {
+    let args = std::mem::offset_of!(libc::seccomp_data, args) as u32;
+    // The supported targets are little-endian. Check both halves of every
+    // 64-bit argument before allowing the receipt.
+    let expected = [8_u32, 0, 0, 0, 0, 0, 0, 0];
+    let jump_eq = (libc::BPF_JMP | libc::BPF_JEQ | libc::BPF_K) as u16;
+    instructions.push(bpf_jump(
+        jump_eq,
+        libc::SYS_recvfrom as u32,
+        0,
+        (3 * expected.len() + 1) as u8,
+    ));
+    for (index, word) in expected.iter().enumerate() {
+        instructions.push(bpf_stmt(
+            (libc::BPF_LD | libc::BPF_W | libc::BPF_ABS) as u16,
+            args + 2 * 8 + (index as u32 * 4),
+        ));
+        instructions.push(bpf_jump(jump_eq, *word, 1, 0));
+        instructions.push(seccomp_ret(seccomp_errno(libc::EPERM)));
+    }
+    instructions.push(seccomp_ret(libc::SECCOMP_RET_ALLOW));
 }
 
 fn seccomp_ret(action: u32) -> libc::sock_filter {
@@ -2049,6 +2069,37 @@ mod tests {
             seccomp_syscall_action(libc::SYS_clone3),
             seccomp_errno(libc::ENOSYS)
         );
+    }
+
+    #[test]
+    fn only_compile_profile_accepts_the_rustc_exec_receipt() {
+        let compile = seccomp_filter_instructions(SeccompProfile::Compile);
+        let run = seccomp_filter_instructions(SeccompProfile::Run);
+        let mut receipt = Vec::new();
+        allow_rustc_exec_receipt(&mut receipt);
+        assert_eq!(receipt[0].k, libc::SYS_recvfrom as u32);
+        assert_eq!(receipt[0].jf as usize, receipt.len() - 1);
+        assert_eq!(receipt[2].k, 8);
+        assert_eq!(receipt.last().unwrap().k, libc::SECCOMP_RET_ALLOW);
+        for (i, check) in receipt[1..receipt.len() - 1].chunks_exact(3).enumerate() {
+            assert_eq!(check[0].k, 32 + 4 * i as u32);
+            assert_eq!(check[1].k, if i == 0 { 8 } else { 0 });
+            assert_eq!((check[1].jt, check[1].jf), (1, 0));
+            assert_eq!(check[2].k, seccomp_errno(libc::EPERM));
+        }
+        assert_eq!(compile[4].k, libc::SYS_recvfrom as u32);
+        assert_ne!(run[4].jf, receipt[0].jf);
+        for profile in [SeccompProfile::Compile, SeccompProfile::Run] {
+            let denied = seccomp_denied_syscalls(profile);
+            for nr in [
+                libc::SYS_recvfrom,
+                libc::SYS_sendto,
+                libc::SYS_bind,
+                libc::SYS_connect,
+            ] {
+                assert!(denied.contains(&nr));
+            }
+        }
     }
 
     #[test]
