@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import App from '../src/App.vue';
+import SourceEditor from '../src/components/SourceEditor.vue';
 import { SETUP_WELCOME_STORAGE_KEY } from '../src/composables/useSetupWelcome';
 import { WORKSPACE_STORAGE_KEY } from '../src/services/workspaceStore';
 
@@ -115,10 +116,13 @@ test('browser F5 starts a run and Shift+F5 stops polling without reloading', asy
   const app = mount(App);
   try {
     await flushPromises();
+    const editor = app.getComponent(SourceEditor).vm.editorView as import('@codemirror/view').EditorView;
+    editor.dispatch({ selection: { anchor: 5 } });
     const run = new KeyboardEvent('keydown', { key: 'F5', cancelable: true });
     window.dispatchEvent(run);
     await flushPromises();
     expect(run.defaultPrevented).toBe(true);
+    expect(app.get('[data-testid="ide-status-bar"]').text()).toContain('Ln 1, Col 6');
     expect(app.get('[data-testid="ide-status-phase"]').text()).toMatch(/polling|queued/i);
     const stop = new KeyboardEvent('keydown', { key: 'F5', shiftKey: true, cancelable: true });
     window.dispatchEvent(stop);

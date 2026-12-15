@@ -503,7 +503,6 @@ async function runActive(): Promise<void> {
   if (!file || !canRun.value) return;
   terminal?.showOutput();
   ide.showPanel();
-  cursor.value = { line: 1, column: 1 };
   if (usesDesktop.value) {
     if (workspace.isDesktop.value) {
       const saved = await workspace.saveActive();
