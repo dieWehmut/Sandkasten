@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -28,7 +28,8 @@ async function createVerifierWorkspace() {
   );
   await copyFile(path.join(desktopRoot, 'package.json'), path.join(workspaceDesktopRoot, 'package.json'));
   await symlink(path.join(desktopRoot, 'node_modules'), path.join(workspaceDesktopRoot, 'node_modules'), 'dir');
-  return { root, verifier: path.join(workspaceDesktopRoot, 'scripts', 'verify-installer.mjs') };
+  const { version } = JSON.parse(await readFile(path.join(workspaceDesktopRoot, 'package.json'), 'utf8'));
+  return { root, version, verifier: path.join(workspaceDesktopRoot, 'scripts', 'verify-installer.mjs') };
 }
 
 async function createInstaller(installer, sevenZip) {
@@ -74,7 +75,7 @@ test('verifies both default Windows installers without arguments', async (contex
   const workspace = await createVerifierWorkspace();
   context.after(() => rm(workspace.root, { recursive: true, force: true }));
   const sevenZip = await getPath7za();
-  const installers = defaultInstallerPaths(workspace.root, '0.1.0');
+  const installers = defaultInstallerPaths(workspace.root, workspace.version);
   for (const installer of installers) await createInstaller(installer, sevenZip);
 
   const result = runVerifier(workspace.verifier);
@@ -87,7 +88,7 @@ test('verifies both default Windows installers without arguments', async (contex
 test('reports both missing default Windows installers without arguments', async (context) => {
   const workspace = await createVerifierWorkspace();
   context.after(() => rm(workspace.root, { recursive: true, force: true }));
-  const installers = defaultInstallerPaths(workspace.root, '0.1.0');
+  const installers = defaultInstallerPaths(workspace.root, workspace.version);
 
   const result = runVerifier(workspace.verifier);
 
@@ -100,7 +101,7 @@ test('verifies only the installer selected with --file', async (context) => {
   const workspace = await createVerifierWorkspace();
   context.after(() => rm(workspace.root, { recursive: true, force: true }));
   const sevenZip = await getPath7za();
-  const installers = defaultInstallerPaths(workspace.root, '0.1.0');
+  const installers = defaultInstallerPaths(workspace.root, workspace.version);
   await createInstaller(installers[1], sevenZip);
 
   const result = runVerifier(workspace.verifier, ['--file', installers[1]]);
