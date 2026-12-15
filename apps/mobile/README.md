@@ -89,7 +89,7 @@ try {
 ```
 
 `LiveControlTest` 应报告 `OK (2 tests)`。去掉 `-e class dev.sandkasten.mobile.LiveControlTest`，
-保留 `gateway` 和 `token`，整套应报告 `OK (8 tests)`。缺少参数、服务离线或凭据无效都会失败。
+保留 `gateway` 和 `token`，整套应报告 `OK (20 tests)`。缺少参数、服务离线或凭据无效都会失败。
 以 JUnit 报告为准，单看进程退出码可能漏掉失败。测试结束后关闭 Windows 临时入口，在 WSL 执行 `bash apps/mobile/scripts/live-gateway.sh stop`。使用了回环映射时再执行 `adb -s $serial reverse --remove tcp:18082`。
 
 - 第一项从控制台验证执行，再通过工作栏运行含标准输入的程序。切换前后台、重建 Activity 后按原 ID

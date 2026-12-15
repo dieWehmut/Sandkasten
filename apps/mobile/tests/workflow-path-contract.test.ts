@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -136,5 +137,30 @@ it('runs the installed live-control suite with the authenticated loopback API in
   expect(workflow).toContain('MOBILE_E2E_ADDRESS: http://127.0.0.1:18080')
   expect(nativeAcceptance).toContain('reverse tcp:18080 tcp:18080')
   expect(nativeAcceptance).toContain('-e gateway http://127.0.0.1:18080 -e token "$SANDKASTEN_API_TOKEN"')
-  expect(nativeAcceptance).toContain('^OK \\(8 tests\\)')
+  expect(nativeAcceptance).toContain('shell am instrument -w -r')
+  expect(nativeAcceptance).toContain('node "$task_root/apps/mobile/scripts/verify-instrumentation.mjs" < "$evidence/instrumentation.txt"')
+})
+
+it('requires all 20 Android tests to pass, even if JUnit prints an OK summary after a skip', () => {
+  const verifier = resolve(testDirectory, '../scripts/verify-instrumentation.mjs')
+  const pass = 'INSTRUMENTATION_STATUS_CODE: 1\r\nINSTRUMENTATION_STATUS_CODE: 0\r\n'
+  const summary = 'OK (20 tests)\r\nINSTRUMENTATION_CODE: -1\r\n'
+  const run = (input: string) => spawnSync(process.execPath, [verifier], { input, encoding: 'utf8' }).status
+
+  expect(run(pass.repeat(20) + summary)).toBe(0)
+  expect(run(pass.repeat(8) + 'OK (8 tests)\n')).toBe(1)
+  expect(run(pass.repeat(19) + summary)).toBe(1)
+  expect(run(pass.repeat(20) + 'OK (8 tests)\n')).toBe(1)
+  expect(run(pass.repeat(21) + summary)).toBe(1)
+  expect(run(pass.repeat(20))).toBe(1)
+  for (const marker of [
+    'INSTRUMENTATION_STATUS_CODE: -2',
+    'INSTRUMENTATION_STATUS_CODE: -3',
+    'INSTRUMENTATION_STATUS_CODE: -4',
+    'FAILURES!!!',
+    'INSTRUMENTATION_FAILED',
+    'shortMsg=Process crashed',
+  ]) {
+    expect(run(pass.repeat(20) + marker + '\n' + summary), marker).toBe(1)
+  }
 })

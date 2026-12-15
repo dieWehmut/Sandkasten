@@ -170,12 +170,11 @@ adb -s "$MOBILE_E2E_DEVICE" logcat -c
 adb -s "$MOBILE_E2E_DEVICE" install -r "$apk_dir/app-debug.apk"
 adb -s "$MOBILE_E2E_DEVICE" install -r -t "$apk_dir/app-debug-androidTest.apk"
 adb -s "$MOBILE_E2E_DEVICE" reverse tcp:18080 tcp:18080
-adb -s "$MOBILE_E2E_DEVICE" shell am instrument -w \
+adb -s "$MOBILE_E2E_DEVICE" shell am instrument -w -r \
   -e gateway http://127.0.0.1:18080 -e token "$SANDKASTEN_API_TOKEN" \
   dev.sandkasten.mobile.test/androidx.test.runner.AndroidJUnitRunner | tee "$evidence/instrumentation.txt"
-# am instrument may return exit 0 even when a JUnit assertion failed.
-grep -Eq '^OK \(8 tests\)[[:space:]]*$' "$evidence/instrumentation.txt"
-if grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|shortMsg=' "$evidence/instrumentation.txt"; then exit 1; fi
+# A zero exit status and an OK summary can still hide skipped tests.
+node "$task_root/apps/mobile/scripts/verify-instrumentation.mjs" < "$evidence/instrumentation.txt"
 
 (cd "$task_root/apps/mobile" && npm run test:android-e2e) 2>&1 | tee "$evidence/native-e2e.log"
 node --input-type=module - "$evidence" <<'JS'
