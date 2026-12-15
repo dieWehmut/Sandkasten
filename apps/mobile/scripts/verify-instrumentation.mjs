@@ -4,7 +4,10 @@ import { readFileSync } from 'node:fs'
 // The suite includes 12 pairing tests and 8 installed-app tests.
 const expected = 20
 const lines = readFileSync(0, 'utf8').split(/\r?\n/).map(line => line.trimEnd())
-const summaries = lines.filter(line => line.startsWith('OK ('))
+// The result stream can start on the label line or continue on the next line.
+const summaries = lines
+  .map(line => line.replace(/^INSTRUMENTATION_RESULT:\s*stream=\s*/, ''))
+  .filter(line => line.startsWith('OK ('))
 const passed = lines.filter(line => line === 'INSTRUMENTATION_STATUS_CODE: 0').length
 const failed = lines.some(line =>
   /^INSTRUMENTATION_STATUS_CODE: -/.test(line) ||

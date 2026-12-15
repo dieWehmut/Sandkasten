@@ -143,11 +143,19 @@ it('runs the installed live-control suite with the authenticated loopback API in
 
 it('requires all 20 Android tests to pass, even if JUnit prints an OK summary after a skip', () => {
   const verifier = resolve(testDirectory, '../scripts/verify-instrumentation.mjs')
-  const pass = 'INSTRUMENTATION_STATUS_CODE: 1\r\nINSTRUMENTATION_STATUS_CODE: 0\r\n'
-  const summary = 'OK (20 tests)\r\nINSTRUMENTATION_CODE: -1\r\n'
+  const pass = [
+    'INSTRUMENTATION_STATUS: numtests=20',
+    'INSTRUMENTATION_STATUS_CODE: 1',
+    'INSTRUMENTATION_STATUS: stream=.',
+    'INSTRUMENTATION_STATUS_CODE: 0',
+    '',
+  ].join('\r\n')
+  const summary = 'INSTRUMENTATION_RESULT: stream=\r\nTime: 74.028\r\n\r\nOK (20 tests)\r\n\r\nINSTRUMENTATION_CODE: -1\r\n'
   const run = (input: string) => spawnSync(process.execPath, [verifier], { input, encoding: 'utf8' }).status
 
   expect(run(pass.repeat(20) + summary)).toBe(0)
+  expect(run(pass.repeat(20) + 'INSTRUMENTATION_RESULT: stream=OK (20 tests)\nINSTRUMENTATION_CODE: -1\n')).toBe(0)
+  expect(run(pass.repeat(20) + 'INSTRUMENTATION_STATUS: stream=OK (20 tests)\n')).toBe(1)
   expect(run(pass.repeat(8) + 'OK (8 tests)\n')).toBe(1)
   expect(run(pass.repeat(19) + summary)).toBe(1)
   expect(run(pass.repeat(20) + 'OK (8 tests)\n')).toBe(1)
