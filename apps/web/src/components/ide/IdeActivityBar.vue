@@ -12,13 +12,14 @@ import { activityAriaKeyshortcuts } from '../../state/keyboardShortcuts';
 // with unsaved changes, the role the reference gives its source-control badge.
 const props = withDefaults(defineProps<{
   active: IdeActivity;
+  desktop?: boolean;
   sidebarVisible: boolean;
   badges?: Partial<Record<IdeActivity, number>>;
   /** The theme the page currently paints, so the toggle shows the way out of it. */
   theme?: Theme;
   /** The host platform, used for platform-correct shortcut metadata. */
   platform?: string;
-}>(), { theme: 'dark' });
+}>(), { theme: 'dark', desktop: true });
 const emit = defineEmits<{ select: [activity: IdeActivity]; openSettings: []; toggleTheme: [] }>();
 const t = useTranslation();
 
@@ -30,6 +31,10 @@ const items: Array<{ id: IdeActivity; labelKey: Parameters<typeof t>[0]; icon: C
   { id: 'runs', labelKey: 'ide.activity.runs', icon: Clock },
   { id: 'context', labelKey: 'ide.activity.context', icon: Info },
 ];
+
+const visibleItems = computed(() => props.desktop
+  ? items
+  : items.filter(({ id }) => id !== 'remote' && id !== 'source-control'));
 
 const badgeFor = (id: IdeActivity): number => Math.max(0, Math.trunc(props.badges?.[id] ?? 0));
 const labelFor = (item: { id: IdeActivity; labelKey: Parameters<typeof t>[0] }): string => {
@@ -45,7 +50,7 @@ const themeLabel = computed(() => t(props.theme === 'light' ? 'header.theme.useD
 <template>
   <nav class="ide-activity" :aria-label="t('ide.activity.label')" data-testid="ide-activity-bar">
     <button
-      v-for="item in items"
+      v-for="item in visibleItems"
       :key="item.id"
       type="button"
       class="ide-activity__button"

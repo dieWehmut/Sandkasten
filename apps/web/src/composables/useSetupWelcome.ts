@@ -9,6 +9,8 @@ export interface SetupWelcomeStorage {
 
 interface SetupWelcomeEnvironment {
   storage?: SetupWelcomeStorage;
+  /** A hosted runner is already set up. Help can still open the guide. */
+  startInEditor?: boolean;
 }
 
 export interface SetupWelcomeController {
@@ -38,7 +40,7 @@ export function useSetupWelcome(environment: SetupWelcomeEnvironment = {}): Setu
   }
 
   const seen = ref(hasSeenGuide);
-  const isGuideOpen = ref(!hasSeenGuide);
+  const isGuideOpen = ref(!hasSeenGuide && !environment.startInEditor);
 
   function dismiss(): void {
     const wasSeen = seen.value;

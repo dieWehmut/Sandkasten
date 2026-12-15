@@ -1252,14 +1252,20 @@ describe('desktop workbench', () => {
     expect(wrapper.get('[data-testid="workspace-search-case"]').attributes('aria-pressed')).toBe('true');
   });
 
-  test('explains that search needs the desktop app in the browser build', async () => {
+  test('searches scratch files in the browser and respects case sensitivity', async () => {
     const wrapper = mount(App);
     await flushPromises();
-
     await wrapper.get('[data-activity="search"]').trigger('click');
+    const input = wrapper.get<HTMLInputElement>('[data-testid="workspace-search-input"]');
+    expect(input.element.disabled).toBe(false);
+    await input.setValue('HELLO');
+    await wrapper.get('[data-testid="workspace-search-form"]').trigger('submit');
     await flushPromises();
-    expect(wrapper.get('[data-testid="workspace-search-unavailable"]').text()).toMatch(/desktop/i);
-    expect(wrapper.get<HTMLInputElement>('[data-testid="workspace-search-input"]').element.disabled).toBe(true);
+    expect(wrapper.get('[data-match-path="main.py"]').text()).toContain('Hello');
+    await wrapper.get('[data-testid="workspace-search-case"]').trigger('click');
+    await wrapper.get('[data-testid="workspace-search-form"]').trigger('submit');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="workspace-search-empty"]').exists()).toBe(true);
   });
 
   test('lists the SSH hosts and hands a chosen one to the terminal session', async () => {
@@ -1295,13 +1301,21 @@ describe('desktop workbench', () => {
     expect(opened).toEqual([]);
   });
 
-  test('explains that the remote explorer needs the desktop app in the browser build', async () => {
+  test('the browser has no desktop activity, command or shortcut for SSH or Git', async () => {
     const wrapper = mount(App);
     await flushPromises();
-
-    await wrapper.get('[data-activity="remote"]').trigger('click');
+    for (const activity of ['remote', 'source-control']) {
+      expect(wrapper.find(`[data-activity="${activity}"]`).exists()).toBe(false);
+    }
+    for (const key of ['M', 'G']) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, shiftKey: true }));
+      await flushPromises();
+      expect(wrapper.find('[data-testid="workspace-explorer"]').exists()).toBe(true);
+    }
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'P', ctrlKey: true, shiftKey: true }));
     await flushPromises();
-    expect(wrapper.get('[data-testid="remote-desktop-only"]').text()).toMatch(/desktop/i);
+    expect(wrapper.find('[data-command="view.showRemote"]').exists()).toBe(false);
+    expect(wrapper.find('[data-command="view.showSourceControl"]').exists()).toBe(false);
   });
 
   test('opens a folder from the File menu and replies to menu commands', async () => {
@@ -1416,21 +1430,12 @@ describe('desktop workbench', () => {
     expect(isolated.attributes('title')).toContain('WSL2');
   });
 
-  test('keeps the browser build from offering either desktop backend', async () => {
+  test('keeps the browser build on the in-memory workspace and the API backend', async () => {
     const wrapper = mount(App);
     await flushPromises();
 
-    const rows = await openDropdown(wrapper, '[data-testid="ide-backend-select"]');
-    expect(dropdownRow(rows, 'local').attributes('aria-disabled')).toBe('true');
-    expect(dropdownRow(rows, 'isolated').attributes('aria-disabled')).toBe('true');
-  });  test('keeps the browser build on the in-memory workspace and the API backend', async () => {
-    const wrapper = mount(App);
-    await flushPromises();
-
-    wrapper.get('[data-testid="ide-status-bar"]');
     expect(wrapper.get('[data-testid="ide-status-bar"]').attributes('data-backend')).toBe('api');
-    const rows = await openDropdown(wrapper, '[data-testid="ide-backend-select"]');
-    expect(dropdownRow(rows, 'local').attributes('aria-disabled')).toBe('true');
+    expect(wrapper.find('[data-testid="ide-backend-select"]').exists()).toBe(false);
     expect(wrapper.find('[data-action="ide-open-folder"]').exists()).toBe(false);
     expect(wrapper.get('[data-path="main.py"]').text()).toContain('main.py');
   });

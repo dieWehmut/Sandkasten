@@ -23,7 +23,7 @@ function messageFrom(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function useWorkspaceSearch(): WorkspaceSearchController {
+export function useWorkspaceSearch(search = searchWorkspace): WorkspaceSearchController {
   const state = ref<WorkspaceSearchState>('idle');
   const query = ref('');
   const caseSensitive = ref(false);
@@ -59,7 +59,7 @@ export function useWorkspaceSearch(): WorkspaceSearchController {
     state.value = 'searching';
     error.value = undefined;
     try {
-      const result = await searchWorkspace(next, sensitivity);
+      const result = await search(next, sensitivity);
       if (current !== generation) return;
       results.value = result.files;
       fileCount.value = result.fileCount;

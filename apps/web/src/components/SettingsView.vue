@@ -19,6 +19,7 @@ const props = defineProps<{
   preference: ThemePreference; theme: Theme; colors: AppearanceColors; colorScheme: ColorScheme;
   locale: Locale; t: Translator; connectionState: ConnectionState; apiEndpoint: string;
   platform?: string;
+  pairingEnabled?: boolean;
   customized?: Partial<Record<AppearanceColor, boolean>>;
   userSettings?: UserSettings;
 }>();
@@ -89,7 +90,9 @@ function existingCount(section: Section): number {
   if (section === 'workbench') return Number(matches(['header.history.show'], false, '', section)) + Number(matches(['header.inspector.show'], false, '', section));
   return 0;
 }
-const visibleSections = computed(() => sections.filter((section) => existingCount(section.id) + visibleRows(section.id).length > 0));
+const visibleSections = computed(() => sections.filter((section) =>
+  (section.id !== 'pairing' || props.pairingEnabled)
+    && existingCount(section.id) + visibleRows(section.id).length > 0));
 const current = computed(() => visibleSections.value.find((section) => section.id === selected.value) ?? visibleSections.value[0]);
 const searching = computed(() => Boolean(search.value.trim()));
 const renderedSections = computed(() => searching.value ? visibleSections.value : current.value ? [current.value] : []);

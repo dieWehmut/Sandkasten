@@ -13,6 +13,7 @@ const props = withDefaults(defineProps<{
   runtimes: Runtime[];
   language: string;
   backend: ExecutionBackend;
+  desktop?: boolean;
   localAvailable?: boolean;
   isolatedAvailable?: boolean;
   phase: ExecutionPhase;
@@ -20,7 +21,7 @@ const props = withDefaults(defineProps<{
   canResume?: boolean;
   dirty?: boolean;
   disabled?: boolean;
-}>(), { localAvailable: false, isolatedAvailable: false, canResume: false, dirty: false, disabled: false });
+}>(), { desktop: true, localAvailable: false, isolatedAvailable: false, canResume: false, dirty: false, disabled: false });
 
 const emit = defineEmits<{
   'update:language': [language: string];
@@ -72,7 +73,7 @@ const backendOptions = computed<DropdownOption[]>(() => [
       @update:model-value="emit('update:language', $event)"
     />
     <div class="ide-toolbar__actions">
-      <div class="ide-backend" :title="backendHint">
+      <div v-if="desktop" class="ide-backend" :title="backendHint">
         <span class="ide-backend__label">{{ t('ide.backend.label') }}</span>
         <DropdownSelect
           :model-value="backend"

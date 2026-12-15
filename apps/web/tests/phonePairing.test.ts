@@ -9,6 +9,7 @@ const PAIRING_URL = 'http://127.0.0.1:18082/pairing?embed=1';
 const PAIRING_ORIGIN = 'http://127.0.0.1:18082';
 
 const settingsProps = {
+  pairingEnabled: true,
   preference: 'system' as const,
   theme: 'dark' as const,
   colors: { accent: '#f077af', background: '#1a1c1f', foreground: '#f2f3f5' },
@@ -45,6 +46,14 @@ afterEach(() => {
 });
 
 describe('phone pairing settings section', () => {
+  test('excludes both the pairing page and its search result on remote websites', async () => {
+    const wrapper = track(mount(SettingsView, { props: { ...settingsProps, pairingEnabled: false } }));
+    expect(wrapper.find('[data-section="pairing"]').exists()).toBe(false);
+    await wrapper.get('input[type="search"]').setValue('pairing');
+    expect(wrapper.find('[data-action="settings-open-pairing"]').exists()).toBe(false);
+    expect(wrapper.find('iframe').exists()).toBe(false);
+  });
+
   test('stays unmounted until the pairing section is opened, then embeds the fixed URL', async () => {
     const wrapper = track(mount(SettingsView, { props: settingsProps }));
     // The default section is appearance: no pairing frame may exist yet.

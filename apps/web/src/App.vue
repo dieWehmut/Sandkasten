@@ -18,6 +18,7 @@ import { useLocalRunner } from './composables/useLocalRunner';
 import { useRunHistory } from './composables/useRunHistory';
 import { useWorkspace } from './composables/useWorkspace';
 import { useEditorHistory } from './composables/useEditorHistory';
+import { searchScratchWorkspace } from './services/workspaceSearch';
 import { useWorkspaceSearch } from './composables/useWorkspaceSearch';
 import { useRemoteHosts } from './composables/useRemoteHosts';
 import { useSourceControl } from './composables/useSourceControl';
@@ -57,7 +58,6 @@ const apiRuntime = useApiRuntimeMode({
 const runHistory = useRunHistory(20);
 const runner = useRunner({ history: runHistory, apiEnabled: apiRuntime.hasBackend });
 const local = useLocalRunner({ bridge, history: runHistory });
-const search = useWorkspaceSearch();
 const remote = useRemoteHosts(bridge?.remote);
 const sourceControl = useSourceControl();
 const userSettings = useUserSettings();
@@ -98,7 +98,12 @@ const colorScheme = useColorScheme();
 const appearance = useAppearance(theme.theme, colorScheme.colorScheme);
 const layout = useMediaLayout();
 const locale = useLocale();
-const setupWelcome = useSetupWelcome();
+// Keep self-install instructions on local and unconfigured builds. A hosted
+// site with a configured runner is ready to use on its very first visit.
+const localPage = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+const setupWelcome = useSetupWelcome({
+  startInEditor: !bridge && !localPage && apiRuntime.hasBackend.value,
+});
 const notifications = useNotifications();
 const compactHistoryOpen = ref(layout.isDesktop.value);
 const compactInspectorOpen = ref(layout.isDesktop.value);
@@ -142,6 +147,11 @@ function filePaths(nodes: readonly WorkspaceTreeNode[]): string[] {
 const workspacePaths = computed(() => [...new Set([
   ...filePaths(workspace.tree.value), ...workspace.files.value.map((file) => file.path),
 ])]);
+const search = useWorkspaceSearch(bridge ? undefined : (query, caseSensitive = false) => {
+  const buffers = new Map(workspace.files.value.map((file) => [file.path, file.source]));
+  return searchScratchWorkspace(query, caseSensitive, workspacePaths.value,
+    async (path) => buffers.get(path) ?? workspace.store.read(path));
+});
 // Whether the tree holds anything the "collapse folders" action can fold.
 const hasDirectories = computed(() => {
   const walk = (nodes: readonly WorkspaceTreeNode[]): boolean => nodes.some((node) => node.type === 'directory');
@@ -340,6 +350,7 @@ function toggleInspector(): void {
 function showSearch(): void {
   if (ideMode.value) {
     ide.showActivity('search');
+    void nextTick(focusSearch);
     return;
   }
   compactSearchOpen.value = true;
@@ -347,8 +358,13 @@ function showSearch(): void {
   compactHistoryOpen.value = false;
 }
 
+function focusSearch(): void {
+  document.querySelector<HTMLInputElement>('[data-testid="workspace-search-input"]')?.focus();
+}
+
 function selectActivity(activity: Parameters<typeof ide.selectActivity>[0]): void {
   ide.selectActivity(activity);
+  if (activity === 'search' && ide.sidebarVisible.value) void nextTick(focusSearch);
   // The remote host list is read from the SSH config, so it is loaded when its
   // view is opened rather than on every app start.
   if (activity === 'remote' && ide.sidebarVisible.value) void remote.load();
@@ -749,9 +765,9 @@ const paletteCommands = computed<PaletteCommand[]>(() => {
     command('navigation.forward', 'view', 'navigation.forward', 'Alt+Right', editorHistory.canForward.value),
     command('view.showExplorer', 'view', 'ide.activity.explorer', `${modifier}Shift+E`, ideMode.value),
     command('view.showSearch', 'view', 'ide.activity.search', `${modifier}Shift+F`),
-    command('view.showSourceControl', 'view', 'ide.activity.sourceControl', `${modifier}Shift+G`, ideMode.value),
+    command('view.showSourceControl', 'view', 'ide.activity.sourceControl', `${modifier}Shift+G`, ideMode.value && workspace.isDesktop.value),
     command('view.showRuns', 'view', 'ide.activity.runs', `${modifier}Shift+U`, ideMode.value),
-    command('view.showRemote', 'view', 'ide.activity.remote', `${modifier}Shift+M`, ideMode.value),
+    command('view.showRemote', 'view', 'ide.activity.remote', `${modifier}Shift+M`, ideMode.value && workspace.isDesktop.value),
     command('view.showContext', 'view', 'ide.activity.context', `${modifier}Shift+I`, ideMode.value),
     command('view.toggleSidebar', 'view', 'palette.sidebar', `${modifier}B`, ideMode.value),
     command('view.togglePanel', 'view', 'palette.panel', `${modifier}J`),
@@ -891,6 +907,7 @@ function onKeydown(event: KeyboardEvent): void {
   // Ctrl/Cmd+Shift+E must not fall through to the plain Ctrl/Cmd+E file picker.
   const view = activityFromKeyboardEvent(event, bridge?.platform);
   if (view) {
+    if (!bridge && (view === 'remote' || view === 'source-control')) return;
     event.preventDefault();
     // Every view but search has an activity bar entry and a sidebar; search's
     // compact surface is the edge sheet, so the same key opens that instead of
@@ -926,7 +943,7 @@ function onKeydown(event: KeyboardEvent): void {
     // The palette advertises this accelerator, so it has to be bound too.
     event.preventDefault();
     openSettings();
-  } else if (key === 'o' && !event.shiftKey) {
+  } else if (key === 'o' && !event.shiftKey && bridge) {
     event.preventDefault();
     openFolder();
   }
@@ -1181,6 +1198,7 @@ onBeforeUnmount(() => {
           :t="locale.t"
           :connection-state="runner.connectionState.value"
           :api-endpoint="apiRuntime.apiBaseUrl.value"
+          :pairing-enabled="Boolean(bridge)"
           :platform="bridge?.platform"
           :user-settings="userSettings.settings.value"
           @back="closeSettings"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { CaseSensitive, Search, X } from '@lucide/vue';
 import type { WorkspaceSearchFile } from '../../services/workspaceSearch';
 import type { WorkspaceSearchState } from '../../composables/useWorkspaceSearch';
@@ -18,6 +19,7 @@ const props = withDefaults(defineProps<{
   truncated?: boolean;
   error?: string;
   desktop?: boolean;
+  scratch?: boolean;
   busy?: boolean;
   iconTheme?: IconTheme;
 }>(), {
@@ -34,6 +36,7 @@ const emit = defineEmits<{
 }>();
 
 const t = useTranslation();
+const available = computed(() => props.desktop || props.scratch);
 
 function submit(): void {
   const value = props.query.trim();
@@ -83,7 +86,7 @@ function emptyLabel(): string {
           spellcheck="false"
           :placeholder="t('ide.search.placeholder')"
           :aria-label="t('ide.search.label')"
-          :disabled="!desktop"
+          :disabled="!available"
           @input="emit('update:query', ($event.target as HTMLInputElement).value)"
         >
         <button
@@ -108,7 +111,7 @@ function emptyLabel(): string {
           :aria-pressed="caseSensitive"
           :aria-label="t('ide.search.matchCase')"
           :title="t('ide.search.matchCase')"
-          :disabled="!desktop"
+          :disabled="!available"
           @click="toggleCase(!caseSensitive)"
         >
           <CaseSensitive :size="14" aria-hidden="true" />
@@ -116,8 +119,8 @@ function emptyLabel(): string {
       </div>
     </form>
 
-    <p v-if="!desktop" class="empty-state ide-search__hint" data-testid="workspace-search-unavailable">
-      {{ t('ide.search.desktopOnly') }}
+    <p v-if="!desktop && state === 'idle'" class="empty-state ide-search__hint" data-testid="workspace-search-unavailable">
+      {{ t(scratch ? 'ide.search.browserScope' : 'ide.search.desktopOnly') }}
     </p>
     <p v-else-if="error" class="ide-explorer__error" role="alert">{{ error }}</p>
     <div
@@ -127,13 +130,13 @@ function emptyLabel(): string {
       aria-live="polite"
       aria-atomic="true"
     >
-      <p v-if="desktop && state === 'searching'" class="empty-state ide-search__hint" data-testid="workspace-search-busy">
+      <p v-if="available && state === 'searching'" class="empty-state ide-search__hint" data-testid="workspace-search-busy">
         {{ t('ide.search.searching') }}
       </p>
-      <p v-else-if="desktop && state === 'empty'" class="empty-state ide-search__hint" data-testid="workspace-search-empty">
+      <p v-else-if="available && state === 'empty'" class="empty-state ide-search__hint" data-testid="workspace-search-empty">
         {{ emptyLabel() }}
       </p>
-      <template v-else-if="desktop && files.length">
+      <template v-else-if="available && files.length">
         <p class="ide-search__summary" data-testid="workspace-search-summary">{{ resultsSummary() }}</p>
         <p v-if="truncated" class="ide-search__truncated" data-testid="workspace-search-truncated">
           {{ t('ide.search.truncated') }}
@@ -141,7 +144,7 @@ function emptyLabel(): string {
       </template>
     </div>
 
-    <template v-if="desktop && !error && state !== 'searching' && state !== 'empty' && files.length">
+    <template v-if="available && !error && state !== 'searching' && state !== 'empty' && files.length">
       <ul class="ide-search__results" :aria-label="t('ide.search.resultsLabel')">
         <li v-for="file in files" :key="file.path" class="ide-search__file" :data-match-path="file.path">
           <span class="ide-search__file-head">

@@ -26,6 +26,16 @@ describe('useSetupWelcome', () => {
     expect(storage.getItem).toHaveBeenCalledWith('sandkasten-install-guide-seen');
   });
 
+  test('a configured hosted runner starts in the editor and still offers setup in Help', () => {
+    const storage = createStorage();
+    const setup = useSetupWelcome({ storage, startInEditor: true });
+    expect(setup.isGuideOpen.value).toBe(false);
+    expect(setup.seen.value).toBe(false);
+    expect(storage.setItem).not.toHaveBeenCalled();
+    setup.reopen();
+    expect(setup.isGuideOpen.value).toBe(true);
+  });
+
   test('dismisses, persists the exact seen flag, and can reopen without clearing it', () => {
     const storage = createStorage();
     const setup = useSetupWelcome({ storage });

@@ -245,6 +245,7 @@ const editorPanelId = `${editorTabsId}-panel`;
 const isIde = computed(() => props.layoutMode === 'desktop');
 const dirtyPaths = computed(() => props.files.filter((file) => file.dirty).map((file) => file.path));
 const sidebarTitle = computed(() => {
+  if (props.activity === 'search') return t('ide.activity.search');
   if (props.activity === 'runs') return t('history.title');
   if (props.activity === 'context') return t('inspector.title');
   if (props.activity === 'remote') return t('ide.activity.remote');
@@ -335,6 +336,7 @@ onBeforeUnmount(() => {
       <IdeActivityBar
         v-if="zenShowActivityBar"
         :active="activity"
+        :desktop="workspaceKind === 'desktop'"
         :sidebar-visible="sidebarVisible"
         :badges="{ explorer: dirtyPaths.length }"
         :theme="theme"
@@ -434,6 +436,7 @@ onBeforeUnmount(() => {
           :match-count="search?.matchCount.value ?? 0"
           :truncated="search?.truncated.value ?? false"
           :error="search?.error.value"
+          :scratch="workspaceKind === 'memory' && Boolean(search)"
           :desktop="workspaceKind === 'desktop'"
           :icon-theme="iconTheme"
           @update:query="emit('update:searchQuery', $event)"
@@ -522,6 +525,7 @@ onBeforeUnmount(() => {
           :runtimes="runtimes"
           :language="language"
           :backend="backend"
+          :desktop="workspaceKind === 'desktop'"
           :local-available="localAvailable"
           :isolated-available="isolatedAvailable"
           :phase="phase"
@@ -705,6 +709,7 @@ onBeforeUnmount(() => {
           :match-count="search?.matchCount.value ?? 0"
           :truncated="search?.truncated.value ?? false"
           :error="search?.error.value"
+          :scratch="workspaceKind === 'memory' && Boolean(search)"
           :desktop="workspaceKind === 'desktop'"
           :icon-theme="iconTheme"
           @update:query="emit('update:searchQuery', $event)"
