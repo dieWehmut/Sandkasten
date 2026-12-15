@@ -261,12 +261,22 @@ async function main() {
     // and the Remote Explorer each render real data from the main process.
     {
       const views = {};
-      // Explorer carries the reference's four header buttons.
-      views.explorerHeader = await page.evaluate(() => {
-        const header = document.querySelector('.ide-sidebar__header');
-        return Array.from(header?.querySelectorAll('button[data-action]') ?? [])
-          .map((button) => button.getAttribute('data-action'));
-      });
+      // The sidebar header controls the whole pane. The workspace row has
+      // its own disclosure button and the four file-tree actions.
+      const actions = (row) => page.locator(row + ' button[data-action]')
+        .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-action')));
+      views.explorerHeader = await actions('.ide-sidebar__header');
+      views.workspaceActions = await actions('.ide-workspace-root');
+      const toggle = page.locator('.ide-workspace-root [data-action="toggle-workspace"]');
+      const explorer = page.locator('[data-testid="workspace-explorer"]');
+      await explorer.waitFor({ state: 'visible' });
+      await toggle.click();
+      await explorer.waitFor({ state: 'hidden' });
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+      assert.equal(await page.locator('[data-action="ide-collapse-sidebar"]').isVisible(), true);
+      await toggle.click();
+      await explorer.waitFor({ state: 'visible' });
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
 
       // Search: a real query over the opened folder lists files with matches.
       await page.click('[data-activity="search"]');
@@ -725,8 +735,9 @@ async function main() {
     // The sidebar resource manager: each view renders real data, the commit
     // round-trips, the remote entry reaches the terminal, and the neutral
     // editor/chrome surfaces match the Light Modern workbench.
-    assert.deepEqual(checks.sidebarViews?.explorerHeader, [
-      'ide-new-file', 'ide-new-folder', 'ide-refresh-tree', 'ide-collapse-folders', 'ide-collapse-sidebar',
+    assert.deepEqual(checks.sidebarViews?.explorerHeader, ['ide-collapse-sidebar']);
+    assert.deepEqual(checks.sidebarViews?.workspaceActions, [
+      'toggle-workspace', 'ide-new-file', 'ide-new-folder', 'ide-refresh-tree', 'ide-collapse-folders',
     ]);
     assert.ok(checks.sidebarViews?.search?.files.includes('pkg/util.py'), 'search must list the matching file');
     // The summary is localized, so the counts are asserted rather than the prose.
