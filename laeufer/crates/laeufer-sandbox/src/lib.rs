@@ -1287,6 +1287,7 @@ fn seccomp_filter_instructions(profile: SeccompProfile) -> Vec<libc::sock_filter
     if profile == SeccompProfile::Compile {
         allow_rustc_exec_receipt(&mut instructions);
     }
+    restrict_clone_namespace_flags(&mut instructions);
     for syscall in denied_syscalls {
         instructions.push(bpf_jump(
             (libc::BPF_JMP | libc::BPF_JEQ | libc::BPF_K) as u16,
@@ -1324,6 +1325,38 @@ fn allow_rustc_exec_receipt(instructions: &mut Vec<libc::sock_filter>) {
         instructions.push(bpf_jump(jump_eq, *word, 1, 0));
         instructions.push(seccomp_ret(seccomp_errno(libc::EPERM)));
     }
+    instructions.push(seccomp_ret(libc::SECCOMP_RET_ALLOW));
+}
+
+const CLONE_NAMESPACE_FLAG_MASK: u32 = (libc::CLONE_NEWNS
+    | libc::CLONE_NEWCGROUP
+    | libc::CLONE_NEWUTS
+    | libc::CLONE_NEWIPC
+    | libc::CLONE_NEWUSER
+    | libc::CLONE_NEWPID
+    | libc::CLONE_NEWNET) as u32;
+
+/// Sandboxed processes may keep using clone(2) for threads and ordinary child
+/// processes, but must never create new namespaces. The runner's own namespace
+/// and pivot_root setup runs in pre_exec before this filter is installed, and
+/// needs no CLONE_NEWUSER. Every namespace flag fits in the low 32 bits of
+/// args[0], so inspecting that word rejects each of them without restricting
+/// non-namespace flags or the exit signal bits.
+fn restrict_clone_namespace_flags(instructions: &mut Vec<libc::sock_filter>) {
+    let args = std::mem::offset_of!(libc::seccomp_data, args) as u32;
+    let jump_eq = (libc::BPF_JMP | libc::BPF_JEQ | libc::BPF_K) as u16;
+    let jump_set = (libc::BPF_JMP | libc::BPF_JSET | libc::BPF_K) as u16;
+    // Five instructions, skipped when the syscall number is not clone:
+    // [0] nr == SYS_clone ? continue : skip block
+    // [1] load low 32 bits of args[0] (clone flags)
+    // [2] flags & CLONE_NAMESPACE_FLAG_MASK != 0 ? EPERM : ALLOW
+    instructions.push(bpf_jump(jump_eq, libc::SYS_clone as u32, 0, 4));
+    instructions.push(bpf_stmt(
+        (libc::BPF_LD | libc::BPF_W | libc::BPF_ABS) as u16,
+        args,
+    ));
+    instructions.push(bpf_jump(jump_set, CLONE_NAMESPACE_FLAG_MASK, 0, 1));
+    instructions.push(seccomp_ret(seccomp_errno(libc::EPERM)));
     instructions.push(seccomp_ret(libc::SECCOMP_RET_ALLOW));
 }
 
@@ -2069,6 +2102,173 @@ mod tests {
             seccomp_syscall_action(libc::SYS_clone3),
             seccomp_errno(libc::ENOSYS)
         );
+    }
+
+    fn evaluate_seccomp_filter(
+        instructions: &[libc::sock_filter],
+        data: &libc::seccomp_data,
+    ) -> u32 {
+        let load = (libc::BPF_LD | libc::BPF_W | libc::BPF_ABS) as u16;
+        let jeq = (libc::BPF_JMP | libc::BPF_JEQ | libc::BPF_K) as u16;
+        let jset = (libc::BPF_JMP | libc::BPF_JSET | libc::BPF_K) as u16;
+        let ret = (libc::BPF_RET | libc::BPF_K) as u16;
+        let bytes = unsafe {
+            std::slice::from_raw_parts(
+                (data as *const libc::seccomp_data).cast::<u8>(),
+                std::mem::size_of::<libc::seccomp_data>(),
+            )
+        };
+        let mut pc = 0usize;
+        let mut acc = 0u32;
+        loop {
+            let instruction = instructions[pc];
+            if instruction.code == load {
+                let offset = instruction.k as usize;
+                acc = u32::from_ne_bytes(
+                    bytes[offset..offset + 4].try_into().expect("aligned word"),
+                );
+                pc += 1;
+            } else if instruction.code == jeq {
+                pc += 1
+                    + if acc == instruction.k {
+                        instruction.jt as usize
+                    } else {
+                        instruction.jf as usize
+                    };
+            } else if instruction.code == jset {
+                pc += 1
+                    + if acc & instruction.k != 0 {
+                        instruction.jt as usize
+                    } else {
+                        instruction.jf as usize
+                    };
+            } else if instruction.code == ret {
+                return instruction.k;
+            } else {
+                panic!("unsupported BPF instruction {:#x}", instruction.code);
+            }
+        }
+    }
+
+    fn evaluate_syscall(profile: SeccompProfile, nr: libc::c_long, args: [u64; 6]) -> u32 {
+        let data = libc::seccomp_data {
+            nr: nr as i32,
+            arch: audit_arch(),
+            instruction_pointer: 0,
+            args,
+        };
+        evaluate_seccomp_filter(&seccomp_filter_instructions(profile), &data)
+    }
+
+    #[test]
+    fn clone_filter_allows_thread_and_process_flags() {
+        let allowed_flags: &[(u32, &str)] = &[
+            (libc::CLONE_VM as u32, "CLONE_VM"),
+            (libc::CLONE_FS as u32, "CLONE_FS"),
+            (libc::CLONE_FILES as u32, "CLONE_FILES"),
+            (libc::CLONE_SIGHAND as u32, "CLONE_SIGHAND"),
+            (libc::CLONE_THREAD as u32, "CLONE_THREAD"),
+            (libc::CLONE_SYSVSEM as u32, "CLONE_SYSVSEM"),
+            (libc::CLONE_SETTLS as u32, "CLONE_SETTLS"),
+            (libc::CLONE_PARENT_SETTID as u32, "CLONE_PARENT_SETTID"),
+            (libc::CLONE_CHILD_CLEARTID as u32, "CLONE_CHILD_CLEARTID"),
+            (libc::CLONE_CHILD_SETTID as u32, "CLONE_CHILD_SETTID"),
+            (libc::CLONE_VFORK as u32, "CLONE_VFORK"),
+        ];
+        let exit_signal = libc::SIGCHLD as u32;
+        let mut combined = exit_signal;
+        for (flag, name) in allowed_flags {
+            combined |= *flag;
+            for profile in [SeccompProfile::Compile, SeccompProfile::Run] {
+                assert_eq!(
+                    evaluate_syscall(
+                        profile,
+                        libc::SYS_clone,
+                        [(*flag | exit_signal) as u64, 0, 0, 0, 0, 0],
+                    ),
+                    libc::SECCOMP_RET_ALLOW,
+                    "{name} should be permitted in {profile:?}"
+                );
+            }
+        }
+        for profile in [SeccompProfile::Compile, SeccompProfile::Run] {
+            assert_eq!(
+                evaluate_syscall(profile, libc::SYS_clone, [combined as u64, 0, 0, 0, 0, 0]),
+                libc::SECCOMP_RET_ALLOW
+            );
+            assert_eq!(
+                evaluate_syscall(profile, libc::SYS_clone, [0, 0, 0, 0, 0, 0]),
+                libc::SECCOMP_RET_ALLOW
+            );
+            assert_eq!(
+                evaluate_syscall(profile, libc::SYS_getpid, [0; 6]),
+                libc::SECCOMP_RET_ALLOW
+            );
+            assert_eq!(
+                evaluate_syscall(profile, libc::SYS_connect, [0; 6]),
+                seccomp_errno(libc::EPERM)
+            );
+            assert_eq!(
+                evaluate_syscall(profile, libc::SYS_clone3, [0; 6]),
+                seccomp_errno(libc::ENOSYS)
+            );
+        }
+    }
+
+    #[test]
+    fn clone_filter_rejects_namespace_flags() {
+        let namespace_flags: &[(u32, &str)] = &[
+            (libc::CLONE_NEWNS as u32, "CLONE_NEWNS"),
+            (libc::CLONE_NEWCGROUP as u32, "CLONE_NEWCGROUP"),
+            (libc::CLONE_NEWUTS as u32, "CLONE_NEWUTS"),
+            (libc::CLONE_NEWIPC as u32, "CLONE_NEWIPC"),
+            (libc::CLONE_NEWUSER as u32, "CLONE_NEWUSER"),
+            (libc::CLONE_NEWPID as u32, "CLONE_NEWPID"),
+            (libc::CLONE_NEWNET as u32, "CLONE_NEWNET"),
+        ];
+        let expected_mask = namespace_flags
+            .iter()
+            .fold(0_u32, |mask, (flag, _)| mask | *flag);
+        assert_eq!(CLONE_NAMESPACE_FLAG_MASK, expected_mask);
+        let permissive_flags = (libc::CLONE_VM
+            | libc::CLONE_FS
+            | libc::CLONE_FILES
+            | libc::CLONE_SIGHAND
+            | libc::CLONE_THREAD
+            | libc::CLONE_SYSVSEM
+            | libc::CLONE_SETTLS
+            | libc::CLONE_PARENT_SETTID
+            | libc::CLONE_CHILD_CLEARTID
+            | libc::CLONE_CHILD_SETTID
+            | libc::CLONE_VFORK
+            | libc::SIGCHLD) as u32;
+
+        for (flag, name) in namespace_flags {
+            for profile in [SeccompProfile::Compile, SeccompProfile::Run] {
+                for base in [0_u32, permissive_flags] {
+                    assert_eq!(
+                        evaluate_syscall(
+                            profile,
+                            libc::SYS_clone,
+                            [(base | *flag) as u64, 0, 0, 0, 0, 0],
+                        ),
+                        seccomp_errno(libc::EPERM),
+                        "{name} must be rejected in {profile:?}"
+                    );
+                }
+            }
+        }
+        for profile in [SeccompProfile::Compile, SeccompProfile::Run] {
+            assert_eq!(
+                evaluate_syscall(
+                    profile,
+                    libc::SYS_clone,
+                    [expected_mask as u64, 0, 0, 0, 0, 0],
+                ),
+                seccomp_errno(libc::EPERM)
+            );
+        }
+        assert_eq!(expected_mask & permissive_flags, 0);
     }
 
     #[test]
