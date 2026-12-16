@@ -38,6 +38,8 @@ var runtimeIconFS embed.FS
 const (
 	defaultHTTPPollInterval = 200 * time.Millisecond
 	defaultHTTPWaitTimeout  = 20 * time.Second
+	maxHTTPWaitTimeout      = defaultHTTPWaitTimeout
+	maxHTTPWaitTimeoutMs    = uint32(maxHTTPWaitTimeout / time.Millisecond)
 	outputEncodingAuto      = "auto"
 	outputEncodingUTF8      = "utf8"
 	outputEncodingBase64    = "base64"
@@ -177,6 +179,11 @@ func (s *Server) handleRunWithLanguage(w http.ResponseWriter, r *http.Request, p
 			return
 		}
 	}
+	timeout, err := resolveHTTPWaitTimeout(req.WaitTimeoutMs)
+	if err != nil {
+		writeHTTPError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
 	submit, err := req.toProto()
 	if err != nil {
 		writeHTTPError(w, http.StatusBadRequest, "invalid_request", err.Error())
@@ -188,19 +195,12 @@ func (s *Server) handleRunWithLanguage(w http.ResponseWriter, r *http.Request, p
 		return
 	}
 
-	wait := req.Wait
-	if req.WaitTimeoutMs > 0 {
-		wait = true
-	}
+	wait := req.Wait || req.WaitTimeoutMs > 0
 	if !wait {
 		writeJSON(w, http.StatusAccepted, submitResponse{JobID: resp.JobId, Status: resp.Status.String()})
 		return
 	}
 
-	timeout := defaultHTTPWaitTimeout
-	if req.WaitTimeoutMs > 0 {
-		timeout = time.Duration(req.WaitTimeoutMs) * time.Millisecond
-	}
 	job, err := s.waitForJob(r.Context(), resp.JobId, timeout)
 	if err != nil {
 		s.writeError(w, r, err)
@@ -253,8 +253,28 @@ func (s *Server) handleCancelJob(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, submitResponse{JobID: resp.JobId, Status: resp.Status.String()})
 }
 
+func resolveHTTPWaitTimeout(waitTimeoutMs uint32) (time.Duration, error) {
+	if waitTimeoutMs == 0 {
+		return defaultHTTPWaitTimeout, nil
+	}
+	if waitTimeoutMs > maxHTTPWaitTimeoutMs {
+		return 0, fmt.Errorf("waitTimeoutMs must be between 1 and %d", maxHTTPWaitTimeoutMs)
+	}
+	return time.Duration(waitTimeoutMs) * time.Millisecond, nil
+}
+
+func boundedHTTPWaitTimeout(timeout time.Duration) time.Duration {
+	if timeout <= 0 {
+		return defaultHTTPWaitTimeout
+	}
+	if timeout > maxHTTPWaitTimeout {
+		return maxHTTPWaitTimeout
+	}
+	return timeout
+}
+
 func (s *Server) waitForJob(ctx context.Context, jobID string, timeout time.Duration) (*pb.Job, error) {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(ctx, boundedHTTPWaitTimeout(timeout))
 	defer cancel()
 
 	ticker := time.NewTicker(defaultHTTPPollInterval)
@@ -1302,11 +1322,22 @@ func jobOutputReady(job *pb.Job) bool {
 }
 
 func redactArtifact(body []byte) []byte {
-	if len(body) == 0 || !utf8.Valid(body) {
+	if len(body) == 0 {
 		return body
 	}
-	redacted := redactRunnerPaths(string(body))
-	if redacted == string(body) {
+	if utf8.Valid(body) {
+		redacted := redactRunnerPaths(string(body))
+		if redacted == string(body) {
+			return body
+		}
+		return []byte(redacted)
+	}
+	// Invalid UTF-8 bytes (for example binary output) still may embed runner
+	// paths. Redact the sanitized view, but leave the original bytes untouched
+	// when no sensitive path was found.
+	sanitized := strings.ToValidUTF8(string(body), "\uFFFD")
+	redacted := redactRunnerPaths(sanitized)
+	if redacted == sanitized {
 		return body
 	}
 	return []byte(redacted)

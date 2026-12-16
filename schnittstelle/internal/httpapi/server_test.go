@@ -14,6 +14,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+	"unicode/utf8"
 
 	pb "github.com/dieWehmut/sandkasten/schnittstelle/gen/sandkasten/v1"
 	"github.com/dieWehmut/sandkasten/schnittstelle/internal/jobs"
@@ -54,6 +56,20 @@ func (f *fakeService) CancelJob(ctx context.Context, req *pb.CancelJobRequest) (
 	return &pb.CancelJobResponse{JobId: req.JobId, Status: pb.JobStatus_JOB_STATUS_CANCELED}, nil
 }
 
+type deadlineRecordingService struct {
+	fakeService
+	calls    int
+	deadline time.Time
+}
+
+func (s *deadlineRecordingService) GetJob(ctx context.Context, req *pb.GetJobRequest) (*pb.Job, error) {
+	s.calls++
+	if deadline, ok := ctx.Deadline(); ok {
+		s.deadline = deadline
+	}
+	return &pb.Job{JobId: req.JobId, Status: pb.JobStatus_JOB_STATUS_SUCCEEDED}, nil
+}
+
 func (f *fakeService) ListRuntimes(ctx context.Context, req *pb.ListRuntimesRequest) (*pb.ListRuntimesResponse, error) {
 	return &pb.ListRuntimesResponse{Runtimes: []*pb.Runtime{{
 		Language:          "go",
@@ -64,6 +80,110 @@ func (f *fakeService) ListRuntimes(ctx context.Context, req *pb.ListRuntimesRequ
 		RunPhase:          &pb.RuntimePhase{Command: []string{".laeufer-bin/main"}, Enabled: true},
 		DefaultLimits:     &pb.RuntimeLimits{CompileTimeoutMs: 10000, RunTimeoutMs: 3000, MemoryLimitBytes: 256 * 1024 * 1024, CpuMillis: 3000, OutputBytes: 1 * 1024 * 1024},
 	}}}, nil
+}
+
+func TestRunRejectsExcessiveWaitTimeout(t *testing.T) {
+	tests := []struct {
+		name          string
+		waitTimeoutMs uint32
+	}{
+		{name: "one millisecond above limit", waitTimeoutMs: maxHTTPWaitTimeoutMs + 1},
+		{name: "forty nine days", waitTimeoutMs: 49 * 24 * 60 * 60 * 1000},
+		{name: "max uint32", waitTimeoutMs: ^uint32(0)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, route := range []struct{ path, language string }{
+				{path: "/v1/run", language: "go"},
+				{path: "/v1/go/run", language: "go"},
+				{path: "/v1/python/run", language: "python"},
+			} {
+				service := &fakeService{}
+				body, err := json.Marshal(runRequest{Language: route.language, Source: "package main\nfunc main() {}\n", WaitTimeoutMs: tt.waitTimeoutMs})
+				if err != nil {
+					t.Fatal(err)
+				}
+				rec := httptest.NewRecorder()
+
+				New(service, "", nil).Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, route.path, bytes.NewReader(body)))
+
+				if rec.Code != http.StatusBadRequest || service.submitted != nil {
+					t.Fatalf("%s: status = %d, submitted = %v, body = %s", route.path, rec.Code, service.submitted != nil, rec.Body.String())
+				}
+				var response errorResponse
+				if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+					t.Fatal(err)
+				}
+				if response.Error != "invalid_request" || !strings.Contains(response.Message, "waitTimeoutMs") {
+					t.Fatalf("%s: response = %+v", route.path, response)
+				}
+			}
+		})
+	}
+}
+
+func TestRunAcceptsWaitTimeoutAtLimit(t *testing.T) {
+	service := &fakeService{
+		job: &pb.Job{
+			JobId:    "job-1",
+			Status:   pb.JobStatus_JOB_STATUS_SUCCEEDED,
+			Language: "go",
+			Result:   &pb.JobResult{Stdout: []byte("ok\n")},
+		},
+	}
+	body, err := json.Marshal(runRequest{Language: "go", Source: "package main\nfunc main() {}\n", WaitTimeoutMs: maxHTTPWaitTimeoutMs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+
+	New(service, "", nil).Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/run", bytes.NewReader(body)))
+
+	if rec.Code != http.StatusOK || service.submitted == nil {
+		t.Fatalf("status = %d, submitted = %v, body = %s", rec.Code, service.submitted != nil, rec.Body.String())
+	}
+	var response jobResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.Status != "JOB_STATUS_SUCCEEDED" || response.Stdout != "ok\n" {
+		t.Fatalf("response = %+v", response)
+	}
+}
+
+func TestWaitForJobBoundsTimeout(t *testing.T) {
+	tests := []struct {
+		name    string
+		timeout time.Duration
+		want    time.Duration
+	}{
+		{name: "excessive timeout clamps to maximum", timeout: 49 * 24 * time.Hour, want: maxHTTPWaitTimeout},
+		{name: "zero timeout uses default", timeout: 0, want: defaultHTTPWaitTimeout},
+		{name: "within limit is preserved", timeout: 5 * time.Second, want: 5 * time.Second},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			service := &deadlineRecordingService{}
+			server := New(service, "", nil)
+			before := time.Now()
+			job, err := server.waitForJob(context.Background(), "job-1", tt.timeout)
+			after := time.Now()
+			if err != nil || job == nil {
+				t.Fatalf("waitForJob = %v, %v", job, err)
+			}
+			if service.calls != 1 {
+				t.Fatalf("GetJob calls = %d, want 1", service.calls)
+			}
+			if service.deadline.IsZero() {
+				t.Fatal("GetJob context had no deadline")
+			}
+			minDeadline := before.Add(tt.want - time.Second)
+			maxDeadline := after.Add(tt.want + time.Second)
+			if service.deadline.Before(minDeadline) || service.deadline.After(maxDeadline) {
+				t.Fatalf("deadline = %v, want between %v and %v", service.deadline, minDeadline, maxDeadline)
+			}
+		})
+	}
 }
 
 func TestRunGoFromSourceSubmitsArchive(t *testing.T) {
@@ -850,6 +970,87 @@ func TestGetJobRedactsTextBeforeBase64Encoding(t *testing.T) {
 	}
 	if response.Stdout != base64.StdEncoding.EncodeToString([]byte("./main\n")) || response.StdoutEnc != "base64" {
 		t.Fatalf("response = %+v", response)
+	}
+}
+
+func TestRedactArtifactValidUTF8KeepsExistingBehavior(t *testing.T) {
+	const backendPath = "/var/lib/sandkasten/laeufer/3c349dbd-ad6a-4d2b-9314-899f04fa4a9d/src/.laeufer-bin/main"
+	got := redactArtifact([]byte("run " + backendPath + "\n"))
+	if string(got) != "run ./main\n" {
+		t.Fatalf("redactArtifact() = %q, want %q", got, "run ./main\n")
+	}
+	unchanged := []byte("plain output\n")
+	if got := redactArtifact(unchanged); !bytes.Equal(got, unchanged) {
+		t.Fatalf("redactArtifact() = %q, want original", got)
+	}
+}
+
+func TestRedactArtifactRedactsRunnerPathsInNonUTF8Output(t *testing.T) {
+	const backendPath = "/var/lib/sandkasten/laeufer/3c349dbd-ad6a-4d2b-9314-899f04fa4a9d/src/.laeufer-bin/main"
+	body := append([]byte{0xff, '\n'}, []byte("stderr: "+backendPath+"\n")...)
+	body = append(body, []byte("open .laeufer-cache/obj-12345: permission denied\n")...)
+	body = append(body, 0xfe)
+
+	got := redactArtifact(body)
+
+	if !utf8.Valid(got) {
+		t.Fatalf("redactArtifact() = %q, want valid UTF-8 after redaction", got)
+	}
+	if strings.Contains(string(got), "/var/lib/sandkasten/laeufer") || strings.Contains(string(got), "3c349dbd-ad6a-4d2b-9314-899f04fa4a9d") {
+		t.Fatalf("redactArtifact() leaked runner path: %q", got)
+	}
+	if strings.Contains(string(got), ".laeufer-cache") {
+		t.Fatalf("redactArtifact() leaked internal runner file: %q", got)
+	}
+	for _, want := range []string{"stderr: ./main", "[runner internal file]", "\uFFFD"} {
+		if !strings.Contains(string(got), want) {
+			t.Fatalf("redactArtifact() = %q, want %q", got, want)
+		}
+	}
+}
+
+func TestRedactArtifactLeavesNonUTF8OutputWithoutRunnerPathsUnchanged(t *testing.T) {
+	body := []byte{0xff, 'o', 'k', 0xfe, '\n', 0x80}
+	got := redactArtifact(body)
+	if !bytes.Equal(got, body) {
+		t.Fatalf("redactArtifact() = %v, want original bytes %v", got, body)
+	}
+}
+
+func TestGetJobRedactsRunnerPathsInNonUTF8Base64Output(t *testing.T) {
+	const backendPath = "/var/lib/sandkasten/laeufer/3c349dbd-ad6a-4d2b-9314-899f04fa4a9d/src/.laeufer-bin/main"
+	rawOutput := append([]byte{0xff, '\n'}, []byte(backendPath+"\n")...)
+	service := &fakeService{
+		job: &pb.Job{
+			JobId:  "job-1",
+			Status: pb.JobStatus_JOB_STATUS_SUCCEEDED,
+			Result: &pb.JobResult{Stdout: rawOutput},
+		},
+	}
+	server := New(service, "", nil).Handler()
+	rec := httptest.NewRecorder()
+
+	server.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/jobs/job-1?outputEncoding=base64", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var response jobResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.StdoutEnc != "base64" {
+		t.Fatalf("stdout encoding = %q, want base64", response.StdoutEnc)
+	}
+	decoded, err := base64.StdEncoding.DecodeString(response.Stdout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(decoded), "/var/lib/sandkasten/laeufer") || strings.Contains(rec.Body.String(), base64.StdEncoding.EncodeToString([]byte(backendPath))) {
+		t.Fatalf("response leaked runner path: %s", rec.Body.String())
+	}
+	if !utf8.Valid(decoded) || !strings.Contains(string(decoded), "./main") {
+		t.Fatalf("decoded stdout = %q, want redacted UTF-8 output", decoded)
 	}
 }
 
