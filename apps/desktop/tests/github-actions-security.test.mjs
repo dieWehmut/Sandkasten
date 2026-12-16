@@ -38,7 +38,7 @@ test('workflow actions are pinned to reviewed commit SHAs with version comments'
       assert.equal(version, expected[1], `${action} must retain its human-readable version comment`);
     }
   }
-  assert.equal(references, 28, 'every external action occurrence must be covered by this contract');
+  assert.equal(references, 29, 'every external action occurrence must be covered by this contract');
 });
 
 test('workflow permissions and pull request trigger remain constrained', () => {
