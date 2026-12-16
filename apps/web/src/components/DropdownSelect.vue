@@ -14,7 +14,7 @@
 // padding, and the open list is a `.monaco-list` row set with
 // `.quick-input-list .monaco-list-row { border-radius: 3px }`.
 
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { Check, ChevronDown } from '@lucide/vue';
 import type { DropdownOption } from './dropdownOptions';
 
@@ -33,6 +33,7 @@ const open = ref(false);
 const activeIndex = ref(-1);
 const root = ref<HTMLElement>();
 const list = ref<HTMLElement>();
+const listId = `${useId()}-listbox`;
 
 const selectedIndex = computed(() => props.options.findIndex((option) => option.value === props.modelValue));
 // A list can carry one placeholder row for its empty state — the runtime picker
@@ -157,7 +158,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown,
       :aria-label="label"
       :aria-expanded="open"
       aria-haspopup="listbox"
-      :aria-controls="`dropdown-list-${label}`"
+      :aria-controls="open ? listId : undefined"
       :disabled="disabled"
       :title="options[selectedIndex]?.hint ?? label"
       @keydown="onTriggerKeydown"
@@ -169,7 +170,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown,
     </button>
     <ul
       v-if="open"
-      :id="`dropdown-list-${label}`"
+      :id="listId"
       ref="list"
       class="dropdown__list"
       role="listbox"

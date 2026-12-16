@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import type { BreadcrumbEntry } from '../../editor/breadcrumbs';
 import type { IconTheme } from '../../editor/fileIcon';
 import { useTranslation } from '../../i18n/useTranslation';
@@ -27,6 +27,9 @@ const emit = defineEmits<{ select: [entry: BreadcrumbEntry]; close: [] }>();
 const t = useTranslation();
 const picker = ref<HTMLElement>();
 const filter = ref<HTMLInputElement>();
+const baseId = useId();
+const listboxId = `${baseId}-listbox`;
+const optionId = (index: number): string => `${baseId}-option-${index}`;
 const query = ref('');
 const active = ref(0);
 const position = ref({ left: 0, top: 0 });
@@ -116,16 +119,23 @@ watch(matches, () => { active.value = 0; });
         v-model="query"
         type="text"
         class="ide-breadcrumb-picker__input"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-haspopup="listbox"
+        aria-expanded="true"
+        :aria-controls="listboxId"
+        :aria-activedescendant="matches[active] ? optionId(active) : undefined"
         :aria-label="t('ide.breadcrumbs.filter')"
         :placeholder="t('ide.breadcrumbs.filter')"
         autocomplete="off"
         spellcheck="false"
       >
     </div>
-    <ul class="ide-breadcrumb-picker__list" role="listbox" :aria-label="label">
-      <li v-for="(entry, index) in matches" :key="entry.path">
+    <ul :id="listboxId" class="ide-breadcrumb-picker__list" role="listbox" :aria-label="label">
+      <li v-for="(entry, index) in matches" :key="entry.path" role="presentation">
         <button
           type="button"
+          :id="optionId(index)"
           class="ide-breadcrumb-picker__item"
           role="option"
           :data-path="entry.path"

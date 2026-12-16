@@ -70,6 +70,30 @@ describe('breadcrumb picker', () => {
     wrapper.unmount();
   });
 
+  test('exposes combobox semantics wired to the option list and the active option', async () => {
+    const wrapper = picker();
+    const input = wrapper.get('.ide-breadcrumb-picker__input');
+    const listbox = wrapper.get('[role="listbox"]');
+    const options = wrapper.findAll('[role="option"]');
+
+    expect(input.attributes('role')).toBe('combobox');
+    expect(input.attributes('aria-autocomplete')).toBe('list');
+    expect(input.attributes('aria-controls')).toBe(listbox.attributes('id'));
+    expect(listbox.attributes('id')).toBeTruthy();
+    // Each option sits in a presentational item so the listbox owns the options directly.
+    expect(options.every((option) => option.element.parentElement?.getAttribute('role') === 'presentation')).toBe(true);
+    expect(options[0].attributes('id')).toBeTruthy();
+    expect(input.attributes('aria-activedescendant')).toBe(options[0].attributes('id'));
+
+    await wrapper.get('[data-testid="breadcrumb-picker"]').trigger('keydown', { key: 'ArrowDown' });
+    expect(wrapper.get('.ide-breadcrumb-picker__input').attributes('aria-activedescendant'))
+      .toBe(options[1].attributes('id'));
+
+    await wrapper.get('.ide-breadcrumb-picker__input').setValue('nothing');
+    expect(wrapper.get('.ide-breadcrumb-picker__input').attributes('aria-activedescendant')).toBeUndefined();
+    wrapper.unmount();
+  });
+
   test('hands focus back to the step that opened it', async () => {
     const wrapper = mount(IdeBreadcrumbs, {
       props: {

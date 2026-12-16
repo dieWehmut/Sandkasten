@@ -806,7 +806,6 @@
 .ide-search__line-number {
   flex: 0 0 auto;
   min-width: 20px;
-  opacity: 0.7;
   text-align: right;
 }
 
@@ -1491,7 +1490,12 @@ button.ide-status__item:hover {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
-.ide-status__badge:focus-visible,
+.ide-status__badge:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+  outline-color: var(--on-accent);
+}
+
 button.ide-status__item:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: -2px;
@@ -1852,6 +1856,12 @@ button.ide-status__item:focus-visible {
 }
 
 .ide-remote__row {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.ide-remote__directories li {
   display: flex;
   align-items: center;
   gap: 1px;

@@ -991,4 +991,21 @@ describe('color scheme palettes', () => {
     expect(lightBlock).toContain('--terminal-ansi-white: #555555');
     expect(darkBlock).toContain('--terminal-ansi-white: #e5e5e5');
   });
+
+  test('keeps remote directory rows, status badge focus rings, search line numbers, and the preview height readable', () => {
+    const ide = style('ide.css');
+    const output = style('output.css');
+    // The open button and the 24 px forget button share one flex row.
+    expect(ide).toMatch(/\.ide-remote__directories li \{[^}]*display: flex;[^}]*align-items: center;[^}]*gap: 1px;/s);
+    // The badge sits on an accent fill, so its inset ring cannot reuse --text.
+    expect(ide).not.toMatch(/\.ide-status__badge:focus-visible,\s*button\.ide-status__item:focus-visible/);
+    expect(ide).toMatch(/\.ide-status__badge:focus-visible \{[^}]*outline-color: var\(--on-accent\);/s);
+    expect(ide).toMatch(/button\.ide-status__item:focus-visible \{[^}]*outline: 2px solid var\(--text\);/s);
+    // Muted search line numbers keep full opacity so the 12 px text holds 4.5:1.
+    expect(ide).toMatch(/\.ide-search__line-number \{[^}]*min-width: 20px;[^}]*text-align: right;/s);
+    expect(ide).not.toMatch(/\.ide-search__line-number \{[^}]*opacity:/s);
+    // The preview tab passes the panel's height down through flex items to the iframe.
+    expect(output).toMatch(/\.output-tabs:has\(\.web-preview\) \{[^}]*display: flex;[^}]*height: 100%;[^}]*flex-direction: column;/s);
+    expect(output).toMatch(/\.output-tabs:has\(\.web-preview\) > \[role="tabpanel"\] \{[^}]*display: flex;[^}]*flex: 1;[^}]*min-height: 0;[^}]*flex-direction: column;/s);
+  });
 });

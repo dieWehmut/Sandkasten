@@ -169,4 +169,21 @@ describe('themed dropdown', () => {
     expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
     expect(document.activeElement).toBe(trigger.element);
   });
+
+  test('uses a generated listbox id and drops aria-controls while the list is closed', async () => {
+    const wrapper = mountDropdown();
+    const trigger = wrapper.get('[data-dropdown-trigger]');
+    // A closed popup has no listbox in the DOM, so no dangling reference remains.
+    expect(trigger.attributes('aria-controls')).toBeUndefined();
+
+    await trigger.trigger('click');
+    const controls = wrapper.get('[data-dropdown-trigger]').attributes('aria-controls');
+    expect(controls).toBeTruthy();
+    // The id comes from a generated value, not the label, so labels with spaces stay valid.
+    expect(controls).not.toMatch(/\s/);
+    expect(wrapper.get('[role="listbox"]').attributes('id')).toBe(controls);
+
+    await wrapper.get('[role="listbox"]').trigger('keydown', { key: 'Escape' });
+    expect(wrapper.get('[data-dropdown-trigger]').attributes('aria-controls')).toBeUndefined();
+  });
 });
