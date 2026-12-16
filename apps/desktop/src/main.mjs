@@ -1,10 +1,10 @@
-﻿import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray } from 'electron';
+﻿import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session as electronSession, shell, Tray } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resolveVerifiedDistribution } from './distribution.mjs';
 import { prepareDistribution, resolveApiBaseUrl } from './config-override.mjs';
-import { applyNavigationPolicy, applyWindowChromePolicy, createWindowOptions, APP_ICON_PATH } from './navigation.mjs';
+import { applyContentSecurityPolicy, applyNavigationPolicy, applyWindowChromePolicy, createContentSecurityPolicy, createWindowOptions, APP_ICON_PATH } from './navigation.mjs';
 import { registerDesktopIpc, registerWindowChromeIpc, resolveInitialWorkspace, IPC_CHANNELS } from './ipc.mjs';
 import { createLocalRunner } from './local-runner.mjs';
 import { createIsolatedRunner } from './isolated-runner.mjs';
@@ -57,9 +57,12 @@ async function start() {
     resourcesPath: app.isPackaged ? process.resourcesPath : undefined,
   });
   const apiBaseUrl = resolveApiBaseUrl();
+  const contentSecurityPolicy = createContentSecurityPolicy({ apiBaseUrl });
+  applyContentSecurityPolicy({ session: electronSession.defaultSession, policy: contentSecurityPolicy });
   const activeDistribution = await prepareDistribution(distribution, {
     apiBaseUrl,
     stageRoot: app.getPath('userData'),
+    contentSecurityPolicy,
   });
 
   const session = createWorkspaceSession({

@@ -2,10 +2,9 @@
 // fixed argument vector: the renderer can name files inside the folder and type
 // a commit message, but it can never supply a flag, a ref, or a shell string.
 import { execFile } from 'node:child_process';
-import path from 'node:path';
 import { promisify } from 'node:util';
 
-import { resolveInsideRoot } from './workspace.mjs';
+import { resolveWorkspaceEntry, verifyWorkspaceRoot } from './workspace.mjs';
 
 const run = promisify(execFile);
 const HISTORY_LIMIT = 50;
@@ -25,9 +24,16 @@ async function git(cwd, args) {
   return stdout;
 }
 
-function normalizeRoot(root) {
-  if (typeof root !== 'string' || root.trim() === '') throw new Error('open a workspace folder first');
-  return path.resolve(root);
+function workspaceRootChangedError() {
+  const error = new Error('workspace root changed since it was opened');
+  error.code = 'WORKSPACE_ROOT_CHANGED';
+  return error;
+}
+
+async function confirmedRoot(root, expected) {
+  const current = await verifyWorkspaceRoot(root);
+  if (expected !== undefined && current !== expected) throw workspaceRootChangedError();
+  return current;
 }
 
 function assertCommitMessage(message) {
@@ -78,22 +84,28 @@ function describeStatus(index, worktree, staged) {
 }
 
 export async function readWorkspaceStatus(root) {
-  const cwd = normalizeRoot(root);
+  const cwd = await confirmedRoot(root);
+  const gitInRoot = async (args) => git(await confirmedRoot(root, cwd), args);
   try {
-    const inside = (await git(cwd, ['rev-parse', '--is-inside-work-tree'])).trim();
+    const inside = (await gitInRoot(['rev-parse', '--is-inside-work-tree'])).trim();
     if (inside !== 'true') return emptyStatus();
-  } catch {
+  } catch (error) {
+    if (error?.code === 'WORKSPACE_ROOT_CHANGED') throw error;
     // Outside a repository git exits non-zero; the view reports that a folder
     // is open but not tracked instead of showing a failure banner.
     return emptyStatus();
   }
 
-  const branch = await git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']).then((value) => value.trim()).catch(() => '');
-  const porcelain = await git(cwd, ['status', '--porcelain=v1', '-z']).catch(() => '');
+  const ignoreRootChange = (fallback) => (error) => {
+    if (error?.code === 'WORKSPACE_ROOT_CHANGED') throw error;
+    return fallback;
+  };
+  const branch = await gitInRoot(['rev-parse', '--abbrev-ref', 'HEAD']).then((value) => value.trim()).catch(ignoreRootChange(''));
+  const porcelain = await gitInRoot(['status', '--porcelain=v1', '-z']).catch(ignoreRootChange(''));
   const changes = parseStatus(porcelain);
-  const history = await git(cwd, ['log', '--all', '--topo-order', `--max-count=${HISTORY_LIMIT}`, `--pretty=format:${HISTORY_FORMAT}`])
+  const history = await gitInRoot(['log', '--all', '--topo-order', `--max-count=${HISTORY_LIMIT}`, `--pretty=format:${HISTORY_FORMAT}`])
     .then((stdout) => parseHistory(stdout))
-    .catch(() => []);
+    .catch(ignoreRootChange([]));
 
   return {
     isRepository: true,
@@ -162,23 +174,25 @@ function parseDecorations(decorations) {
 }
 
 export async function stageWorkspaceChanges(root, paths) {
-  const cwd = normalizeRoot(root);
+  const cwd = await confirmedRoot(root);
   if (!Array.isArray(paths) || paths.length === 0) throw new Error('at least one file must be staged');
-  // Resolving each path inside the root rejects anything that escapes, and the
-  // relative form guarantees no argument can start with a dash.
-  const relative = paths.map((entry) => {
-    resolveInsideRoot(cwd, entry);
-    return path.relative(cwd, path.resolve(cwd, String(entry).replaceAll('\\', '/'))).replaceAll('\\', '/');
-  });
-  await git(cwd, ['add', '--', ...relative]);
+  // Resolving each path against the verified root rejects anything that escapes
+  // or crosses a symlink, and the relative form guarantees no argument can
+  // start with a dash.
+  const relative = [];
+  for (const entry of paths) {
+    const resolved = await resolveWorkspaceEntry(root, entry, { allowMissing: true });
+    relative.push(resolved.normalized);
+  }
+  await git(await confirmedRoot(root, cwd), ['add', '--', ...relative]);
   return { staged: relative };
 }
 
 export async function commitWorkspaceChanges(root, message) {
-  const cwd = normalizeRoot(root);
+  const cwd = await confirmedRoot(root);
   const subject = assertCommitMessage(message);
   try {
-    await git(cwd, ['commit', '-m', subject]);
+    await git(await confirmedRoot(root, cwd), ['commit', '-m', subject]);
   } catch (error) {
     const stderr = String(error?.stderr ?? error?.message ?? '');
     if (/nothing to commit/i.test(stderr)) throw new Error('nothing is staged to commit');

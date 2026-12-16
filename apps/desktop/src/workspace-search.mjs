@@ -2,10 +2,10 @@
 // tree as the explorer: heavy directories are skipped, symbolic links are never
 // followed, and both the result list and each file stay bounded so a huge
 // folder cannot stall the window.
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { IGNORED_DIRECTORIES, MAX_TREE_DEPTH } from './workspace.mjs';
+import { IGNORED_DIRECTORIES, MAX_TREE_DEPTH, verifyWorkspaceRoot } from './workspace.mjs';
 
 export const MAX_SEARCH_FILE_BYTES = 512 * 1024;
 export const MAX_SEARCH_FILES = 400;
@@ -30,9 +30,15 @@ export async function searchWorkspaceFiles(root, query, options = {}) {
   const caseSensitive = options.caseSensitive === true;
   const maxMatches = Number.isInteger(options.maxMatches) ? options.maxMatches : MAX_SEARCH_MATCHES;
   const ignored = options.ignored ?? IGNORED_DIRECTORIES;
-  const resolvedRoot = path.resolve(root);
-  const rootStats = await stat(resolvedRoot).catch(() => null);
-  if (!rootStats?.isDirectory()) throw new Error(`workspace folder not found: ${root}`);
+  const resolvedRoot = await verifyWorkspaceRoot(root);
+  const confirmRoot = async () => {
+    const current = await verifyWorkspaceRoot(root);
+    if (current !== resolvedRoot) {
+      const error = new Error('workspace root changed since it was opened');
+      error.code = 'WORKSPACE_ROOT_CHANGED';
+      throw error;
+    }
+  };
 
   const haystack = caseSensitive ? needle : needle.toLowerCase();
   const files = [];
@@ -44,6 +50,7 @@ export async function searchWorkspaceFiles(root, query, options = {}) {
       truncated = files.length >= MAX_SEARCH_FILES;
       return;
     }
+    await confirmRoot();
     const dirents = (await readDirectory(directory))
       .filter((entry) => !entry.isSymbolicLink())
       .filter((entry) => !(entry.isDirectory() && ignored.has(entry.name)))
@@ -60,8 +67,8 @@ export async function searchWorkspaceFiles(root, query, options = {}) {
         continue;
       }
       if (!dirent.isFile()) continue;
-      const info = await stat(absolute).catch(() => null);
-      if (!info || info.size > MAX_SEARCH_FILE_BYTES) continue;
+      const info = await lstat(absolute).catch(() => null);
+      if (!info || info.isSymbolicLink() || !info.isFile() || info.size > MAX_SEARCH_FILE_BYTES) continue;
       const buffer = await readFile(absolute).catch(() => null);
       // A NUL byte in the first block means a binary payload, not source text.
       if (!buffer || buffer.subarray(0, 8000).includes(0)) continue;
@@ -95,6 +102,7 @@ export async function searchWorkspaceFiles(root, query, options = {}) {
   }
 
   await collect(resolvedRoot, 0);
+  await confirmRoot();
   // A stable path order keeps repeated searches comparable for the reader.
   files.sort((left, right) => left.path.localeCompare(right.path));
 

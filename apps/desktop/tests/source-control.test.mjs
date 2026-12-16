@@ -1,14 +1,28 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
 
 import { commitWorkspaceChanges, readWorkspaceStatus, stageWorkspaceChanges } from '../src/source-control.mjs';
+import { createWorkspaceSession } from '../src/workspace.mjs';
 
 const run = promisify(execFile);
+
+async function createTestSymlink(t, target, link, type) {
+  try {
+    await symlink(target, link, type);
+    return true;
+  } catch (error) {
+    if (process.platform === 'win32' && ['EPERM', 'EACCES'].includes(error?.code)) {
+      t.skip(`creating symlinks requires additional Windows privileges: ${error.code}`);
+      return false;
+    }
+    throw error;
+  }
+}
 
 async function git(cwd, args) {
   await run('git', ['-c', 'user.email=test@example.com', '-c', 'user.name=Sandkasten Test', ...args], { cwd });
@@ -137,4 +151,42 @@ test('renderer input can never smuggle a git flag or an empty commit message', a
   await assert.rejects(() => stageWorkspaceChanges(root, []), /at least one file/i);
   await assert.rejects(() => commitWorkspaceChanges(root, '   '), /commit message/i);
   await assert.rejects(() => commitWorkspaceChanges(root, '--amend'), /commit message/i);
+});
+
+test('staging refuses symlink escapes and still stages a deleted tracked file', async (t) => {
+  const root = await repository(t);
+  const outside = await mkdtemp(path.join(os.tmpdir(), 'sandkasten-git-outside-'));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  await writeFile(path.join(outside, 'secret.py'), 'print("outside")\n');
+  if (!(await createTestSymlink(t, path.join(outside, 'secret.py'), path.join(root, 'linked.py'), 'file'))) return;
+  if (!(await createTestSymlink(t, outside, path.join(root, 'linked-dir'), process.platform === 'win32' ? 'junction' : 'dir'))) return;
+
+  await assert.rejects(() => stageWorkspaceChanges(root, ['linked.py']), /symbolic link/i);
+  await assert.rejects(() => stageWorkspaceChanges(root, ['linked-dir/secret.py']), /symbolic link/i);
+
+  await unlink(path.join(root, 'tracked.py'));
+  const staged = await stageWorkspaceChanges(root, ['tracked.py']);
+  assert.deepEqual(staged.staged, ['tracked.py']);
+  const status = await readWorkspaceStatus(root);
+  assert.equal(status.changes.find((change) => change.path === 'tracked.py').status, 'deleted');
+});
+
+test('source control refuses a bound root replaced by a symlink', async (t) => {
+  const root = await repository(t);
+  const moved = `${root}-original`;
+  const outside = `${root}-outside`;
+  t.after(() => rm(moved, { recursive: true, force: true }));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  await mkdir(outside);
+  await writeFile(path.join(outside, 'secret.txt'), 'outside secret\n');
+  const session = createWorkspaceSession();
+  await session.setRoot(root);
+  const boundRoot = session.canonicalRoot;
+
+  await rename(root, moved);
+  if (!(await createTestSymlink(t, outside, root, process.platform === 'win32' ? 'junction' : 'dir'))) return;
+
+  await assert.rejects(() => readWorkspaceStatus(boundRoot), /workspace root changed/i);
+  await assert.rejects(() => stageWorkspaceChanges(boundRoot, ['tracked.py']), /workspace root changed/i);
+  await assert.rejects(() => commitWorkspaceChanges(boundRoot, 'blocked'), /workspace root changed/i);
 });

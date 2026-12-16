@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -12,6 +12,20 @@ import {
   resolveLocalPlan,
   runtimeForExtension,
 } from '../src/local-runner.mjs';
+import { createWorkspaceSession } from '../src/workspace.mjs';
+
+async function createTestSymlink(t, target, link, type) {
+  try {
+    await symlink(target, link, type);
+    return true;
+  } catch (error) {
+    if (process.platform === 'win32' && ['EPERM', 'EACCES'].includes(error?.code)) {
+      t.skip(`creating symlinks requires additional Windows privileges: ${error.code}`);
+      return false;
+    }
+    throw error;
+  }
+}
 
 // A fake child process that behaves like node:child_process.spawn for the
 // runner: piped stdio, close events, and a kill that ends the process.
@@ -277,6 +291,34 @@ test('a hung toolchain probe is bounded and reported as unavailable', async () =
   assert.equal(detected.find((entry) => entry.language === 'python').available, false);
   assert.ok(elapsed < 3_000, `detection must not wait for the hung probe (took ${elapsed} ms)`);
   assert.equal(spawned.find(({ command }) => command === 'python').child.killedWith, 'SIGKILL', 'the hung probe must be killed');
+});
+
+test('the runner refuses symlink escapes and a rebound workspace root before spawning', async (t) => {
+  const parent = await mkdtemp(path.join(os.tmpdir(), 'sandkasten-run-links-'));
+  t.after(() => rm(parent, { recursive: true, force: true }));
+  const root = path.join(parent, 'workspace');
+  const moved = path.join(parent, 'workspace-original');
+  const outside = path.join(parent, 'outside');
+  await mkdir(root);
+  await mkdir(outside);
+  await writeFile(path.join(outside, 'secret.py'), 'print("outside")\n');
+  if (!(await createTestSymlink(t, path.join(outside, 'secret.py'), path.join(root, 'linked.py'), 'file'))) return;
+  if (!(await createTestSymlink(t, outside, path.join(root, 'linked-dir'), process.platform === 'win32' ? 'junction' : 'dir'))) return;
+  await writeFile(path.join(root, 'main.py'), 'print("inside")\n');
+
+  const { spawnImpl, calls } = fakeSpawn({ code: 0 });
+  const runner = createLocalRunner({ spawnImpl, platform: 'linux', tmpRoot: path.join(parent, 'out') });
+  await assert.rejects(() => runner.run({ jobId: 'link-file', path: 'linked.py', language: 'python' }, { root }), /symbolic link/i);
+  await assert.rejects(() => runner.run({ jobId: 'link-dir', path: 'linked-dir/secret.py', language: 'python' }, { root }), /symbolic link/i);
+  assert.equal(calls.length, 0, 'rejected entries must never spawn a toolchain');
+
+  const session = createWorkspaceSession();
+  await session.setRoot(root);
+  const boundRoot = session.canonicalRoot;
+  await rename(root, moved);
+  if (!(await createTestSymlink(t, outside, root, process.platform === 'win32' ? 'junction' : 'dir'))) return;
+  await assert.rejects(() => runner.run({ jobId: 'rebound', path: 'main.py', language: 'python' }, { root: boundRoot }), /workspace root changed/i);
+  assert.equal(calls.length, 0);
 });
 
 test('a real toolchain runs a real file end to end', async (t) => {

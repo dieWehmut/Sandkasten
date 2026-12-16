@@ -2,7 +2,7 @@
 // renderer is confined to the folder the user opened: the renderer never picks
 // an absolute path, and the main process rejects anything that escapes the root.
 import { constants } from 'node:fs';
-import { lstat, mkdir, open, readdir, readFile, realpath, stat, unlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readdir, readFile, realpath, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createIgnoreMatcher, parseGitignore } from './gitignore.mjs';
 
@@ -95,12 +95,15 @@ async function bindWorkspaceRoot(root) {
 // A root binding is an identity, not a promise that whatever currently occupies
 // the opened path is still the folder the user selected. Re-check both the path
 // entry and its canonical target before every path-based filesystem operation.
-async function verifyWorkspaceRoot(root) {
+export async function verifyWorkspaceRoot(root) {
   if (typeof root === 'string') {
     if (root.trim() === '') throw new Error('open a workspace folder first');
-    return realpath(path.resolve(root)).catch(() => {
+    const canonicalPath = await realpath(path.resolve(root)).catch(() => null);
+    const info = canonicalPath ? await stat(canonicalPath).catch(() => null) : null;
+    if (!canonicalPath || !info?.isDirectory()) {
       throw new Error(`workspace folder not found: ${root}`);
-    });
+    }
+    return canonicalPath;
   }
   workspaceRootPath(root);
   const info = await lstat(root.path, { bigint: true }).catch(() => null);
@@ -113,6 +116,45 @@ async function verifyWorkspaceRoot(root) {
 function isInsideRoot(root, candidate) {
   const relative = path.relative(root, candidate);
   return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative));
+}
+
+// Resolve one renderer-supplied relative path against the verified canonical
+// root. Every existing component is checked without following links and then
+// compared by its real path, so neither a rebound root nor a symlink inside the
+// workspace can redirect list/search/git/runner arguments outside the folder.
+export async function resolveWorkspaceEntry(root, relativePath, { allowMissing = false } = {}) {
+  const normalized = normalizeRelativePath(relativePath);
+  const canonicalRoot = await verifyWorkspaceRoot(root);
+  const segments = normalized.split('/');
+  let current = canonicalRoot;
+  for (let index = 0; index < segments.length; index += 1) {
+    const next = path.join(current, segments[index]);
+    let info;
+    try {
+      info = await lstat(next);
+    } catch (error) {
+      if (error?.code === 'ENOENT' && allowMissing) {
+        current = path.join(next, ...segments.slice(index + 1));
+        break;
+      }
+      throw symbolicLinkError(error);
+    }
+    if (info?.isSymbolicLink()) throw symbolicLinkError();
+    const canonicalPath = await realpath(next);
+    if (!isInsideRoot(canonicalRoot, canonicalPath)) {
+      throw new Error('workspace paths must stay inside the opened folder');
+    }
+    current = canonicalPath;
+  }
+  if (!isInsideRoot(canonicalRoot, current) || current === canonicalRoot) {
+    throw new Error('workspace paths must stay inside the opened folder');
+  }
+  return {
+    absolute: current,
+    normalized,
+    canonicalRoot,
+    workingDirectory: path.dirname(current),
+  };
 }
 
 function symbolicLinkError(error) {
@@ -183,8 +225,11 @@ export async function listWorkspaceTree(root, options = {}) {
   // The reference keeps git-ignored entries visible by default and marks them;
   // `explorer.excludeGitIgnore` (default false) is what actually hides them.
   const excludeGitIgnore = options.excludeGitIgnore === true;
-  const rootStats = await stat(path.resolve(root)).catch(() => null);
-  if (!rootStats?.isDirectory()) throw new Error(`workspace folder not found: ${root}`);
+  const resolvedRoot = await verifyWorkspaceRoot(root);
+  const confirmRoot = async () => {
+    const current = await verifyWorkspaceRoot(root);
+    if (current !== resolvedRoot) throw workspaceRootChangedError();
+  };
 
   let entries = 0;
   let truncated = false;
@@ -199,6 +244,7 @@ export async function listWorkspaceTree(root, options = {}) {
       truncated = true;
       return [];
     }
+    await confirmRoot();
     const dirents = (await readDirectory(directory))
       .filter((entry) => !entry.isSymbolicLink())
       .filter((entry) => !(entry.isDirectory() && ignored.has(entry.name)))
@@ -210,7 +256,7 @@ export async function listWorkspaceTree(root, options = {}) {
     // A .gitignore in this directory governs this directory and everything below.
     const ignoreEntry = dirents.find((entry) => entry.isFile() && entry.name === '.gitignore');
     if (ignoreEntry) {
-      const relative = path.relative(path.resolve(root), path.join(directory, '.gitignore')).replaceAll('\\', '/');
+      const relative = path.relative(resolvedRoot, path.join(directory, '.gitignore')).replaceAll('\\', '/');
       const text = await readFile(path.join(directory, '.gitignore'), 'utf8').catch(() => '');
       const rules = parseGitignore(text);
       if (rules.length) ignoreFiles.push({ directory: path.posix.dirname(relative) === '.' ? '' : path.posix.dirname(relative), rules });
@@ -224,7 +270,7 @@ export async function listWorkspaceTree(root, options = {}) {
         break;
       }
       const absolute = path.join(directory, dirent.name);
-      const relative = path.relative(path.resolve(root), absolute).replaceAll('\\', '/');
+      const relative = path.relative(resolvedRoot, absolute).replaceAll('\\', '/');
       const isDirectory = dirent.isDirectory();
       const ignoredByGit = isIgnored(relative, isDirectory);
       if (ignoredByGit && excludeGitIgnore) continue;
@@ -249,7 +295,8 @@ export async function listWorkspaceTree(root, options = {}) {
     return nodes;
   }
 
-  const tree = await walk(path.resolve(root), 0);
+  const tree = await walk(resolvedRoot, 0);
+  await confirmRoot();
   return { tree, truncated };
 }
 
@@ -327,7 +374,7 @@ export async function createWorkspaceFolder(root, relativePath) {
   try {
     await assertSafeWorkspacePath(root, normalized);
   } catch (error) {
-    await rm(absolute, { recursive: true }).catch(() => {});
+    await rm(absolute, { recursive: true, force: true }).catch(() => {});
     throw error;
   }
   return { path: normalized };

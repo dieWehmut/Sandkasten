@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { lstat, mkdtemp, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { createRequire, syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -13,6 +14,8 @@ import {
   normalizeRelativePath,
   readWorkspaceFile,
   resolveInsideRoot,
+  resolveWorkspaceEntry,
+  verifyWorkspaceRoot,
   writeWorkspaceFile,
 } from '../src/workspace.mjs';
 
@@ -191,6 +194,9 @@ test('a bound workspace rejects a root replaced by a directory symlink', async (
   await assert.rejects(() => createWorkspaceFile(boundRoot, 'created.txt', 'created'), /workspace root changed/i);
   await assert.rejects(() => createWorkspaceFolder(boundRoot, 'created-folder'), /workspace root changed/i);
   await assert.rejects(() => deleteWorkspaceFile(boundRoot, 'removable.txt'), /workspace root changed/i);
+  await assert.rejects(() => listWorkspaceTree(boundRoot), /workspace root changed/i);
+  await assert.rejects(() => resolveWorkspaceEntry(boundRoot, 'secret.txt'), /workspace root changed/i);
+  await assert.rejects(() => verifyWorkspaceRoot(boundRoot), /workspace root changed/i);
 
   assert.equal(await readFile(path.join(outside, 'secret.txt'), 'utf8'), 'outside secret');
   assert.equal(await readFile(path.join(outside, 'removable.txt'), 'utf8'), 'outside removable');
@@ -231,8 +237,93 @@ test('a bound workspace still performs normal operations inside its canonical ro
   assert.equal(await readWorkspaceFile(boundRoot, 'pkg/main.py'), 'print("one")\n');
   await writeWorkspaceFile(boundRoot, 'pkg/main.py', 'print("two")\n');
   assert.equal(await readWorkspaceFile(boundRoot, 'pkg/main.py'), 'print("two")\n');
+  const entry = await resolveWorkspaceEntry(boundRoot, 'pkg/main.py');
+  assert.equal(entry.absolute, path.join(session.root, 'pkg', 'main.py'));
+  assert.equal(entry.workingDirectory, path.join(session.root, 'pkg'));
+  assert.equal(entry.normalized, 'pkg/main.py');
   await deleteWorkspaceFile(boundRoot, 'pkg/main.py');
   assert.equal(await lstat(path.join(root, 'pkg/main.py')).catch(() => null), null);
+});
+
+test('workspace entry resolution rejects symlinks and supports allowed missing tails', async (t) => {
+  const root = await temporaryDirectory('sandkasten-entry-root-');
+  const outside = await temporaryDirectory('sandkasten-entry-outside-');
+  t.after(() => rm(root, { recursive: true, force: true }));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  await mkdir(path.join(root, 'pkg'));
+  await writeFile(path.join(root, 'pkg', 'main.py'), 'print(1)\n');
+  await writeFile(path.join(outside, 'secret.txt'), 'outside secret');
+  if (!(await createTestSymlink(t, path.join(outside, 'secret.txt'), path.join(root, 'linked.txt'), 'file'))) return;
+  if (!(await createTestSymlink(t, outside, path.join(root, 'linked-dir'), process.platform === 'win32' ? 'junction' : 'dir'))) return;
+
+  const existing = await resolveWorkspaceEntry(root, './pkg//main.py');
+  assert.equal(existing.absolute, path.join(root, 'pkg', 'main.py'));
+  assert.equal(existing.workingDirectory, path.join(root, 'pkg'));
+  assert.equal(existing.normalized, 'pkg/main.py');
+
+  const missing = await resolveWorkspaceEntry(root, 'future/dir/file.py', { allowMissing: true });
+  assert.equal(missing.absolute, path.join(root, 'future', 'dir', 'file.py'));
+  assert.equal(missing.workingDirectory, path.join(root, 'future', 'dir'));
+  await assert.rejects(() => resolveWorkspaceEntry(root, 'future/dir/file.py'), (error) => error?.code === 'ENOENT');
+
+  await assert.rejects(() => resolveWorkspaceEntry(root, 'linked.txt'), /symbolic link/i);
+  await assert.rejects(() => resolveWorkspaceEntry(root, 'linked-dir/secret.txt'), /symbolic link/i);
+  await assert.rejects(() => resolveWorkspaceEntry(root, 'linked-dir/new/file.py', { allowMissing: true }), /symbolic link/i);
+  await assert.rejects(() => resolveWorkspaceEntry(root, '../escape.py'), /workspace/i);
+  await assert.rejects(() => verifyWorkspaceRoot('   '), /open a workspace folder/i);
+});
+
+test('the workspace tree skips symlinked files and directories that point outside', async (t) => {
+  const root = await temporaryDirectory('sandkasten-tree-link-root-');
+  const outside = await temporaryDirectory('sandkasten-tree-link-outside-');
+  t.after(() => rm(root, { recursive: true, force: true }));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  await writeFile(path.join(root, 'local.txt'), 'local\n');
+  await writeFile(path.join(outside, 'secret.txt'), 'outside secret\n');
+  await mkdir(path.join(outside, 'nested'));
+  await writeFile(path.join(outside, 'nested', 'inside.txt'), 'outside nested\n');
+  if (!(await createTestSymlink(t, path.join(outside, 'secret.txt'), path.join(root, 'linked.txt'), 'file'))) return;
+  if (!(await createTestSymlink(t, outside, path.join(root, 'linked-dir'), process.platform === 'win32' ? 'junction' : 'dir'))) return;
+
+  const { tree } = await listWorkspaceTree(root);
+  assert.deepEqual(tree.map((node) => node.path), ['local.txt']);
+  await assert.rejects(() => listWorkspaceTree(path.join(root, 'local.txt')), /not found/i);
+});
+
+test('a folder whose post-create recheck fails is removed again without touching a link target', async (t) => {
+  const root = await temporaryDirectory('sandkasten-cleanup-root-');
+  const outside = await temporaryDirectory('sandkasten-cleanup-outside-');
+  t.after(() => rm(root, { recursive: true, force: true }));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  await writeFile(path.join(outside, 'secret.txt'), 'outside secret');
+  const probe = path.join(root, 'probe-link');
+  if (!(await createTestSymlink(t, outside, probe, process.platform === 'win32' ? 'junction' : 'dir'))) return;
+  await rm(probe, { recursive: true, force: true });
+
+  const target = path.join(root, 'created');
+  const require = createRequire(import.meta.url);
+  const fsPromises = require('node:fs/promises');
+  const originalMkdir = fsPromises.mkdir;
+  let swapped = false;
+  fsPromises.mkdir = async (...args) => {
+    const result = await originalMkdir(...args);
+    if (!swapped && path.resolve(String(args[0])) === path.resolve(target)) {
+      swapped = true;
+      await fsPromises.rm(target, { recursive: true, force: true });
+      await fsPromises.symlink(outside, target, process.platform === 'win32' ? 'junction' : 'dir');
+    }
+    return result;
+  };
+  syncBuiltinESMExports();
+  t.after(() => {
+    fsPromises.mkdir = originalMkdir;
+    syncBuiltinESMExports();
+  });
+
+  await assert.rejects(() => createWorkspaceFolder(root, 'created'), /symbolic link/i);
+  assert.equal(swapped, true, 'the post-create recheck must have been reached');
+  assert.equal(await lstat(target).catch(() => null), null, 'the failed folder cleanup must not leave the entry behind');
+  assert.equal(await readFile(path.join(outside, 'secret.txt'), 'utf8'), 'outside secret');
 });
 
 test('a workspace session remembers and restores the opened folder', async (t) => {

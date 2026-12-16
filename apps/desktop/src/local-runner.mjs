@@ -7,7 +7,7 @@ import { mkdir, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { resolveInsideRoot } from './workspace.mjs';
+import { resolveWorkspaceEntry, verifyWorkspaceRoot } from './workspace.mjs';
 
 export const DEFAULT_TIMEOUT_MS = 20_000;
 export const MAX_TIMEOUT_MS = 120_000;
@@ -209,11 +209,19 @@ export function createLocalRunner(options = {}) {
     const started = Date.now();
     const relativePath = request?.path;
     const language = request?.language;
-    const absolute = resolveInsideRoot(root, relativePath);
+    const entry = await resolveWorkspaceEntry(root, relativePath).catch((error) => {
+      if (error?.code === 'ENOENT') throw new Error(`workspace file not found: ${relativePath}`);
+      throw error;
+    });
+    const absolute = entry.absolute;
     const info = await stat(absolute).catch(() => null);
     if (!info?.isFile()) throw new Error(`workspace file not found: ${relativePath}`);
+    const confirmRoot = async () => {
+      const current = await verifyWorkspaceRoot(root);
+      if (current !== entry.canonicalRoot) throw new Error('workspace root changed since it was opened');
+    };
 
-    const plan = resolveLocalPlan(language, { filePath: absolute, jobId, platform, tmpRoot, workDirectory: path.dirname(absolute) });
+    const plan = resolveLocalPlan(language, { filePath: absolute, jobId, platform, tmpRoot, workDirectory: entry.workingDirectory });
     const timeoutMs = timeoutFor(request?.timeoutMs);
     const state = { canceled: false, child: undefined };
     activeRuns.set(jobId, state);
@@ -238,6 +246,7 @@ export function createLocalRunner(options = {}) {
 
     try {
       if (plan.compile) {
+        await confirmRoot();
         await mkdir(path.dirname(plan.executable), { recursive: true });
         const compiled = await runStep(plan.compile, { spawnImpl, cwd: plan.workDirectory, timeoutMs, maxOutputBytes, env, platform, killProcess, onSpawn: (child) => { state.child = child; } });
         result.compileStdout = compiled.stdout;
@@ -255,6 +264,7 @@ export function createLocalRunner(options = {}) {
         }
       }
 
+      await confirmRoot();
       const executed = await runStep(plan.run, { spawnImpl, cwd: plan.workDirectory, timeoutMs, maxOutputBytes, env, platform, killProcess, onSpawn: (child) => { state.child = child; } });
       result.stdout = executed.stdout;
       result.stderr = executed.stderr;

@@ -7,6 +7,19 @@ import test from 'node:test';
 import { IPC_CHANNELS, registerDesktopIpc, resolveInitialWorkspace } from '../src/ipc.mjs';
 import { createWorkspaceSession } from '../src/workspace.mjs';
 
+async function createTestSymlink(t, target, link, type) {
+  try {
+    await symlink(target, link, type);
+    return true;
+  } catch (error) {
+    if (process.platform === 'win32' && ['EPERM', 'EACCES'].includes(error?.code)) {
+      t.skip(`creating symlinks requires additional Windows privileges: ${error.code}`);
+      return false;
+    }
+    throw error;
+  }
+}
+
 function fakeIpcMain() {
   const handlers = new Map();
   return {
@@ -82,7 +95,12 @@ test('workspace IPC requires an opened folder and confines every path', async (t
 });
 
 test('workspace IPC rejects file operations after the opened root is rebound', async (t) => {
-  const { root, ipcMain, session } = await harness(t);
+  const isolated = {
+    detect: async () => ({ available: true, distro: 'Ubuntu-22.04', pidIsolated: true, networkBlocked: true }),
+    run: async () => { throw new Error('isolated runner must not be reached after a rebound'); },
+    stop: async () => false,
+  };
+  const { root, ipcMain, session } = await harness(t, { isolated });
   const moved = `${root}-original`;
   const outside = `${root}-outside`;
   t.after(() => rm(moved, { recursive: true, force: true }));
@@ -93,25 +111,70 @@ test('workspace IPC rejects file operations after the opened root is rebound', a
   await session.setRoot(root);
 
   await rename(root, moved);
-  try {
-    await symlink(outside, root, process.platform === 'win32' ? 'junction' : 'dir');
-  } catch (error) {
-    if (process.platform === 'win32' && ['EPERM', 'EACCES'].includes(error?.code)) {
-      t.skip(`creating directory links requires additional Windows privileges: ${error.code}`);
-      return;
-    }
-    throw error;
-  }
+  if (!(await createTestSymlink(t, outside, root, process.platform === 'win32' ? 'junction' : 'dir'))) return;
 
   await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceRead, 'secret.txt'), /workspace root changed/i);
   await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceWrite, 'secret.txt', 'overwritten'), /workspace root changed/i);
   await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceCreate, 'created.txt', 'created'), /workspace root changed/i);
   await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceCreateFolder, 'created-folder'), /workspace root changed/i);
   await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceRemove, 'removable.txt'), /workspace root changed/i);
+  await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceList), /workspace root changed/i);
+  await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceSearch, { query: 'secret' }), /workspace root changed/i);
+  await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceStatus), /workspace root changed/i);
+  await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceStage, { paths: ['removable.txt'] }), /workspace root changed/i);
+  await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceCommit, { message: 'blocked' }), /workspace root changed/i);
+  await assert.rejects(
+    () => ipcMain.invoke(IPC_CHANNELS.localRun, { jobId: 'job-rebound', path: 'main.py', language: 'python' }),
+    /workspace root changed/i,
+  );
+  await assert.rejects(
+    () => ipcMain.invoke(IPC_CHANNELS.isolatedRun, { jobId: 'job-rebound', path: 'main.py', language: 'python', command: 'python3' }),
+    /workspace root changed/i,
+  );
 
   assert.equal(await readFile(path.join(outside, 'secret.txt'), 'utf8'), 'outside secret');
   assert.equal(await readFile(path.join(outside, 'removable.txt'), 'utf8'), 'outside removable');
   assert.deepEqual((await readdir(outside)).sort(), ['removable.txt', 'secret.txt']);
+});
+
+test('workspace IPC refuses symlink file and directory escapes for list, search, git, and runners', async (t) => {
+  const seen = [];
+  const isolated = {
+    detect: async () => ({ available: true, distro: 'Ubuntu-22.04', pidIsolated: true, networkBlocked: true }),
+    run: async (request) => { seen.push(request); return { jobId: request.jobId, status: 'JOB_STATUS_SUCCEEDED' }; },
+    stop: async () => false,
+  };
+  const { root, ipcMain, session } = await harness(t, { isolated });
+  const outside = await mkdtemp(path.join(os.tmpdir(), 'sandkasten-ipc-outside-'));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  await writeFile(path.join(outside, 'secret.txt'), 'outside needle\n');
+  if (!(await createTestSymlink(t, path.join(outside, 'secret.txt'), path.join(root, 'linked-secret.txt'), 'file'))) return;
+  if (!(await createTestSymlink(t, outside, path.join(root, 'linked-dir'), process.platform === 'win32' ? 'junction' : 'dir'))) return;
+  await session.setRoot(root);
+
+  assert.deepEqual((await ipcMain.invoke(IPC_CHANNELS.workspaceList)).map((node) => node.path), ['main.py']);
+  const searched = await ipcMain.invoke(IPC_CHANNELS.workspaceSearch, { query: 'needle' });
+  assert.equal(searched.fileCount, 0);
+  await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceRead, 'linked-secret.txt'), /symbolic link/i);
+  await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceStage, { paths: ['linked-secret.txt'] }), /symbolic link/i);
+  await assert.rejects(() => ipcMain.invoke(IPC_CHANNELS.workspaceStage, { paths: ['linked-dir/secret.txt'] }), /symbolic link/i);
+  await assert.rejects(
+    () => ipcMain.invoke(IPC_CHANNELS.localRun, { jobId: 'job-link', path: 'linked-secret.txt', language: 'python' }),
+    /symbolic link/i,
+  );
+  await assert.rejects(
+    () => ipcMain.invoke(IPC_CHANNELS.localRun, { jobId: 'job-link-dir', path: 'linked-dir/secret.txt', language: 'python' }),
+    /symbolic link/i,
+  );
+  await assert.rejects(
+    () => ipcMain.invoke(IPC_CHANNELS.isolatedRun, { jobId: 'job-link', path: 'linked-secret.txt', language: 'python', command: 'python3' }),
+    /symbolic link/i,
+  );
+  await assert.rejects(
+    () => ipcMain.invoke(IPC_CHANNELS.isolatedRun, { jobId: 'job-link-dir', path: 'linked-dir/secret.txt', language: 'python', command: 'python3' }),
+    /symbolic link/i,
+  );
+  assert.deepEqual(seen, [], 'no runner may receive a symlinked path');
 });
 
 test('source control IPC reports the repository and refuses anything outside the root', async (t) => {

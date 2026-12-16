@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import * as navigation from '../src/navigation.mjs';
 
-import { createWindowOptions, isBundledUrl, shouldOpenExternally } from '../src/navigation.mjs';
+import { applyContentSecurityPolicy, createContentSecurityPolicy, createWindowOptions, isBundledUrl, shouldOpenExternally } from '../src/navigation.mjs';
 
 const bundledIndex = path.resolve('/srv/apps/web/dist/index.html');
 
@@ -74,6 +74,67 @@ test('navigation handlers deny file authorities and survive malformed escapes', 
   prevented = false;
   navigate({ preventDefault: () => { prevented = true; } }, pathToFileURL(bundledIndex).href);
   assert.equal(prevented, false, 'the bundled index must remain navigable');
+});
+
+test('the content security policy is strict and only reaches the local backend', () => {
+  const policy = createContentSecurityPolicy({ apiBaseUrl: 'https://run.example.com/api' });
+  const directives = Object.fromEntries(policy.split('; ').map((entry) => {
+    const [name, ...values] = entry.split(' ');
+    return [name, values.join(' ')];
+  }));
+  assert.equal(directives['default-src'], "'self'");
+  assert.equal(directives['script-src'], "'self'");
+  assert.equal(directives['style-src'], "'self' 'unsafe-inline'");
+  assert.equal(directives['object-src'], "'none'");
+  assert.equal(directives['base-uri'], "'none'");
+  assert.equal(directives['frame-ancestors'], "'none'");
+  assert.equal(directives['form-action'], "'none'");
+  assert.equal(policy.includes('unsafe-eval'), false, 'the built UI does not evaluate strings');
+  assert.equal(policy.includes('*'), false, 'no wildcard origins are allowed');
+  assert.match(directives['connect-src'], /http:\/\/127\.0\.0\.1:8080/);
+  assert.match(directives['connect-src'], /http:\/\/localhost:8080/);
+  assert.match(directives['connect-src'], /https:\/\/run\.example\.com/);
+  assert.doesNotMatch(directives['connect-src'], /run\.example\.com\/api/, 'only the origin is allowed');
+
+  const localOnly = createContentSecurityPolicy({ apiBaseUrl: 'http://127.0.0.1:8080/' });
+  assert.equal((localOnly.match(/http:\/\/127\.0\.0\.1:8080/g) ?? []).length, 1);
+  const invalid = createContentSecurityPolicy({ apiBaseUrl: 'javascript:alert(1)' });
+  assert.equal(invalid.includes('javascript:'), false);
+  assert.equal(createContentSecurityPolicy({ apiBaseUrl: 'not a url' }).includes('not a url'), false);
+});
+
+test('the content security policy is delivered as a response header through the webRequest handler', () => {
+  const policy = createContentSecurityPolicy();
+  let listener;
+  const session = {
+    webRequest: {
+      onHeadersReceived(handler) {
+        listener = handler;
+      },
+    },
+  };
+  assert.equal(applyContentSecurityPolicy({ session, policy }), undefined);
+  assert.equal(typeof listener, 'function');
+
+  let response;
+  listener({
+    responseHeaders: {
+      'content-security-policy': ['default-src *'],
+      'Content-Security-Policy-Report-Only': ['default-src *'],
+      'X-Existing': ['kept'],
+    },
+  }, (result) => { response = result; });
+  assert.deepEqual(response.responseHeaders['Content-Security-Policy'], [policy]);
+  assert.equal(response.responseHeaders['content-security-policy'], undefined);
+  assert.deepEqual(response.responseHeaders['Content-Security-Policy-Report-Only'], ['default-src *']);
+  assert.deepEqual(response.responseHeaders['X-Existing'], ['kept']);
+
+  let empty;
+  listener({}, (result) => { empty = result; });
+  assert.deepEqual(empty.responseHeaders, { 'Content-Security-Policy': [policy] });
+
+  assert.throws(() => applyContentSecurityPolicy({ session: {}, policy }), /session/i);
+  assert.throws(() => applyContentSecurityPolicy({ session, policy: '   ' }), /Content-Security-Policy/i);
 });
 
 test('window options keep isolation, sandboxing, and no Node integration', () => {

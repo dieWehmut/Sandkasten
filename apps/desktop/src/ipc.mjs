@@ -11,7 +11,7 @@ import {
   deleteWorkspaceFile,
   listWorkspaceTree,
   readWorkspaceFile,
-  resolveInsideRoot,
+  resolveWorkspaceEntry,
   writeWorkspaceFile,
 } from './workspace.mjs';
 import { searchWorkspaceFiles } from './workspace-search.mjs';
@@ -61,12 +61,6 @@ function assertString(value, label, { allowEmpty = false } = {}) {
   return value;
 }
 
-function requireRoot(session) {
-  const root = session.root;
-  if (!root) throw new Error('Open a workspace folder before using the local workspace.');
-  return root;
-}
-
 // File operations use the identity captured when the folder was opened. The
 // plain root path remains available for display and for consumers that resolve
 // the path themselves, but it cannot be used as a filesystem capability here.
@@ -74,6 +68,13 @@ function requireCanonicalRoot(session) {
   const root = session.canonicalRoot;
   if (!root) throw new Error('Open a workspace folder before using the local workspace.');
   return root;
+}
+
+async function resolveRunnerPath(root, relativePath, options) {
+  return resolveWorkspaceEntry(root, relativePath, options).catch((error) => {
+    if (error?.code === 'ENOENT') throw new Error(`workspace file not found: ${relativePath}`);
+    throw error;
+  });
 }
 
 export async function resolveInitialWorkspace(session, environment = process.env) {
@@ -159,11 +160,12 @@ export function registerDesktopIpc({ ipcMain, dialog, runner, isolated, session,
   ipcMain.handle(IPC_CHANNELS.workspaceRoot, async () => session.current());
 
   ipcMain.handle(IPC_CHANNELS.workspaceList, async (_event, options) => {
-    const root = session.root;
-    if (!root) return [];
+    if (!session.root) return [];
     // Only the one switch crosses the bridge: the renderer asks the main process to
     // hide git-ignored entries, and gets them marked instead when it does not.
-    const { tree } = await listWorkspaceTree(root, { excludeGitIgnore: options?.excludeGitIgnore === true });
+    const { tree } = await listWorkspaceTree(requireCanonicalRoot(session), {
+      excludeGitIgnore: options?.excludeGitIgnore === true,
+    });
     return tree;
   });
 
@@ -190,7 +192,7 @@ export function registerDesktopIpc({ ipcMain, dialog, runner, isolated, session,
   // The renderer names the query and whether it wants case sensitivity; the
   // main process owns the walk, the bounds, and the ignored directories.
   ipcMain.handle(IPC_CHANNELS.workspaceSearch, async (_event, request) => (
-    searchWorkspaceFiles(requireRoot(session), assertString(request?.query, 'query'), {
+    searchWorkspaceFiles(requireCanonicalRoot(session), assertString(request?.query, 'query'), {
       caseSensitive: request?.caseSensitive === true,
     })
   ));
@@ -198,29 +200,33 @@ export function registerDesktopIpc({ ipcMain, dialog, runner, isolated, session,
   // Git access for the opened folder. The renderer names files inside the root
   // and types a commit subject; every git argv is fixed here, so nothing the
   // renderer sends can become a flag, a ref, or a shell string.
-  ipcMain.handle(IPC_CHANNELS.workspaceStatus, async () => readWorkspaceStatus(requireRoot(session)));
+  ipcMain.handle(IPC_CHANNELS.workspaceStatus, async () => readWorkspaceStatus(requireCanonicalRoot(session)));
 
   ipcMain.handle(IPC_CHANNELS.workspaceStage, async (_event, request) => {
-    await stageWorkspaceChanges(requireRoot(session), request?.paths);
-    return readWorkspaceStatus(requireRoot(session));
+    await stageWorkspaceChanges(requireCanonicalRoot(session), request?.paths);
+    return readWorkspaceStatus(requireCanonicalRoot(session));
   });
 
   ipcMain.handle(IPC_CHANNELS.workspaceCommit, async (_event, request) => {
-    await commitWorkspaceChanges(requireRoot(session), request?.message);
-    return readWorkspaceStatus(requireRoot(session));
+    await commitWorkspaceChanges(requireCanonicalRoot(session), request?.message);
+    return readWorkspaceStatus(requireCanonicalRoot(session));
   });
 
   ipcMain.handle(IPC_CHANNELS.localDetect, async () => runner.detect());
 
   ipcMain.handle(IPC_CHANNELS.localRun, async (_event, request) => {
     if (!request || typeof request !== 'object') throw new Error('a local run request is required');
-    const root = requireRoot(session);
+    const jobId = assertString(request.jobId, 'jobId');
+    const relativePath = assertString(request.path, 'path');
+    const language = assertString(request.language, 'language');
+    const binding = requireCanonicalRoot(session);
+    const resolved = await resolveRunnerPath(binding, relativePath);
     return runner.run({
-      jobId: assertString(request.jobId, 'jobId'),
-      path: assertString(request.path, 'path'),
-      language: assertString(request.language, 'language'),
+      jobId,
+      path: resolved.normalized,
+      language,
       timeoutMs: request.timeoutMs,
-    }, { root });
+    }, { root: binding });
   });
 
   ipcMain.handle(IPC_CHANNELS.localStop, async (_event, jobId) => runner.stop(assertString(jobId, 'jobId')));
@@ -232,17 +238,22 @@ export function registerDesktopIpc({ ipcMain, dialog, runner, isolated, session,
   ipcMain.handle(IPC_CHANNELS.isolatedRun, async (_event, request) => {
     if (!isolated) throw new Error('Isolated execution is not available in this build.');
     if (!request || typeof request !== 'object') throw new Error('an isolated run request is required');
-    const root = requireRoot(session);
+    const jobId = assertString(request.jobId, 'jobId');
     const relativePath = assertString(request.path, 'path');
+    const language = assertString(request.language, 'language');
+    const command = assertString(request.command, 'command');
+    const binding = requireCanonicalRoot(session);
+    const resolved = await resolveRunnerPath(binding, relativePath, { allowMissing: true });
     return isolated.run({
-      jobId: assertString(request.jobId, 'jobId'),
-      path: relativePath,
-      absolutePath: resolveInsideRoot(root, relativePath),
-      language: assertString(request.language, 'language'),
-      command: assertString(request.command, 'command'),
+      jobId,
+      path: resolved.normalized,
+      absolutePath: resolved.absolute,
+      workingDirectory: resolved.workingDirectory,
+      language,
+      command,
       args: Array.isArray(request.args) ? request.args.map((argument) => String(argument)) : ['{file}'],
       timeoutMs: request.timeoutMs,
-    }, { root });
+    }, { root: resolved.canonicalRoot });
   });
 
   ipcMain.handle(IPC_CHANNELS.isolatedStop, async (_event, jobId) => (

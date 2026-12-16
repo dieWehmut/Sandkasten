@@ -39,6 +39,64 @@ export const WINDOW_CHROME_THEMES = {
   dark: { color: '#191a1b', symbolColor: '#bfbfbf', height: 35 },
 };
 
+// The Go API listens on 127.0.0.1:8080 by default; localhost is the same
+// loopback backend under its other host name.
+export const LOCAL_BACKEND_ORIGINS = Object.freeze(['http://127.0.0.1:8080', 'http://localhost:8080']);
+
+function configuredApiOrigin(apiBaseUrl) {
+  if (typeof apiBaseUrl !== 'string' || apiBaseUrl.trim() === '') return '';
+  try {
+    const parsed = new URL(apiBaseUrl.trim());
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    return parsed.origin;
+  } catch {
+    return '';
+  }
+}
+
+// The renderer is loaded from file://, so scripts and markup stay same-origin.
+// The inline-style allowance is genuinely required by the built UI: xterm and
+// CodeMirror create <style> elements at runtime. Network access is restricted
+// to the local backend plus an explicitly configured desktop API origin.
+export function createContentSecurityPolicy({ apiBaseUrl = '' } = {}) {
+  const connectSources = ["'self'", ...LOCAL_BACKEND_ORIGINS];
+  const configured = configuredApiOrigin(apiBaseUrl);
+  if (configured && !connectSources.includes(configured)) connectSources.push(configured);
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self' data:",
+    `connect-src ${connectSources.join(' ')}`,
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'none'",
+  ].join('; ');
+}
+
+// Attach the policy to every response delivered to the application session so
+// a loaded document carries a real Content-Security-Policy header. The staged
+// index.html also repeats the policy as a meta tag because file:// documents do
+// not always expose response headers to webRequest.
+export function applyContentSecurityPolicy({ session, policy } = {}) {
+  if (!session?.webRequest || typeof session.webRequest.onHeadersReceived !== 'function') {
+    throw new Error('an Electron session with webRequest is required for the Content-Security-Policy');
+  }
+  if (typeof policy !== 'string' || policy.trim() === '') {
+    throw new Error('a Content-Security-Policy string is required');
+  }
+  session.webRequest.onHeadersReceived((details, callback) => {
+    const responseHeaders = { ...(details?.responseHeaders ?? {}) };
+    for (const name of Object.keys(responseHeaders)) {
+      if (name.toLowerCase() === 'content-security-policy') delete responseHeaders[name];
+    }
+    responseHeaders['Content-Security-Policy'] = [policy];
+    callback({ responseHeaders });
+  });
+}
+
 export function createWindowOptions({ preloadPath, bundledIndex, title = 'Sandkasten', icon = APP_ICON_PATH, platform = process.platform } = {}) {
   return {
     show: false,
