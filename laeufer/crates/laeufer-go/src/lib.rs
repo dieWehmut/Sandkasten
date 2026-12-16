@@ -301,7 +301,7 @@ fn inspect_archive(
                     limit: limits.max_files,
                 });
             }
-            unpacked_bytes = unpacked_bytes.saturating_add(entry.header().size()?);
+            unpacked_bytes = unpacked_bytes.saturating_add(entry.size());
             if unpacked_bytes > limits.max_archive_bytes {
                 return Err(GoArchiveError::TooLarge {
                     limit: limits.max_archive_bytes,
@@ -556,6 +556,48 @@ mod tests {
         .expect_err("too many files");
 
         assert!(matches!(err, GoArchiveError::TooManyFiles { limit: 2 }));
+    }
+
+    #[test]
+    fn rejects_pax_size_override_over_byte_limit() {
+        let mut targz = Vec::new();
+        {
+            let encoder = GzEncoder::new(&mut targz, Compression::default());
+            let mut builder = Builder::new(encoder);
+            for (path, data) in [
+                ("go.mod", b"module example.com/demo\n".as_slice()),
+                ("vendor/modules.txt", b"# vendor\n".as_slice()),
+            ] {
+                let mut header = Header::new_ustar();
+                header.set_entry_type(EntryType::Regular);
+                header.set_size(data.len() as u64);
+                header.set_mode(0o644);
+                header.set_cksum();
+                builder.append_data(&mut header, path, data).expect("append fixture");
+            }
+            builder
+                .append_pax_extensions([("size", b"1073741824".as_slice())])
+                .expect("append pax size extension");
+            let mut header = Header::new_ustar();
+            header.set_entry_type(EntryType::Regular);
+            header.set_size(0);
+            header.set_mode(0o644);
+            header.set_cksum();
+            builder
+                .append_data(&mut header, "big.bin", std::io::empty())
+                .expect("append pax override entry");
+            let encoder = builder.into_inner().expect("finish tar");
+            encoder.finish().expect("finish gzip");
+        }
+        let limits = ArchiveLimits {
+            max_archive_bytes: 1024,
+            max_files: 16,
+        };
+        assert!(targz.len() as u64 <= limits.max_archive_bytes);
+
+        let err = inspect_archive(&targz, limits).expect_err("pax size override");
+
+        assert!(matches!(err, GoArchiveError::TooLarge { limit: 1024 }));
     }
 
     #[test]
