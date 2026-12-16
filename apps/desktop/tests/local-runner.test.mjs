@@ -51,6 +51,16 @@ function fakeSpawn(plan) {
   return { spawnImpl, calls };
 }
 
+async function waitForStarted(runner, jobId) {
+  const deadline = Date.now() + 2_000;
+  while (Date.now() < deadline) {
+    const active = runner.activeRuns.get(jobId);
+    if (active?.child) return active;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error(`run ${jobId} did not start`);
+}
+
 test('local plans substitute the file and executable placeholders', () => {
   const python = resolveLocalPlan('python', { filePath: path.resolve('/ws/main.py'), jobId: 'job-1', platform: 'linux', tmpRoot: '/tmp' });
   assert.deepEqual(python.run, { command: 'python', args: [path.resolve('/ws/main.py')] });
@@ -154,9 +164,7 @@ test('local runs are bounded by a timeout and can be canceled', async (t) => {
     tmpRoot: path.join(root, '.out'),
   });
   const pending = cancelRunner.run({ jobId: 'job-cancel', path: 'main.py', language: 'python', timeoutMs: 30_000 }, { root });
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  const active = cancelRunner.activeRuns.get('job-cancel');
-  assert.ok(active);
+  const active = await waitForStarted(cancelRunner, 'job-cancel');
   assert.equal(await cancelRunner.stop('job-cancel'), true);
   const canceled = await pending;
   assert.equal(canceled.status, 'JOB_STATUS_CANCELED');
@@ -190,9 +198,7 @@ test('timeout signals the process group and falls back when group termination fa
       language: 'python',
       timeoutMs: 30,
     }, { root });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    const active = runner.activeRuns.get(jobId);
-    assert.ok(active);
+    const active = await waitForStarted(runner, jobId);
     const result = await pending;
 
     assert.equal(result.status, 'JOB_STATUS_TIME_LIMIT_EXCEEDED');
@@ -221,9 +227,7 @@ test('Windows timeout and cancellation use direct child termination', async (t) 
       language: 'python',
       timeoutMs: mode === 'timeout' ? 30 : 30_000,
     }, { root });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    const active = runner.activeRuns.get(jobId);
-    assert.ok(active);
+    const active = await waitForStarted(runner, jobId);
     if (mode === 'cancel') assert.equal(await runner.stop(jobId), true);
     const result = await pending;
 
