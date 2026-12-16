@@ -53,7 +53,13 @@ export function normalizeApiBaseUrl(value: unknown): string {
   return `${parsed.origin}${pathname}`;
 }
 
+// Storage can be blocked or full, so the normalized override is also kept in
+// module memory and read before storage. Storage writes stay best-effort so the
+// choice still persists across reloads whenever the browser allows it.
+let memoryConfiguredApiBaseUrl: string | undefined;
+
 export function readConfiguredApiBaseUrl(storage: ApiEndpointStorage | undefined = browserStorage()): string {
+  if (memoryConfiguredApiBaseUrl !== undefined) return memoryConfiguredApiBaseUrl;
   try {
     return normalizeApiBaseUrl(storage?.getItem(API_ENDPOINT_STORAGE_KEY) ?? '');
   } catch {
@@ -67,6 +73,7 @@ export function saveConfiguredApiBaseUrl(
   value: string | undefined,
 ): string {
   const normalized = normalizeApiBaseUrl(value ?? '');
+  memoryConfiguredApiBaseUrl = normalized;
   try {
     if (normalized === '') storage?.removeItem(API_ENDPOINT_STORAGE_KEY);
     else storage?.setItem(API_ENDPOINT_STORAGE_KEY, normalized);
@@ -74,6 +81,12 @@ export function saveConfiguredApiBaseUrl(
     // Storage can be blocked; the in-memory value still applies for this session.
   }
   return normalized;
+}
+
+// Tests that exercise storage contents directly start from a fresh module
+// memory so a previous save cannot shadow the storage they are asserting.
+export function resetConfiguredApiBaseUrlMemory(): void {
+  memoryConfiguredApiBaseUrl = undefined;
 }
 
 // Precedence: the user's explicit choice, then the deployment default compiled

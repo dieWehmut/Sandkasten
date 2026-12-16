@@ -262,6 +262,12 @@ export function useRunner(dependencies: RunnerDependencies = {}) {
     activeOutputTab.value = 'output';
   }
 
+  function clearHistorySelection(): void {
+    if (selectedHistoryJobId === undefined) return;
+    selectedHistoryJobId = undefined;
+    result.value = currentJob.value ?? lastTerminalResult;
+  }
+
   function setLanguage(language: string): void {
     selectedLanguage.value = language;
   }
@@ -294,6 +300,7 @@ export function useRunner(dependencies: RunnerDependencies = {}) {
     resumePolling,
     reset,
     selectHistoryItem,
+    clearHistorySelection,
     setLanguage,
     setSource,
     setActiveOutputTab,

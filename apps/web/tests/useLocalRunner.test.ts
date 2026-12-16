@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { useLocalRunner, type LocalRunRequest } from '../src/composables/useLocalRunner';
 import { useRunHistory } from '../src/composables/useRunHistory';
 import type { DesktopBridge, LocalRunOutput } from '../src/services/desktopBridge';
+import { runProblemCounts } from '../src/state/diagnostics';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -177,5 +178,114 @@ describe('useLocalRunner', () => {
       expect(Date.parse(item.startedAt)).not.toBeNaN();
       expect(Date.parse(item.completedAt)).not.toBeNaN();
     }
+  });
+
+  test('keeps completed warning and neutral statuses out of requestError', async () => {
+    const { runner, history, localRun, isolatedRun } = harness();
+    const timeout = output('timeout-job', {
+      status: 'JOB_STATUS_TIME_LIMIT_EXCEEDED',
+      errorMessage: 'time limit exceeded',
+    });
+    const canceled = output('canceled-job', {
+      language: 'javascript',
+      status: 'JOB_STATUS_CANCELED',
+      errorMessage: 'canceled by user',
+    });
+    const failed = output('failed-job', {
+      status: 'JOB_STATUS_RUNTIME_FAILED',
+      errorMessage: 'runtime failure',
+    });
+    localRun.mockResolvedValueOnce(timeout).mockResolvedValueOnce(failed);
+    isolatedRun.mockResolvedValueOnce(canceled);
+    await runner.load();
+
+    await runner.run(request());
+    expect(runner.result.value).toEqual(timeout);
+    expect(runner.error.value).toBeUndefined();
+    expect(runner.phase.value).toBe('completed');
+    expect(runProblemCounts(runner.result.value, runner.error.value)).toEqual({ errors: 0, warnings: 1 });
+
+    await runner.runIsolated(request({ language: 'javascript' }));
+    expect(runner.result.value).toEqual(canceled);
+    expect(runner.error.value).toBeUndefined();
+    expect(runner.phase.value).toBe('completed');
+    expect(runProblemCounts(runner.result.value, runner.error.value)).toEqual({ errors: 0, warnings: 0 });
+
+    await runner.run(request());
+    expect(runner.result.value).toEqual(failed);
+    // Only a thrown request failure becomes requestError; the job's own
+    // errorMessage stays on the result and is counted by its status.
+    expect(runner.error.value).toBeUndefined();
+    expect(runner.phase.value).toBe('error');
+    expect(runProblemCounts(runner.result.value, runner.error.value)).toEqual({ errors: 1, warnings: 0 });
+
+    expect(history.history.value.map((item) => item.status)).toEqual([
+      'JOB_STATUS_RUNTIME_FAILED',
+      'JOB_STATUS_CANCELED',
+      'JOB_STATUS_TIME_LIMIT_EXCEEDED',
+    ]);
+  });
+
+  test('selects a history item for the local or isolated view and restores the live result when cleared', async () => {
+    const { runner, history, localRun, isolatedRun } = harness();
+    const first = output('local-first', { stdout: 'first output' });
+    const second = output('local-second', { stdout: 'second output' });
+    const isolatedFailure = output('isolated-failure', {
+      language: 'javascript',
+      status: 'JOB_STATUS_RUNTIME_FAILED',
+      errorMessage: 'isolated failure',
+    });
+    localRun.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+    isolatedRun.mockResolvedValueOnce(isolatedFailure);
+    await runner.load();
+
+    await runner.run(request({ source: 'first source' }));
+    await runner.run(request({ source: 'second source' }));
+    await runner.runIsolated(request({ language: 'javascript', source: 'isolated source' }));
+    expect(history.history.value).toHaveLength(3);
+
+    const firstItem = history.history.value.find((item) => item.jobId === 'local-first')!;
+    runner.selectHistoryItem(firstItem);
+    expect(runner.result.value).toEqual(first);
+    expect(runner.error.value).toBeUndefined();
+    expect(runner.phase.value).toBe('completed');
+
+    const failedItem = history.history.value.find((item) => item.jobId === 'isolated-failure')!;
+    runner.selectHistoryItem(failedItem);
+    expect(runner.result.value).toEqual(isolatedFailure);
+    expect(runner.error.value).toBeUndefined();
+    expect(runner.phase.value).toBe('error');
+    expect(runProblemCounts(runner.result.value, runner.error.value)).toEqual({ errors: 1, warnings: 0 });
+
+    runner.selectHistoryItem(firstItem);
+    expect(runner.result.value).toEqual(first);
+    runner.clearHistorySelection();
+    expect(runner.result.value).toEqual(isolatedFailure);
+    expect(runner.phase.value).toBe('error');
+  });
+
+  test('keeps a selected history result while an active local run completes', async () => {
+    const pending = deferred<LocalRunOutput>();
+    const { runner, history, localRun } = harness();
+    const older = output('older-job', { stdout: 'older' });
+    localRun.mockResolvedValueOnce(older).mockReturnValueOnce(pending.promise);
+    await runner.load();
+    await runner.run(request({ source: 'older source' }));
+
+    const latestRun = runner.run(request({ source: 'newer source' }));
+    runner.selectHistoryItem(history.history.value[0]);
+    expect(runner.result.value).toEqual(older);
+    expect(runner.phase.value).toBe('running');
+
+    const newer = output('newer-job', { stdout: 'newer' });
+    pending.resolve(newer);
+    await latestRun;
+    expect(runner.result.value).toEqual(older);
+    expect(runner.phase.value).toBe('completed');
+    expect(history.history.value[0].jobId).toBe('newer-job');
+
+    runner.clearHistorySelection();
+    expect(runner.result.value).toEqual(newer);
+    expect(runner.phase.value).toBe('completed');
   });
 });

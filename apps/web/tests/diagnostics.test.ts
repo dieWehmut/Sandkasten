@@ -35,4 +35,17 @@ describe('status bar problem counts', () => {
     // Undecodable payloads fall back to the raw text rather than throwing.
     expect(runProblemCounts(job({ stderr: 'not base64', stderrEncoding: 'base64' }))).toEqual({ errors: 0, warnings: 0 });
   });
+
+  test('classifies a completed job by status even when it carries an errorMessage', () => {
+    expect(runProblemCounts(job({ status: 'JOB_STATUS_TIME_LIMIT_EXCEEDED', errorMessage: 'time limit exceeded' })))
+      .toEqual({ errors: 0, warnings: 1 });
+    expect(runProblemCounts(job({ status: 'JOB_STATUS_MEMORY_LIMIT_EXCEEDED', errorMessage: 'memory limit exceeded' })))
+      .toEqual({ errors: 0, warnings: 1 });
+    expect(runProblemCounts(job({ status: 'JOB_STATUS_CANCELED', errorMessage: 'canceled by user' })))
+      .toEqual({ errors: 0, warnings: 0 });
+    expect(runProblemCounts(job({ status: 'JOB_STATUS_RUNTIME_FAILED', errorMessage: 'runtime failure' })))
+      .toEqual({ errors: 1, warnings: 0 });
+    expect(runProblemCounts(job({ status: 'JOB_STATUS_SUCCEEDED', errorMessage: 'stale message' })))
+      .toEqual({ errors: 0, warnings: 0 });
+  });
 });

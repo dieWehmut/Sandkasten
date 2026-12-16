@@ -407,4 +407,24 @@ describe('useRunner', () => {
     expect(runner.requestError.value).toBe('submit unavailable');
     expect(runner.result.value?.jobId).toBe('old');
   });
+
+  test('clears a history selection back to the live result', async () => {
+    let sequence = 0;
+    const submitJob = vi.fn(async () => ({ jobId: `job-${++sequence}`, status: 'JOB_STATUS_SUCCEEDED' }));
+    const runner = useRunner({
+      loadRuntimes: vi.fn().mockResolvedValue(runtimes),
+      submitJob,
+      pollJob: vi.fn(),
+    });
+    await runner.load();
+    runner.setSource('first');
+    await runner.submit();
+    runner.setSource('second');
+    await runner.submit();
+
+    runner.selectHistoryItem(runner.history.value[1]);
+    expect(runner.result.value?.jobId).toBe('job-1');
+    runner.clearHistorySelection();
+    expect(runner.result.value?.jobId).toBe('job-2');
+  });
 });

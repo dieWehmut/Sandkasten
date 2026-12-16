@@ -18,10 +18,12 @@ function decoded(value: string | undefined, encoding: string | undefined): strin
 }
 
 /**
- * A failed request or a run that failed counts as one error, a run that a
- * resource limit stopped counts as one warning, and every warning line the
- * compiler or interpreter wrote to stderr counts once. A canceled run is
- * neither, so pressing stop never looks like a broken program.
+ * A failed request or a run whose status category is dangerous counts as one
+ * error, a run that a resource limit stopped counts as one warning, and every
+ * warning line the compiler or interpreter wrote to stderr counts once. The
+ * job's status decides the category: an errorMessage belongs to the job result
+ * and must not turn a warning or a canceled run into an error. A canceled run
+ * is neither, so pressing stop never looks like a broken program.
  */
 export function runProblemCounts(job?: JobResponse | null, requestError?: string): RunProblemCounts {
   if (requestError) return { errors: 1, warnings: 0 };
@@ -33,7 +35,7 @@ export function runProblemCounts(job?: JobResponse | null, requestError?: string
   ].join('\n');
   const category = statusCategory(job.status);
   return {
-    errors: Boolean(job.errorMessage) || category === 'danger' ? 1 : 0,
+    errors: category === 'danger' ? 1 : 0,
     warnings: stderr.split('\n').filter((line) => WARNING_LINE.test(line)).length + (category === 'warning' ? 1 : 0),
   };
 }

@@ -1,7 +1,8 @@
 import { computed, readonly, ref, type ComputedRef, type DeepReadonly, type Ref } from 'vue';
 import type { JobResponse } from '../services/sandkastenApi';
 import { desktopBridge, type DesktopBridge, type IsolationStatus, type LocalRuntimeInfo } from '../services/desktopBridge';
-import { useRunHistory, type RunHistory } from './useRunHistory';
+import { statusCategory } from '../state/status';
+import { useRunHistory, type RunHistory, type RunHistoryItem } from './useRunHistory';
 
 // Local execution runs the active workspace file with the toolchains installed
 // on this machine. It is only reachable from the Electron desktop build, which
@@ -50,6 +51,8 @@ export interface LocalRunnerController {
   run(request: LocalRunRequest): Promise<void>;
   runIsolated(request: LocalRunRequest): Promise<void>;
   stop(): Promise<void>;
+  selectHistoryItem(item: DeepReadonly<RunHistoryItem>): void;
+  clearHistorySelection(): void;
   supports(language: string): boolean;
   supportsIsolated(language: string): boolean;
 }
@@ -60,6 +63,13 @@ function messageFrom(error: unknown): string {
 
 function newJobId(): string {
   return `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+// A completed job is an error phase only for a failing status; warning and
+// neutral statuses (time/memory/output limits, canceled) finish the run without
+// posing as a request failure.
+function phaseForResult(job: JobResponse): LocalRunnerPhase {
+  return statusCategory(job.status) === 'danger' ? 'error' : 'completed';
 }
 
 export function useLocalRunner(dependencies: LocalRunnerDependencies = {}): LocalRunnerController {
@@ -76,6 +86,8 @@ export function useLocalRunner(dependencies: LocalRunnerDependencies = {}): Loca
   const isolation = ref<IsolationStatus>({ available: false, distro: '', pidIsolated: false, networkBlocked: false });
 
   let generation = 0;
+  let selectedHistoryJobId: string | undefined;
+  let liveResult: JobResponse | undefined;
 
   function supports(language: string): boolean {
     if (!language) return false;
@@ -121,6 +133,8 @@ export function useLocalRunner(dependencies: LocalRunnerDependencies = {}): Loca
     const jobId = newJobId();
     activeBackend = 'local';
     activeJobId.value = jobId;
+    selectedHistoryJobId = undefined;
+    liveResult = undefined;
     result.value = undefined;
     error.value = undefined;
     phase.value = 'running';
@@ -133,10 +147,17 @@ export function useLocalRunner(dependencies: LocalRunnerDependencies = {}): Loca
       });
       if (owner !== generation) return;
       const completed = output as unknown as JobResponse;
-      result.value = completed;
+      liveResult = completed;
       activeJobId.value = undefined;
-      phase.value = completed.status === 'JOB_STATUS_SUCCEEDED' ? 'completed' : 'error';
-      if (completed.errorMessage) error.value = completed.errorMessage;
+      if (!selectedHistoryJobId || selectedHistoryJobId === completed.jobId) {
+        selectedHistoryJobId = undefined;
+        result.value = completed;
+        phase.value = phaseForResult(completed);
+      } else {
+        // Keep the history result the user selected visible while the run that
+        // was already in flight completes in the background.
+        phase.value = phaseForResult(result.value ?? completed);
+      }
       history.add({
         source: request.source,
         language: completed.language || request.language,
@@ -149,6 +170,7 @@ export function useLocalRunner(dependencies: LocalRunnerDependencies = {}): Loca
     } catch (cause) {
       if (owner !== generation) return;
       activeJobId.value = undefined;
+      if (!selectedHistoryJobId) result.value = undefined;
       error.value = messageFrom(cause);
       phase.value = 'error';
     }
@@ -179,6 +201,8 @@ export function useLocalRunner(dependencies: LocalRunnerDependencies = {}): Loca
     const jobId = newJobId();
     activeBackend = 'isolated';
     activeJobId.value = jobId;
+    selectedHistoryJobId = undefined;
+    liveResult = undefined;
     result.value = undefined;
     error.value = undefined;
     phase.value = 'running';
@@ -193,10 +217,17 @@ export function useLocalRunner(dependencies: LocalRunnerDependencies = {}): Loca
       });
       if (owner !== generation) return;
       const completed = output as unknown as JobResponse;
-      result.value = completed;
+      liveResult = completed;
       activeJobId.value = undefined;
-      phase.value = completed.status === 'JOB_STATUS_SUCCEEDED' ? 'completed' : 'error';
-      if (completed.errorMessage) error.value = completed.errorMessage;
+      if (!selectedHistoryJobId || selectedHistoryJobId === completed.jobId) {
+        selectedHistoryJobId = undefined;
+        result.value = completed;
+        phase.value = phaseForResult(completed);
+      } else {
+        // Keep the history result the user selected visible while the run that
+        // was already in flight completes in the background.
+        phase.value = phaseForResult(result.value ?? completed);
+      }
       history.add({
         source: request.source,
         language: completed.language || request.language,
@@ -209,9 +240,31 @@ export function useLocalRunner(dependencies: LocalRunnerDependencies = {}): Loca
     } catch (cause) {
       if (owner !== generation) return;
       activeJobId.value = undefined;
+      if (!selectedHistoryJobId) result.value = undefined;
       error.value = messageFrom(cause);
       phase.value = 'error';
     }
+  }
+
+  function selectHistoryItem(item: DeepReadonly<RunHistoryItem>): void {
+    selectedHistoryJobId = item.jobId;
+    result.value = item.result;
+    error.value = undefined;
+    // A run in flight keeps its busy phase so Stop remains reachable; once the
+    // controller is idle the status bar follows the selected run's status.
+    if (!activeJobId.value) phase.value = phaseForResult(item.result);
+  }
+
+  function clearHistorySelection(): void {
+    if (selectedHistoryJobId === undefined) return;
+    selectedHistoryJobId = undefined;
+    if (activeJobId.value) {
+      result.value = undefined;
+      phase.value = 'running';
+      return;
+    }
+    result.value = liveResult;
+    phase.value = liveResult ? phaseForResult(liveResult) : (bridge ? 'ready' : 'unavailable');
   }
 
   async function stop(): Promise<void> {
@@ -237,6 +290,8 @@ export function useLocalRunner(dependencies: LocalRunnerDependencies = {}): Loca
     run,
     runIsolated,
     stop,
+    selectHistoryItem,
+    clearHistorySelection,
     supports,
     supportsIsolated,
   };

@@ -487,12 +487,21 @@ function updateLanguage(value: string): void {
 }
 
 function updateBackend(value: ExecutionBackend): void {
+  if (value === backend.value) return;
   backend.value = value;
+  // A history item selected while another backend was active must not remain
+  // on screen under this one; each controller returns to its live result.
+  runner.clearHistorySelection();
+  local.clearHistorySelection();
 }
 
 function selectHistoryItem(item: Parameters<typeof runner.selectHistoryItem>[0]): void {
   terminal?.showOutput();
-  runner.selectHistoryItem(item);
+  // Each backend owns the output and status bar for its own selection; only
+  // updating the API runner left a desktop run showing its current local result
+  // while the editor switched to the selected history source.
+  if (usesDesktop.value) local.selectHistoryItem(item);
+  else runner.selectHistoryItem(item);
   updateSource(item.source);
   updateLanguage(item.language);
   ide.showPanel();

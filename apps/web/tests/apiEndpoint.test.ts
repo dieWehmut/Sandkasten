@@ -5,6 +5,7 @@ import {
   effectiveApiBaseUrl,
   normalizeApiBaseUrl,
   readConfiguredApiBaseUrl,
+  resetConfiguredApiBaseUrlMemory,
   saveConfiguredApiBaseUrl,
 } from '../src/services/apiEndpoint';
 import { apiBaseUrlFor, resolveApiUrl } from '../src/services/sandkastenApi';
@@ -20,6 +21,7 @@ function memoryStorage(initial: Record<string, string> = {}) {
 }
 
 afterEach(() => {
+  resetConfiguredApiBaseUrlMemory();
   window.localStorage.clear();
 });
 
@@ -69,6 +71,30 @@ describe('API endpoint configuration', () => {
     };
     expect(readConfiguredApiBaseUrl(storage)).toBe('');
     expect(() => saveConfiguredApiBaseUrl(storage, 'https://run.example.com')).not.toThrow();
+    expect(readConfiguredApiBaseUrl(storage)).toBe('https://run.example.com');
+  });
+
+  test('keeps the normalized override in memory when storage rejects writes and reads', () => {
+    const stale = new Map<string, string>([[API_ENDPOINT_STORAGE_KEY, 'https://old.example.com']]);
+    const storage = {
+      getItem: vi.fn((key: string) => stale.get(key) ?? null),
+      setItem: vi.fn(() => { throw new Error('quota exceeded'); }),
+      removeItem: vi.fn(() => { throw new Error('blocked'); }),
+    };
+
+    expect(saveConfiguredApiBaseUrl(storage, ' https://run.example.com/api/ ')).toBe('https://run.example.com/api');
+    expect(storage.setItem).toHaveBeenCalledWith(API_ENDPOINT_STORAGE_KEY, 'https://run.example.com/api');
+    expect(readConfiguredApiBaseUrl(storage)).toBe('https://run.example.com/api');
+    expect(apiBaseUrlFor({ apiBaseUrl: 'https://pages.example.com' })).toBe('https://run.example.com/api');
+    expect(resolveApiUrl('/v1/runtimes', { apiBaseUrl: 'https://pages.example.com' }))
+      .toBe('https://run.example.com/api/v1/runtimes');
+
+    // Clearing the override also clears the in-memory value even though the
+    // storage still holds the old endpoint and removing it fails.
+    expect(saveConfiguredApiBaseUrl(storage, '')).toBe('');
+    expect(storage.removeItem).toHaveBeenCalledWith(API_ENDPOINT_STORAGE_KEY);
+    expect(readConfiguredApiBaseUrl(storage)).toBe('');
+    expect(apiBaseUrlFor({ apiBaseUrl: 'https://pages.example.com' })).toBe('https://pages.example.com');
   });
 
   test('prefers an explicit user override over the bundled config default', () => {

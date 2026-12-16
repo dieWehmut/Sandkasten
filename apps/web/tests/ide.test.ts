@@ -1163,6 +1163,106 @@ describe('desktop workbench', () => {
     expect(api.submitJob).not.toHaveBeenCalled();
   });
 
+  test('shows the selected local history source, output and status together', async () => {
+    const bridge = stubBridge();
+    bridge.runner.run
+      .mockImplementationOnce(async (request: { jobId: string; language: string }) => ({
+        jobId: request.jobId,
+        status: 'JOB_STATUS_SUCCEEDED',
+        language: request.language,
+        stdout: 'first local output\n',
+        stderr: '',
+        stdoutEncoding: 'utf8',
+        stderrEncoding: 'utf8',
+        exitCode: 0,
+        durationMs: 12,
+      }))
+      .mockImplementationOnce(async (request: { jobId: string; language: string }) => ({
+        jobId: request.jobId,
+        status: 'JOB_STATUS_SUCCEEDED',
+        language: request.language,
+        stdout: 'second local output\n',
+        stderr: '',
+        stdoutEncoding: 'utf8',
+        stderrEncoding: 'utf8',
+        exitCode: 0,
+        durationMs: 34,
+      }));
+    installBridge(bridge);
+    const wrapper = mount(App);
+    await flushPromises();
+
+    await wrapper.get('button[aria-label="Run source"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('first local output');
+
+    const view = editorViewOf(wrapper);
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'print("second")\n' } });
+    await nextTick();
+    await wrapper.get('button[aria-label="Run source"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('second local output');
+    expect(wrapper.findAll('[data-testid="history-item"]')).toHaveLength(2);
+
+    await wrapper.findAll('[data-testid="history-item"]')[1].trigger('click');
+    await flushPromises();
+    expect(editorViewOf(wrapper).state.doc.toString()).toBe('print("disk")\n');
+    expect(wrapper.text()).toContain('first local output');
+    expect(wrapper.text()).not.toContain('second local output');
+    expect(wrapper.get('[data-testid="ide-status-phase"]').text()).toBe('Succeeded');
+    expect(wrapper.findAll('[data-testid="history-item"]')[1].attributes('aria-current')).toBe('true');
+  }, 10000);
+
+  test('clears a history selection when the execution backend changes', async () => {
+    const bridge = stubBridge();
+    bridge.runner.run
+      .mockResolvedValueOnce({
+        jobId: 'local-first',
+        status: 'JOB_STATUS_SUCCEEDED',
+        language: 'python',
+        stdout: 'first local output\n',
+        stderr: '',
+        stdoutEncoding: 'utf8',
+        stderrEncoding: 'utf8',
+        exitCode: 0,
+      })
+      .mockResolvedValueOnce({
+        jobId: 'local-second',
+        status: 'JOB_STATUS_SUCCEEDED',
+        language: 'python',
+        stdout: 'second local output\n',
+        stderr: '',
+        stdoutEncoding: 'utf8',
+        stderrEncoding: 'utf8',
+        exitCode: 0,
+      });
+    installBridge(bridge);
+    const wrapper = mount(App);
+    await flushPromises();
+
+    await wrapper.get('button[aria-label="Run source"]').trigger('click');
+    await flushPromises();
+    const view = editorViewOf(wrapper);
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'print("second")\n' } });
+    await nextTick();
+    await wrapper.get('button[aria-label="Run source"]').trigger('click');
+    await flushPromises();
+
+    await wrapper.findAll('[data-testid="history-item"]')[1].trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('first local output');
+
+    await chooseDropdown(wrapper, '[data-testid="ide-backend-select"]', 'api');
+    await flushPromises();
+    await chooseDropdown(wrapper, '[data-testid="ide-backend-select"]', 'local');
+    await flushPromises();
+
+    // Returning to the local backend shows its latest live result instead of
+    // restoring the history selection made before the backend switch.
+    expect(wrapper.text()).toContain('second local output');
+    expect(wrapper.text()).not.toContain('first local output');
+  }, 10000);
+
   test('offers only the runtimes the desktop actually has, and can switch back to the API backend', async () => {
     const bridge = stubBridge();
     installBridge(bridge);
