@@ -151,6 +151,43 @@ func TestRunAcceptsWaitTimeoutAtLimit(t *testing.T) {
 	}
 }
 
+func TestRunAcceptsWaitTimeoutAboveDefault(t *testing.T) {
+	const waitTimeoutMs = uint32(30000)
+	timeout, err := resolveHTTPWaitTimeout(waitTimeoutMs)
+	if err != nil {
+		t.Fatalf("resolveHTTPWaitTimeout(%d) = %v", waitTimeoutMs, err)
+	}
+	if timeout != 30*time.Second {
+		t.Fatalf("resolveHTTPWaitTimeout(%d) = %v, want 30s", waitTimeoutMs, timeout)
+	}
+	service := &fakeService{
+		job: &pb.Job{
+			JobId:    "job-1",
+			Status:   pb.JobStatus_JOB_STATUS_SUCCEEDED,
+			Language: "go",
+			Result:   &pb.JobResult{Stdout: []byte("ok\n")},
+		},
+	}
+	body, err := json.Marshal(runRequest{Language: "go", Source: "package main\nfunc main() {}\n", WaitTimeoutMs: waitTimeoutMs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+
+	New(service, "", nil).Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/run", bytes.NewReader(body)))
+
+	if rec.Code != http.StatusOK || service.submitted == nil {
+		t.Fatalf("status = %d, submitted = %v, body = %s", rec.Code, service.submitted != nil, rec.Body.String())
+	}
+	var response jobResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.Status != "JOB_STATUS_SUCCEEDED" || response.Stdout != "ok\n" {
+		t.Fatalf("response = %+v", response)
+	}
+}
+
 func TestWaitForJobBoundsTimeout(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -993,8 +1030,13 @@ func TestRedactArtifactRedactsRunnerPathsInNonUTF8Output(t *testing.T) {
 
 	got := redactArtifact(body)
 
-	if !utf8.Valid(got) {
-		t.Fatalf("redactArtifact() = %q, want valid UTF-8 after redaction", got)
+	want := append([]byte{0xff, '\n'}, []byte("stderr: ./main\nopen [runner internal file]: permission denied\n")...)
+	want = append(want, 0xfe)
+	if !bytes.Equal(got, want) {
+		t.Fatalf("redactArtifact() = %v, want %v", got, want)
+	}
+	if utf8.Valid(got) {
+		t.Fatalf("redactArtifact() = %q, want binary bytes preserved verbatim", got)
 	}
 	if strings.Contains(string(got), "/var/lib/sandkasten/laeufer") || strings.Contains(string(got), "3c349dbd-ad6a-4d2b-9314-899f04fa4a9d") {
 		t.Fatalf("redactArtifact() leaked runner path: %q", got)
@@ -1002,10 +1044,19 @@ func TestRedactArtifactRedactsRunnerPathsInNonUTF8Output(t *testing.T) {
 	if strings.Contains(string(got), ".laeufer-cache") {
 		t.Fatalf("redactArtifact() leaked internal runner file: %q", got)
 	}
-	for _, want := range []string{"stderr: ./main", "[runner internal file]", "\uFFFD"} {
-		if !strings.Contains(string(got), want) {
-			t.Fatalf("redactArtifact() = %q, want %q", got, want)
-		}
+}
+
+func TestRedactArtifactPreservesBinaryBytesAroundRunnerPath(t *testing.T) {
+	const backendPath = "/var/lib/sandkasten/laeufer/3c349dbd-ad6a-4d2b-9314-899f04fa4a9d/src/.laeufer-bin/main"
+	prefix := []byte{0x00, 0xff, 0x80, 0xfe, '\n'}
+	suffix := []byte{0x81, 0x00, 0xfd}
+	body := append(append(append([]byte{}, prefix...), []byte(backendPath)...), suffix...)
+
+	got := redactArtifact(body)
+
+	want := append(append(append([]byte{}, prefix...), []byte("./main")...), suffix...)
+	if !bytes.Equal(got, want) {
+		t.Fatalf("redactArtifact() = %v, want %v", got, want)
 	}
 }
 
@@ -1049,8 +1100,12 @@ func TestGetJobRedactsRunnerPathsInNonUTF8Base64Output(t *testing.T) {
 	if strings.Contains(string(decoded), "/var/lib/sandkasten/laeufer") || strings.Contains(rec.Body.String(), base64.StdEncoding.EncodeToString([]byte(backendPath))) {
 		t.Fatalf("response leaked runner path: %s", rec.Body.String())
 	}
-	if !utf8.Valid(decoded) || !strings.Contains(string(decoded), "./main") {
-		t.Fatalf("decoded stdout = %q, want redacted UTF-8 output", decoded)
+	want := append([]byte{0xff, '\n'}, []byte("./main\n")...)
+	if !bytes.Equal(decoded, want) {
+		t.Fatalf("decoded stdout = %v, want %v", decoded, want)
+	}
+	if utf8.Valid(decoded) {
+		t.Fatalf("decoded stdout = %q, want binary bytes preserved verbatim", decoded)
 	}
 }
 

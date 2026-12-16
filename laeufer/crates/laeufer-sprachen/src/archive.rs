@@ -140,8 +140,10 @@ fn inspect_archive(
 
         // Validate the declared decompressed size of every entry. Directory
         // entries normally declare zero bytes, but a malicious header may claim
-        // otherwise, so account for all of them in the byte budget.
-        unpacked_bytes = unpacked_bytes.saturating_add(entry.header().size()?);
+        // otherwise, so account for all of them in the byte budget. Use the
+        // effective entry size rather than the raw ustar header field because a
+        // PAX `size=` extension overrides it and is what `unpack_in` honors.
+        unpacked_bytes = unpacked_bytes.saturating_add(entry.size());
         if unpacked_bytes > limits.max_archive_bytes {
             return Err(ArchiveError::TooLarge {
                 limit: limits.max_archive_bytes,
@@ -266,6 +268,37 @@ mod tests {
             .expect_err("directory flood extraction");
         assert!(matches!(err, ArchiveError::TooManyFiles { limit: 4 }));
         assert!(!destination.exists());
+    }
+
+    #[test]
+    fn rejects_pax_size_override_over_byte_limit() {
+        let mut targz = Vec::new();
+        {
+            let encoder = GzEncoder::new(&mut targz, Compression::default());
+            let mut builder = Builder::new(encoder);
+            builder
+                .append_pax_extensions([("size", b"1073741824".as_slice())])
+                .expect("append pax size extension");
+            let mut header = Header::new_ustar();
+            header.set_entry_type(EntryType::Regular);
+            header.set_size(0);
+            header.set_mode(0o644);
+            header.set_cksum();
+            builder
+                .append_data(&mut header, "big.bin", std::io::empty())
+                .expect("append pax override entry");
+            let encoder = builder.into_inner().expect("finish tar");
+            encoder.finish().expect("finish gzip");
+        }
+        let limits = ArchiveLimits {
+            max_archive_bytes: 1024,
+            max_files: 16,
+        };
+        assert!(targz.len() as u64 <= limits.max_archive_bytes);
+
+        let err = validate_archive("python", &targz, limits).expect_err("pax size override");
+
+        assert!(matches!(err, ArchiveError::TooLarge { limit: 1024 }));
     }
 
     #[test]

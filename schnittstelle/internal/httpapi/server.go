@@ -38,7 +38,7 @@ var runtimeIconFS embed.FS
 const (
 	defaultHTTPPollInterval = 200 * time.Millisecond
 	defaultHTTPWaitTimeout  = 20 * time.Second
-	maxHTTPWaitTimeout      = defaultHTTPWaitTimeout
+	maxHTTPWaitTimeout      = 60 * time.Second
 	maxHTTPWaitTimeoutMs    = uint32(maxHTTPWaitTimeout / time.Millisecond)
 	outputEncodingAuto      = "auto"
 	outputEncodingUTF8      = "utf8"
@@ -1325,41 +1325,42 @@ func redactArtifact(body []byte) []byte {
 	if len(body) == 0 {
 		return body
 	}
-	if utf8.Valid(body) {
-		redacted := redactRunnerPaths(string(body))
-		if redacted == string(body) {
-			return body
-		}
-		return []byte(redacted)
-	}
-	// Invalid UTF-8 bytes (for example binary output) still may embed runner
-	// paths. Redact the sanitized view, but leave the original bytes untouched
-	// when no sensitive path was found.
-	sanitized := strings.ToValidUTF8(string(body), "\uFFFD")
-	redacted := redactRunnerPaths(sanitized)
-	if redacted == sanitized {
+	redacted := redactRunnerPathsBytes(body)
+	if bytes.Equal(redacted, body) {
 		return body
 	}
-	return []byte(redacted)
+	return redacted
+}
+
+// redactRunnerPathsBytes applies the runner path patterns directly to raw
+// bytes so binary artifacts keep every unmatched byte verbatim instead of
+// being re-encoded through UTF-8 sanitization.
+func redactRunnerPathsBytes(value []byte) []byte {
+	if len(value) == 0 {
+		return value
+	}
+	value = runnerExecutablePathPattern.ReplaceAll(value, []byte("./main"))
+	value = runnerSourcePathPattern.ReplaceAll(value, []byte("/workspace"))
+	return runnerInternalPathPattern.ReplaceAllFunc(value, func(match []byte) []byte {
+		if len(match) == 0 {
+			return match
+		}
+		var prefix []byte
+		first := match[0]
+		if first == ' ' || first == '\n' || first == '\t' || first == '"' || first == '\'' || first == '(' || first == ':' {
+			prefix = match[:1]
+		}
+		replacement := make([]byte, 0, len(prefix)+len("[runner internal file]"))
+		replacement = append(replacement, prefix...)
+		return append(replacement, "[runner internal file]"...)
+	})
 }
 
 func redactRunnerPaths(value string) string {
 	if value == "" {
 		return value
 	}
-	value = runnerExecutablePathPattern.ReplaceAllString(value, "./main")
-	value = runnerSourcePathPattern.ReplaceAllString(value, "/workspace")
-	return runnerInternalPathPattern.ReplaceAllStringFunc(value, func(match string) string {
-		if match == "" {
-			return match
-		}
-		prefix := ""
-		first := match[0]
-		if first == ' ' || first == '\n' || first == '\t' || first == '"' || first == '\'' || first == '(' || first == ':' {
-			prefix = string(first)
-		}
-		return prefix + "[runner internal file]"
-	})
+	return string(redactRunnerPathsBytes([]byte(value)))
 }
 
 func normalizeOutputEncoding(value string) (string, error) {
