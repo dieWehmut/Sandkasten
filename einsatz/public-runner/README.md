@@ -31,4 +31,18 @@ node einsatz/public-runner/stage-web.mjs ./web-release
 4. 以真实博客来源测试预检、提交和结果查询。确认响应不包含凭据，不缓存用户输出。用另一个未授权的测试来源确认预检受限。再从电脑与手机浏览器运行一个短程序，检查状态栏、执行结果、布局和刷新。
 5. 如需回退，先让公开运行路径返回维护提示，保留本机回环接口用于检修。更换版本时逐个验证运行器和 API，最后切换静态入口。不要改动其他虚拟主机的认证与转发规则。
 
+## 可选：Go 标准库编译缓存
+
+每个 Go 任务原本在空的私有 `GOCACHE` 中重新编译标准库，在双核主机上首次等待较长。可以在只读工具链根目录放置一个与运行器 Go 版本一致的预编译种子，缩短编译时间。种子只包含标准库的构建缓存；不要在不同任务间共享可写缓存。
+
+1. 用运行器所用的同一个 Go 工具链离线生成种子。脚本只写新目录，拒绝覆盖既有路径，并检查文件类型、缓存条目和 96 MiB 上限。
+
+   ```sh
+   einsatz/public-runner/prepare-go-stdlib.sh /usr/local/go /var/tmp/go-stdlib-seed
+   ```
+
+2. 把 `/var/tmp/go-stdlib-seed/cache` 安装为只读工具链根目录下的 `/usr/local/runtime/go-stdlib`（root 所有，文件和目录不可被任务用户写入），把 [go-with-stdlib.sh](go-with-stdlib.sh) 安装为 `/usr/local/runtime/go`（0555）。保留原 `/usr/local/go/bin/go` 不变。
+3. 让运行器环境的 `LAEUFER_RUNTIME_PATH` 以 `/usr/local/runtime` 开头，例如 `/usr/local/runtime:/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin`，否则任务仍直接调用原 `go`。这可以在服务的环境文件（如 `/etc/sandkasten/laeufer.env`）中设置；重启运行器后检查进程环境和一次实际任务。
+4. 包装脚本只对参数为 `build -mod=vendor -trimpath`、`GOCACHE` 为任务私有目录且缓存为空、工具链版本与种子一致的任务，先把种子复制为该任务自己的可写副本，再执行原 `go`。种子缺失、版本不符、缓存非空或执行其他命令时照常调用原 `go`。复制不保留原权限位，任务无法写回种子，任务之间也不共享缓存文件。用 `python3 einsatz/public-runner/go-stdlib.test.py`（需将 Go 加入 `PATH`）验证复用、回退和文件隔离，再用一个实际的 Go 任务核对耗时。
+
 访问 `GET /healthz` 和 `GET /v1/runtimes` 可检查可用性。运行请求使用 `POST /v1/{language}/run` 与 `GET /v1/jobs/{jobId}`。完整任务查询、文件系统、手机控制与运维入口均不通过该站点开放。
