@@ -269,6 +269,14 @@
   height: calc(100% - var(--vscode-status-height));
 }
 
+/* When Zen mode drops the activity bar, that column leaves the grid and the
+   sidebar becomes the first track, so the sash measures from the sidebar alone.
+   Keeping the activity-bar offset would park the grab zone 48 px inside the
+   editor instead of on the pane boundary. */
+.workbench-shell.layout-ide.zen-without-activity-bar .ide-sash--sidebar {
+  left: calc(var(--ide-sidebar-width) - 2px);
+}
+
 .workbench-shell.layout-ide.without-sidebar .ide-sash--sidebar {
   display: none;
 }
@@ -1878,7 +1886,7 @@ button.ide-status__item:focus-visible {
 .ide-remote__directory:focus-visible,
 .ide-remote__add:focus-visible,
 .ide-remote__forget:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -1px;
 }
 

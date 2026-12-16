@@ -12,7 +12,7 @@ const html = computed(() => isolatedPreviewHtml(props.document.html));
 </script>
 
 <template>
-  <section class="web-preview" data-testid="web-preview">
+  <section class="web-preview" :class="{ 'web-preview--fixed': width !== 'responsive' }" data-testid="web-preview">
     <div class="web-preview__toolbar">
       <span>{{ t(document.mode === 'live' ? 'preview.live' : 'preview.compiled') }}</span>
       <select v-model="width" :aria-label="t('preview.width')">
@@ -49,4 +49,8 @@ const html = computed(() => isolatedPreviewHtml(props.document.html));
 .web-preview__toolbar button:hover { background: var(--surface-subtle); color: var(--text); }
 .web-preview__viewport { flex: 1; min-height: 160px; overflow: auto; background: var(--chrome); text-align: center; }
 iframe { display: block; max-width: 100%; height: 100%; min-height: 160px; margin: auto; border: 0; background: white; }
+/* A fixed-width preview keeps its chosen width even when the pane is narrower,
+   so the viewport's own horizontal scrolling can reveal the rest of the page.
+   Responsive mode keeps `max-width: 100%` and still fits the available width. */
+.web-preview--fixed iframe { max-width: none; }
 </style>

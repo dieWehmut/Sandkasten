@@ -73,7 +73,7 @@ describe('explorer marks git-ignored entries', () => {
     const occurrences = tokens.match(/--git-ignored:\s*#([0-9a-f]{6})/gi) ?? [];
     expect(occurrences).toHaveLength(2);
     // Ignored text remains distinct but readable on the current reference palette.
-    expect(occurrences.join(' ').toLowerCase()).toContain('#8e8e90');
+    expect(occurrences.join(' ').toLowerCase()).toContain('#707072');
     expect(occurrences.join(' ').toLowerCase()).toContain('#a0a0a0');
   });
 });

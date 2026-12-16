@@ -12,10 +12,14 @@
   --text: #3b3b3b;
   --text-bright: #242424;
   --text-muted: #616161;
-  --text-faint: #767676;
+  /* Darkened from #767676 so supporting copy clears 4.5:1 on --chrome
+     (#f8f8f8, 4.80:1) as well as on --surface (5.10:1). */
+  --text-faint: #6e6e6e;
   /* `gitDecoration.ignoredResourceForeground` from the reference's light default
-     theme, used for entries matched by a .gitignore. */
-  --git-ignored: #8e8e90;
+     theme, used for entries matched by a .gitignore, darkened from #8e8e90 so
+     ignored rows clear 4.5:1 on --chrome (#f8f8f8, 4.65:1) and keep their
+     slightly cool tint. */
+  --git-ignored: #707072;
   /* The rest of the reference's `gitDecoration.*ResourceForeground` family, used
      for a source-control row's status letter in the light default theme. */
   --git-added: #587c0c;
