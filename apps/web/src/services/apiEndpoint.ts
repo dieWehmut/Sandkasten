@@ -58,10 +58,11 @@ export function normalizeApiBaseUrl(value: unknown): string {
 // choice still persists across reloads whenever the browser allows it.
 let memoryConfiguredApiBaseUrl: string | undefined;
 
-export function readConfiguredApiBaseUrl(storage: ApiEndpointStorage | undefined = browserStorage()): string {
+export function readConfiguredApiBaseUrl(storage?: ApiEndpointStorage): string {
   if (memoryConfiguredApiBaseUrl !== undefined) return memoryConfiguredApiBaseUrl;
   try {
-    return normalizeApiBaseUrl(storage?.getItem(API_ENDPOINT_STORAGE_KEY) ?? '');
+    const target = storage ?? browserStorage();
+    return normalizeApiBaseUrl(target?.getItem(API_ENDPOINT_STORAGE_KEY) ?? '');
   } catch {
     // A malformed stored value must not break startup; it is simply ignored.
     return '';
@@ -73,10 +74,13 @@ export function saveConfiguredApiBaseUrl(
   value: string | undefined,
 ): string {
   const normalized = normalizeApiBaseUrl(value ?? '');
+  // Record the in-memory fallback before touching storage so a blocked storage
+  // access or failed write cannot lose the user's choice for this session.
   memoryConfiguredApiBaseUrl = normalized;
   try {
-    if (normalized === '') storage?.removeItem(API_ENDPOINT_STORAGE_KEY);
-    else storage?.setItem(API_ENDPOINT_STORAGE_KEY, normalized);
+    const target = storage ?? browserStorage();
+    if (normalized === '') target?.removeItem(API_ENDPOINT_STORAGE_KEY);
+    else target?.setItem(API_ENDPOINT_STORAGE_KEY, normalized);
   } catch {
     // Storage can be blocked; the in-memory value still applies for this session.
   }

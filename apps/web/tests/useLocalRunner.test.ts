@@ -6,10 +6,12 @@ import { runProblemCounts } from '../src/state/diagnostics';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((resolvePromise) => {
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
     resolve = resolvePromise;
+    reject = rejectPromise;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 function request(overrides: Partial<LocalRunRequest> = {}): LocalRunRequest {
@@ -286,6 +288,85 @@ describe('useLocalRunner', () => {
 
     runner.clearHistorySelection();
     expect(runner.result.value).toEqual(newer);
+    expect(runner.phase.value).toBe('completed');
+  });
+
+  test('does not surface a background local failure on the selected history view', async () => {
+    const pending = deferred<LocalRunOutput>();
+    const { runner, history, localRun } = harness();
+    const older = output('older-job', { stdout: 'older' });
+    localRun.mockResolvedValueOnce(older).mockReturnValueOnce(pending.promise);
+    await runner.load();
+    await runner.run(request({ source: 'older source' }));
+
+    const latestRun = runner.run(request({ source: 'failing source' }));
+    runner.selectHistoryItem(history.history.value[0]);
+    expect(runner.result.value).toEqual(older);
+    expect(runner.phase.value).toBe('running');
+
+    pending.reject(new Error('background local failure'));
+    await latestRun;
+    expect(runner.result.value).toEqual(older);
+    expect(runner.error.value).toBeUndefined();
+    expect(runner.phase.value).toBe('completed');
+    expect(runner.activeJobId.value).toBeUndefined();
+
+    runner.clearHistorySelection();
+    expect(runner.result.value).toBeUndefined();
+    expect(runner.error.value).toBeUndefined();
+    expect(runner.phase.value).toBe('ready');
+  });
+
+  test('does not surface a background isolated failure on the selected history view', async () => {
+    const pending = deferred<LocalRunOutput>();
+    const { runner, history, isolatedRun } = harness();
+    const older = output('older-isolated', { language: 'javascript', stdout: 'older' });
+    isolatedRun.mockResolvedValueOnce(older).mockReturnValueOnce(pending.promise);
+    await runner.load();
+    await runner.runIsolated(request({ language: 'javascript', source: 'older source' }));
+
+    const latestRun = runner.runIsolated(request({ language: 'javascript', source: 'failing source' }));
+    runner.selectHistoryItem(history.history.value[0]);
+    expect(runner.result.value).toEqual(older);
+    expect(runner.phase.value).toBe('running');
+
+    pending.reject(new Error('background isolated failure'));
+    await latestRun;
+    expect(runner.result.value).toEqual(older);
+    expect(runner.error.value).toBeUndefined();
+    expect(runner.phase.value).toBe('completed');
+    expect(runner.activeJobId.value).toBeUndefined();
+
+    runner.clearHistorySelection();
+    expect(runner.result.value).toBeUndefined();
+    expect(runner.error.value).toBeUndefined();
+    expect(runner.phase.value).toBe('ready');
+  });
+
+  test('clears a stale error when the history selection is cleared', async () => {
+    const pending = deferred<LocalRunOutput>();
+    const { runner, history, localRun, localStop } = harness();
+    const older = output('older-job', { stdout: 'older' });
+    localRun.mockResolvedValueOnce(older).mockReturnValueOnce(pending.promise);
+    localStop.mockRejectedValueOnce(new Error('stop failed'));
+    await runner.load();
+    await runner.run(request({ source: 'older source' }));
+
+    const latestRun = runner.run(request({ source: 'newer source' }));
+    runner.selectHistoryItem(history.history.value[0]);
+    await runner.stop();
+    expect(runner.error.value).toBe('stop failed');
+
+    runner.clearHistorySelection();
+    expect(runner.error.value).toBeUndefined();
+    expect(runner.result.value).toBeUndefined();
+    expect(runner.phase.value).toBe('running');
+
+    const newer = output('newer-job', { stdout: 'newer' });
+    pending.resolve(newer);
+    await latestRun;
+    expect(runner.result.value).toEqual(newer);
+    expect(runner.error.value).toBeUndefined();
     expect(runner.phase.value).toBe('completed');
   });
 });

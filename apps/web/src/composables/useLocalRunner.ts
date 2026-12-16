@@ -170,9 +170,15 @@ export function useLocalRunner(dependencies: LocalRunnerDependencies = {}): Loca
     } catch (cause) {
       if (owner !== generation) return;
       activeJobId.value = undefined;
-      if (!selectedHistoryJobId) result.value = undefined;
-      error.value = messageFrom(cause);
-      phase.value = 'error';
+      if (!selectedHistoryJobId) {
+        result.value = undefined;
+        error.value = messageFrom(cause);
+        phase.value = 'error';
+        return;
+      }
+      // Keep the history result the user selected visible while the run that
+      // was already in flight fails in the background.
+      phase.value = result.value ? phaseForResult(result.value) : (bridge ? 'ready' : 'unavailable');
     }
   }
 
@@ -240,9 +246,15 @@ export function useLocalRunner(dependencies: LocalRunnerDependencies = {}): Loca
     } catch (cause) {
       if (owner !== generation) return;
       activeJobId.value = undefined;
-      if (!selectedHistoryJobId) result.value = undefined;
-      error.value = messageFrom(cause);
-      phase.value = 'error';
+      if (!selectedHistoryJobId) {
+        result.value = undefined;
+        error.value = messageFrom(cause);
+        phase.value = 'error';
+        return;
+      }
+      // Keep the history result the user selected visible while the run that
+      // was already in flight fails in the background.
+      phase.value = result.value ? phaseForResult(result.value) : (bridge ? 'ready' : 'unavailable');
     }
   }
 
@@ -258,6 +270,7 @@ export function useLocalRunner(dependencies: LocalRunnerDependencies = {}): Loca
   function clearHistorySelection(): void {
     if (selectedHistoryJobId === undefined) return;
     selectedHistoryJobId = undefined;
+    error.value = undefined;
     if (activeJobId.value) {
       result.value = undefined;
       phase.value = 'running';

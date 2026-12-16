@@ -21,6 +21,7 @@ function memoryStorage(initial: Record<string, string> = {}) {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   resetConfiguredApiBaseUrlMemory();
   window.localStorage.clear();
 });
@@ -94,6 +95,33 @@ describe('API endpoint configuration', () => {
     expect(saveConfiguredApiBaseUrl(storage, '')).toBe('');
     expect(storage.removeItem).toHaveBeenCalledWith(API_ENDPOINT_STORAGE_KEY);
     expect(readConfiguredApiBaseUrl(storage)).toBe('');
+    expect(apiBaseUrlFor({ apiBaseUrl: 'https://pages.example.com' })).toBe('https://pages.example.com');
+  });
+
+  test('persists through browser storage when no explicit storage is passed', () => {
+    expect(saveConfiguredApiBaseUrl(undefined, ' https://run.example.com/ ')).toBe('https://run.example.com');
+    expect(window.localStorage.getItem(API_ENDPOINT_STORAGE_KEY)).toBe('https://run.example.com');
+    expect(readConfiguredApiBaseUrl()).toBe('https://run.example.com');
+
+    expect(saveConfiguredApiBaseUrl(undefined, '')).toBe('');
+    expect(window.localStorage.getItem(API_ENDPOINT_STORAGE_KEY)).toBeNull();
+  });
+
+  test('keeps the override in memory when window.localStorage access throws', () => {
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new Error('storage is blocked');
+    });
+
+    expect(readConfiguredApiBaseUrl()).toBe('');
+    expect(saveConfiguredApiBaseUrl(undefined, ' https://run.example.com/api/ '))
+      .toBe('https://run.example.com/api');
+    expect(readConfiguredApiBaseUrl()).toBe('https://run.example.com/api');
+    expect(apiBaseUrlFor({ apiBaseUrl: 'https://pages.example.com' })).toBe('https://run.example.com/api');
+    expect(resolveApiUrl('/v1/runtimes', { apiBaseUrl: 'https://pages.example.com' }))
+      .toBe('https://run.example.com/api/v1/runtimes');
+
+    expect(saveConfiguredApiBaseUrl(undefined, '')).toBe('');
+    expect(readConfiguredApiBaseUrl()).toBe('');
     expect(apiBaseUrlFor({ apiBaseUrl: 'https://pages.example.com' })).toBe('https://pages.example.com');
   });
 

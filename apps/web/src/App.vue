@@ -290,13 +290,11 @@ function openSetupFromSettings(): void {
 }
 
 // Saving a new endpoint updates the stored override and reloads the runtime
-// list, because the previous runtimes came from the old origin.
+// list, because the previous runtimes came from the old origin. Browser storage
+// is resolved inside saveConfiguredApiBaseUrl so a throwing localStorage getter
+// still reaches its in-memory fallback.
 function saveApiEndpoint(value: string): void {
-  try {
-    configuredApiBaseUrl.value = saveConfiguredApiBaseUrl(window.localStorage, value);
-  } catch {
-    configuredApiBaseUrl.value = value;
-  }
+  configuredApiBaseUrl.value = saveConfiguredApiBaseUrl(undefined, value);
   apiEndpointOpen.value = false;
   runnerLoaded.value = false;
   loadRunnerOnce();
