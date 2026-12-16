@@ -24,7 +24,7 @@ describe('themed dropdown', () => {
 
   test('opens a listbox carrying every option, with the selected row marked', async () => {
     const wrapper = mountDropdown();
-    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+    expect(wrapper.find('[role="listbox"]').isVisible()).toBe(false);
 
     await wrapper.get('[data-dropdown-trigger]').trigger('click');
     const rows = wrapper.findAll('[role="option"]');
@@ -40,7 +40,7 @@ describe('themed dropdown', () => {
     await wrapper.get('[data-dropdown-trigger]').trigger('click');
     await wrapper.findAll('[role="option"]')[2].trigger('click');
     expect(wrapper.emitted('update:modelValue')).toEqual([['api']]);
-    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+    expect(wrapper.find('[role="listbox"]').isVisible()).toBe(false);
   });
 
   test('refuses a disabled row', async () => {
@@ -48,7 +48,7 @@ describe('themed dropdown', () => {
     await wrapper.get('[data-dropdown-trigger]').trigger('click');
     await wrapper.findAll('[role="option"]')[1].trigger('click');
     expect(wrapper.emitted('update:modelValue')).toBeUndefined();
-    expect(wrapper.find('[role="listbox"]').exists()).toBe(true);
+    expect(wrapper.find('[role="listbox"]').isVisible()).toBe(true);
   });
 
   test('does not emit when the chosen row is already selected', async () => {
@@ -76,7 +76,7 @@ describe('themed dropdown', () => {
     await wrapper.get('[data-dropdown-trigger]').trigger('click');
     await wrapper.get('[role="listbox"]').trigger('keydown', { key: 'Escape' });
     expect(wrapper.emitted('update:modelValue')).toBeUndefined();
-    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+    expect(wrapper.find('[role="listbox"]').isVisible()).toBe(false);
     expect(wrapper.get('.dropdown__value').text()).toBe('Local');
   });
 
@@ -108,10 +108,10 @@ describe('themed dropdown', () => {
   test('a pointer press outside the control closes the list', async () => {
     const wrapper = mountDropdown();
     await wrapper.get('[data-dropdown-trigger]').trigger('click');
-    expect(wrapper.find('[role="listbox"]').exists()).toBe(true);
+    expect(wrapper.find('[role="listbox"]').isVisible()).toBe(true);
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await flushPromises();
-    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+    expect(wrapper.find('[role="listbox"]').isVisible()).toBe(false);
   });
 
   test('a disabled control never opens', async () => {
@@ -120,7 +120,7 @@ describe('themed dropdown', () => {
       attachTo: document.body,
     });
     await wrapper.get('[data-dropdown-trigger]').trigger('click');
-    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+    expect(wrapper.find('[role="listbox"]').isVisible()).toBe(false);
     expect(wrapper.get('[data-dropdown-trigger]').attributes('disabled')).toBeDefined();
   });
 
@@ -166,24 +166,26 @@ describe('themed dropdown', () => {
     await listbox.trigger('keydown', { key: 'ArrowDown' });
     expect(wrapper.get('[role="option"][data-active="true"]').attributes('data-value')).toBe('api');
     await listbox.trigger('keydown', { key: 'Escape' });
-    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+    expect(wrapper.find('[role="listbox"]').isVisible()).toBe(false);
     expect(document.activeElement).toBe(trigger.element);
   });
 
-  test('uses a generated listbox id and drops aria-controls while the list is closed', async () => {
+  test('uses a generated listbox id and keeps aria-controls resolvable while closed', async () => {
     const wrapper = mountDropdown();
     const trigger = wrapper.get('[data-dropdown-trigger]');
-    // A closed popup has no listbox in the DOM, so no dangling reference remains.
-    expect(trigger.attributes('aria-controls')).toBeUndefined();
-
-    await trigger.trigger('click');
-    const controls = wrapper.get('[data-dropdown-trigger]').attributes('aria-controls');
+    const controls = trigger.attributes('aria-controls');
     expect(controls).toBeTruthy();
     // The id comes from a generated value, not the label, so labels with spaces stay valid.
     expect(controls).not.toMatch(/\s/);
     expect(wrapper.get('[role="listbox"]').attributes('id')).toBe(controls);
+    expect(wrapper.get('[role="listbox"]').isVisible()).toBe(false);
+
+    await trigger.trigger('click');
+    expect(wrapper.get('[data-dropdown-trigger]').attributes('aria-controls')).toBe(controls);
+    expect(wrapper.get('[role="listbox"]').isVisible()).toBe(true);
 
     await wrapper.get('[role="listbox"]').trigger('keydown', { key: 'Escape' });
-    expect(wrapper.get('[data-dropdown-trigger]').attributes('aria-controls')).toBeUndefined();
+    expect(wrapper.get('[data-dropdown-trigger]').attributes('aria-controls')).toBe(controls);
+    expect(wrapper.get('[role="listbox"]').isVisible()).toBe(false);
   });
 });

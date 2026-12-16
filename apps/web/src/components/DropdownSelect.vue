@@ -158,7 +158,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown,
       :aria-label="label"
       :aria-expanded="open"
       aria-haspopup="listbox"
-      :aria-controls="open ? listId : undefined"
+      :aria-controls="listId"
       :disabled="disabled"
       :title="options[selectedIndex]?.hint ?? label"
       @keydown="onTriggerKeydown"
@@ -169,7 +169,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown,
       <ChevronDown class="dropdown__chevron" :size="14" aria-hidden="true" />
     </button>
     <ul
-      v-if="open"
+      v-show="open"
       :id="listId"
       ref="list"
       class="dropdown__list"
