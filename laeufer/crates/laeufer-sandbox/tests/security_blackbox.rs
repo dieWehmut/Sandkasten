@@ -396,6 +396,10 @@ impl SecurityHarness {
             cgroup_root: cgroup_root_from_env(),
             sandbox_root: tempdir.path().join("sandbox"),
             memory_swap_max_bytes: Some(0),
+            // Most privileged black-box probes validate namespace/cgroup/seccomp
+            // controls without a prepared rootfs. Keep that as the explicit
+            // test-only downgrade while production preflight fails closed.
+            require_rootfs: false,
             ..Default::default()
         };
         Self {

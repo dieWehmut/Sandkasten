@@ -146,18 +146,16 @@ pub struct GoRuntimeOptions {
 }
 
 fn prepare_runner_dirs(job_dir: &Path) -> std::io::Result<()> {
-    allow_unprivileged_write(job_dir)?;
-    for dirname in [RUNNER_BIN_DIR, RUNNER_TMP_DIR] {
-        let path = job_dir.join(dirname);
-        fs::create_dir_all(&path)?;
-        allow_unprivileged_write(&path)?;
-    }
+    fs::create_dir_all(job_dir)?;
+    prepare_child_dir(job_dir, 0o755)?;
+    prepare_child_dir(&job_dir.join(RUNNER_BIN_DIR), 0o755)?;
+    prepare_child_dir(&job_dir.join(RUNNER_TMP_DIR), 0o700)?;
     Ok(())
 }
 
 fn prepare_go_compile_cache_dir(cache_dir: &Path) -> std::io::Result<()> {
     fs::create_dir_all(cache_dir)?;
-    allow_unprivileged_write(cache_dir)
+    prepare_child_dir(cache_dir, 0o700)
 }
 
 fn runner_env(job_dir: &Path) -> Vec<(String, String)> {
@@ -215,17 +213,35 @@ fn non_empty_env_path(name: &str) -> Option<PathBuf> {
 }
 
 #[cfg(unix)]
-fn allow_unprivileged_write(path: &Path) -> std::io::Result<()> {
+fn prepare_child_dir(path: &Path, mode: u32) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
 
+    fs::create_dir_all(path)?;
+    let uid = std::env::var("LAEUFER_CHILD_UID")
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())
+        .unwrap_or(65_534);
+    let gid = std::env::var("LAEUFER_CHILD_GID")
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())
+        .unwrap_or(65_534);
+    match std::os::unix::fs::chown(path, Some(uid), Some(gid)) {
+        Ok(()) => {}
+        // Unprivileged local tests cannot chown to the child uid; keep current
+        // ownership and still enforce non-shared directory modes.
+        Err(error)
+            if error.kind() == std::io::ErrorKind::PermissionDenied
+                && unsafe { libc::geteuid() } != 0 => {}
+        Err(error) => return Err(error),
+    }
     let mut permissions = fs::metadata(path)?.permissions();
-    permissions.set_mode(0o777);
+    permissions.set_mode(mode);
     fs::set_permissions(path, permissions)
 }
 
 #[cfg(not(unix))]
-fn allow_unprivileged_write(_: &Path) -> std::io::Result<()> {
-    Ok(())
+fn prepare_child_dir(path: &Path, _mode: u32) -> std::io::Result<()> {
+    fs::create_dir_all(path)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -471,20 +487,39 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn prepared_runner_dirs_allow_unprivileged_job_writes() {
+        use std::os::unix::fs::MetadataExt;
         use std::os::unix::fs::PermissionsExt;
 
         let dir = tempfile::tempdir().expect("tempdir");
 
         prepare_runner_dirs(dir.path()).expect("prepare runner dirs");
 
-        for path in [
-            dir.path().to_path_buf(),
-            dir.path().join(RUNNER_BIN_DIR),
-            dir.path().join(RUNNER_TMP_DIR),
+        for (path, expected_mode) in [
+            (dir.path().to_path_buf(), 0o755),
+            (dir.path().join(RUNNER_BIN_DIR), 0o755),
+            (dir.path().join(RUNNER_TMP_DIR), 0o700),
         ] {
-            let mode = fs::metadata(&path).expect("metadata").permissions().mode();
-            assert_eq!(mode & 0o777, 0o777, "{path:?}");
+            let metadata = fs::metadata(&path).expect("metadata");
+            let mode = metadata.permissions().mode();
+            assert_eq!(mode & 0o777, expected_mode, "{path:?}");
+            assert_eq!(mode & 0o022, 0, "{path:?} must not be writable by others");
+            if unsafe { libc::geteuid() } == 0 {
+                let expected_uid = std::env::var("LAEUFER_CHILD_UID")
+                    .ok()
+                    .and_then(|value| value.parse::<u32>().ok())
+                    .unwrap_or(65_534);
+                assert_eq!(metadata.uid(), expected_uid, "{path:?}");
+            }
         }
+
+        let cache = dir.path().join(RUNNER_SHARED_DIR).join(GO_BUILD_CACHE_DIR);
+        prepare_go_compile_cache_dir(&cache).expect("prepare go cache");
+        let mode = fs::metadata(&cache)
+            .expect("cache metadata")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o700);
+        assert_eq!(mode & 0o022, 0, "go cache must not be writable by others");
     }
 
     #[test]

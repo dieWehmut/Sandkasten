@@ -104,7 +104,7 @@ mod tests {
     use uuid::Uuid;
 
     use crate::constants::{RUNNER_BIN_DIR, RUNNER_TMP_DIR};
-    use crate::dirs::prepare_runner_dirs;
+    use crate::dirs::{prepare_go_compile_cache_dir, prepare_runner_dirs};
 
     #[test]
     fn go_archive_requires_vendor_tree() {
@@ -158,20 +158,41 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn prepared_runner_dirs_allow_unprivileged_job_writes() {
+        use std::os::unix::fs::MetadataExt;
         use std::os::unix::fs::PermissionsExt;
 
         let dir = tempfile::tempdir().expect("tempdir");
 
         prepare_runner_dirs(dir.path()).expect("prepare runner dirs");
 
-        for path in [
-            dir.path().to_path_buf(),
-            dir.path().join(RUNNER_BIN_DIR),
-            dir.path().join(RUNNER_TMP_DIR),
+        for (path, expected_mode) in [
+            (dir.path().to_path_buf(), 0o755),
+            (dir.path().join(RUNNER_BIN_DIR), 0o755),
+            (dir.path().join(RUNNER_TMP_DIR), 0o700),
         ] {
-            let mode = fs::metadata(&path).expect("metadata").permissions().mode();
-            assert_eq!(mode & 0o777, 0o777, "{path:?}");
+            let metadata = fs::metadata(&path).expect("metadata");
+            let mode = metadata.permissions().mode();
+            assert_eq!(mode & 0o777, expected_mode, "{path:?}");
+            assert_eq!(mode & 0o022, 0, "{path:?} must not be writable by others");
+            if unsafe { libc::geteuid() } == 0 {
+                let uid = std::env::var("LAEUFER_CHILD_UID")
+                    .ok()
+                    .and_then(|value| value.parse::<u32>().ok())
+                    .unwrap_or(65_534);
+                let gid = std::env::var("LAEUFER_CHILD_GID")
+                    .ok()
+                    .and_then(|value| value.parse::<u32>().ok())
+                    .unwrap_or(65_534);
+                assert_eq!((metadata.uid(), metadata.gid()), (uid, gid), "{path:?}");
+            }
         }
+
+        let cache = dir.path().join(".laeufer-shared/go-build");
+        prepare_go_compile_cache_dir(&cache).expect("prepare go cache");
+        let metadata = fs::metadata(&cache).expect("cache metadata");
+        let mode = metadata.permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+        assert_eq!(mode & 0o022, 0, "go cache must not be writable by others");
     }
 
     #[test]

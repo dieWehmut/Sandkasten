@@ -23,6 +23,7 @@ data:
   LAEUFER_LEASE_TTL_MS: "60000"
   LAEUFER_WORK_DIR: "/var/lib/sandkasten/laeufer"
   LAEUFER_SANDBOX_ROOT: "/var/lib/sandkasten/laeufer/sandbox"
+  LAEUFER_ROOTFS: "/var/lib/sandkasten/laeufer/rootfs"
   LAEUFER_CGROUP_ROOT: "/sys/fs/cgroup"
   LAEUFER_RUNTIME_PATH: "/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin"
   LAEUFER_MAX_ARCHIVE_BYTES: "67108864"

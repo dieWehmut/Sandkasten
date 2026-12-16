@@ -973,9 +973,10 @@ ensure_user_dirs() {
     ok "已创建用户 ${API_USER}"
   fi
   mkdir -p "${ETC_DIR}" "${API_STATE_DIR}" "${LAEUFER_STATE_DIR}" \
-    "${LAEUFER_STATE_DIR}/sandbox" "${OPT_DIR}"
+    "${LAEUFER_STATE_DIR}/sandbox" "${LAEUFER_STATE_DIR}/rootfs" "${OPT_DIR}"
   chown -R "${API_USER}:${API_GROUP}" "${API_STATE_DIR}"
-  chmod 0755 "${STATE_DIR}"
+  chown root:root "${LAEUFER_STATE_DIR}/rootfs"
+  chmod 0755 "${STATE_DIR}" "${LAEUFER_STATE_DIR}/rootfs"
 }
 
 #========================================================
@@ -1007,6 +1008,7 @@ ENV
 DATABASE_URL=${db_url}
 LAEUFER_WORK_DIR=${LAEUFER_STATE_DIR}
 LAEUFER_SANDBOX_ROOT=${LAEUFER_STATE_DIR}/sandbox
+LAEUFER_ROOTFS=${LAEUFER_STATE_DIR}/rootfs
 LAEUFER_POLL_INTERVAL_MS=1000
 LAEUFER_LEASE_TTL_MS=60000
 LAEUFER_CGROUP_ROOT=/sys/fs/cgroup

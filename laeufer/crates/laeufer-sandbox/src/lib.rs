@@ -54,6 +54,7 @@ pub struct SandboxConfig {
     pub memory_swap_max_bytes: Option<u64>,
     pub reject_supervisor_dangerous_capabilities: bool,
     pub require_private_namespaces: bool,
+    pub require_rootfs: bool,
     pub enable_seccomp: bool,
     pub child_uid: u32,
     pub child_gid: u32,
@@ -65,7 +66,9 @@ impl SandboxConfig {
         let cgroup_root = std::env::var_os("LAEUFER_CGROUP_ROOT")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("/sys/fs/cgroup"));
-        let rootfs = std::env::var_os("LAEUFER_ROOTFS").map(PathBuf::from);
+        let rootfs = std::env::var_os("LAEUFER_ROOTFS")
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from);
         let sandbox_root = std::env::var_os("LAEUFER_SANDBOX_ROOT")
             .map(PathBuf::from)
             .unwrap_or_else(|| std::env::temp_dir().join("laeufer-sandbox"));
@@ -75,6 +78,9 @@ impl SandboxConfig {
             std::env::var("LAEUFER_REJECT_SUPERVISOR_DANGEROUS_CAPS").unwrap_or_default() == "1";
         let require_private_namespaces =
             std::env::var("LAEUFER_REQUIRE_PRIVATE_NAMESPACES").unwrap_or_default() != "0";
+        // Fail closed by default: production runners must pivot into an explicit
+        // rootfs. Only tests or local downgrade tooling may set LAEUFER_REQUIRE_ROOTFS=0.
+        let require_rootfs = std::env::var("LAEUFER_REQUIRE_ROOTFS").unwrap_or_default() != "0";
         let enable_seccomp = std::env::var("LAEUFER_DISABLE_SECCOMP").unwrap_or_default() != "1";
         let child_uid = env_u32("LAEUFER_CHILD_UID", 65_534)?;
         let child_gid = env_u32("LAEUFER_CHILD_GID", 65_534)?;
@@ -88,6 +94,7 @@ impl SandboxConfig {
             memory_swap_max_bytes,
             reject_supervisor_dangerous_capabilities,
             require_private_namespaces,
+            require_rootfs,
             enable_seccomp,
             child_uid,
             child_gid,
@@ -106,6 +113,7 @@ impl Default for SandboxConfig {
             memory_swap_max_bytes: Some(0),
             reject_supervisor_dangerous_capabilities: false,
             require_private_namespaces: true,
+            require_rootfs: true,
             enable_seccomp: true,
             child_uid: 65_534,
             child_gid: 65_534,
@@ -182,15 +190,25 @@ fn preflight(config: &SandboxConfig) -> Result<(), SandboxError> {
         return Err(SandboxError::UnsupportedPlatform);
     }
 
+    // Rootfs and namespace requirements are checked before host-dependent probes
+    // so strict configurations fail closed even on an incomplete host.
+    if config.rootfs.is_some() && !config.require_private_namespaces {
+        return Err(SandboxError::RootfsRequiresMountNamespace);
+    }
+    if config.require_rootfs && config.require_private_namespaces && config.rootfs.is_none() {
+        return Err(SandboxError::RootfsRequired);
+    }
+    if let Some(rootfs) = &config.rootfs {
+        let metadata = fs::metadata(rootfs)?;
+        validate_rootfs_metadata(rootfs, rootfs_metadata(&metadata))?;
+    }
+
     require_file("/proc/self/status")?;
     for namespace in ["user", "pid", "mnt", "net", "uts", "ipc"] {
         require_path(PathBuf::from("/proc/self/ns").join(namespace))?;
     }
     if config.require_private_namespaces && !can_clone_namespaces() {
         return Err(SandboxError::MissingKernelFeature("clone namespace flags"));
-    }
-    if config.rootfs.is_some() && !config.require_private_namespaces {
-        return Err(SandboxError::RootfsRequiresMountNamespace);
     }
 
     let status = fs::read_to_string("/proc/self/status")?;
@@ -220,14 +238,56 @@ fn preflight(config: &SandboxConfig) -> Result<(), SandboxError> {
         }
     }
 
-    if let Some(rootfs) = &config.rootfs {
-        let metadata = fs::metadata(rootfs)?;
-        if !metadata.is_dir() {
-            return Err(SandboxError::InvalidRootfs(rootfs.clone()));
-        }
-    }
     fs::create_dir_all(&config.sandbox_root)?;
 
+    Ok(())
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct RootfsMetadata {
+    is_dir: bool,
+    mode: u32,
+    uid: u32,
+}
+
+#[cfg(unix)]
+fn rootfs_metadata(metadata: &fs::Metadata) -> RootfsMetadata {
+    use std::os::unix::fs::MetadataExt;
+
+    RootfsMetadata {
+        is_dir: metadata.is_dir(),
+        mode: metadata.mode(),
+        uid: metadata.uid(),
+    }
+}
+
+#[cfg(not(unix))]
+fn rootfs_metadata(metadata: &fs::Metadata) -> RootfsMetadata {
+    RootfsMetadata {
+        is_dir: metadata.is_dir(),
+        mode: 0,
+        uid: 0,
+    }
+}
+
+/// The rootfs is mounted read-only and populated with private tmpfs, /proc and
+/// /dev by the root runner before uid/gid drop. It must therefore be a
+/// root-owned directory that no other local account can modify.
+fn validate_rootfs_metadata(rootfs: &Path, metadata: RootfsMetadata) -> Result<(), SandboxError> {
+    if !metadata.is_dir {
+        return Err(SandboxError::InvalidRootfs(rootfs.to_path_buf()));
+    }
+    #[cfg(unix)]
+    {
+        if metadata.mode & 0o022 != 0 {
+            return Err(SandboxError::RootfsWritableByOthers(rootfs.to_path_buf()));
+        }
+        if metadata.uid != 0 {
+            return Err(SandboxError::RootfsNotRootOwned(rootfs.to_path_buf()));
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = metadata;
     Ok(())
 }
 
@@ -587,6 +647,8 @@ struct ExecutionPlan {
     workspace_host: PathBuf,
 }
 
+/// Test-only downgrade path used by unit tests when rootfs is not supplied.
+/// Production preflight rejects this missing-rootfs combination.
 fn execution_plan_for_rootfs(plan: &CommandPlan, use_rootfs: bool) -> ExecutionPlan {
     if !use_rootfs {
         return ExecutionPlan {
@@ -1815,6 +1877,12 @@ enum SandboxError {
     UserNamespacesDisabled,
     #[error("rootfs path is not a directory: {0:?}")]
     InvalidRootfs(PathBuf),
+    #[error("rootfs is required while private namespaces are enabled; set LAEUFER_ROOTFS")]
+    RootfsRequired,
+    #[error("rootfs must not be group- or world-writable: {0:?}")]
+    RootfsWritableByOthers(PathBuf),
+    #[error("rootfs must be owned by root: {0:?}")]
+    RootfsNotRootOwned(PathBuf),
     #[error("rootfs requires private mount namespace isolation")]
     RootfsRequiresMountNamespace,
     #[error("effective capabilities include unsafe sandbox privileges: {0:?}")]
@@ -2602,6 +2670,70 @@ mod tests {
     }
 
     #[test]
+    fn rootfs_preflight_rejects_missing_rootfs_in_strict_mode() {
+        let config = SandboxConfig::default();
+
+        assert!(config.require_rootfs);
+        assert!(config.rootfs.is_none());
+        let err = preflight(&config).expect_err("strict preflight requires rootfs");
+
+        assert!(matches!(err, SandboxError::RootfsRequired));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rootfs_preflight_rejects_writable_rootfs_directory() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let rootfs = tempfile::tempdir().expect("rootfs");
+        fs::set_permissions(rootfs.path(), fs::Permissions::from_mode(0o777))
+            .expect("rootfs permissions");
+        let mut config = SandboxConfig::default();
+        config.rootfs = Some(rootfs.path().to_path_buf());
+
+        let err = preflight(&config).expect_err("world-writable rootfs is rejected");
+
+        assert!(matches!(err, SandboxError::RootfsWritableByOthers(_)));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rootfs_metadata_rejects_non_root_owned_and_group_writable_paths() {
+        let path = Path::new("/srv/rootfs");
+        let safe = RootfsMetadata {
+            is_dir: true,
+            mode: 0o040755,
+            uid: 0,
+        };
+        assert!(validate_rootfs_metadata(path, safe).is_ok());
+
+        let group_writable = RootfsMetadata {
+            mode: 0o040775,
+            ..safe
+        };
+        let err = validate_rootfs_metadata(path, group_writable).expect_err("group writable");
+        assert!(matches!(err, SandboxError::RootfsWritableByOthers(_)));
+
+        let world_writable = RootfsMetadata {
+            mode: 0o040757,
+            ..safe
+        };
+        let err = validate_rootfs_metadata(path, world_writable).expect_err("world writable");
+        assert!(matches!(err, SandboxError::RootfsWritableByOthers(_)));
+
+        let non_root_owned = RootfsMetadata { uid: 1000, ..safe };
+        let err = validate_rootfs_metadata(path, non_root_owned).expect_err("non-root owned");
+        assert!(matches!(err, SandboxError::RootfsNotRootOwned(_)));
+
+        let not_directory = RootfsMetadata {
+            is_dir: false,
+            ..safe
+        };
+        let err = validate_rootfs_metadata(path, not_directory).expect_err("not directory");
+        assert!(matches!(err, SandboxError::InvalidRootfs(_)));
+    }
+
+    #[test]
     fn minimal_dev_nodes_are_limited_to_basic_character_devices() {
         let nodes: Vec<_> = MINIMAL_DEV_NODES
             .iter()
@@ -2701,6 +2833,7 @@ mod tests {
         assert_eq!(config.child_rlimits.cpu_seconds, None);
         assert_eq!(config.child_rlimits.nproc, DEFAULT_PIDS_MAX);
         assert!(config.require_private_namespaces);
+        assert!(config.require_rootfs);
         assert!(config.enable_seccomp);
     }
 
@@ -2772,8 +2905,12 @@ mod tests {
     }
 
     fn sandbox_config_without_namespaces() -> SandboxConfig {
+        // Test-only downgrade mode: unprivileged unit tests execute host
+        // commands directly without namespaces or a rootfs pivot. Production
+        // preflight still requires a rootfs whenever private namespaces are on.
         let mut config = SandboxConfig {
             require_private_namespaces: false,
+            require_rootfs: false,
             ..Default::default()
         };
         // Unprivileged tests share their uid with the developer's other processes.

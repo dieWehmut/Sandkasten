@@ -147,6 +147,7 @@ sudo -n env \
   LAEUFER_RUNTIME_PATH="$runtime_path" \
   LAEUFER_CGROUP_ROOT="$runner_cgroup_root" \
   LAEUFER_REQUIRE_PRIVATE_NAMESPACES=1 \
+  LAEUFER_REQUIRE_ROOTFS=0 \
   LAEUFER_CHILD_UID=65534 \
   LAEUFER_CHILD_GID=65534 \
   bash -euc 'printf "%s\n" "$$" > "$1"; exec "$2"' bash \

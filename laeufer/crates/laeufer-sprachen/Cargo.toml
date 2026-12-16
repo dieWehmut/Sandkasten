@@ -9,6 +9,7 @@ async-trait.workspace = true
 bytes.workspace = true
 flate2.workspace = true
 laeufer-core = { path = "../laeufer-core" }
+libc.workspace = true
 tar.workspace = true
 thiserror.workspace = true
 

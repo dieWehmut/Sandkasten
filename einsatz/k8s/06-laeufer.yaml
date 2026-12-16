@@ -26,6 +26,17 @@ spec:
           operator: Equal
           value: "true"
           effect: NoSchedule
+      initContainers:
+        - name: prepare-rootfs
+          image: ghcr.io/diewehmut/sandkasten-laeufer:v0.0.0
+          imagePullPolicy: Always
+          command:
+            - /bin/sh
+            - -c
+            - install -d -o root -g root -m 0755 /var/lib/sandkasten/laeufer/rootfs
+          volumeMounts:
+            - name: work
+              mountPath: /var/lib/sandkasten/laeufer
       containers:
         - name: laeufer
           image: ghcr.io/diewehmut/sandkasten-laeufer:v0.0.0
