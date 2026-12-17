@@ -44,6 +44,7 @@ test('trusted IPC registration rejects frames outside the application window', a
     {},
     { sender, senderFrame: { url: sender.mainFrame.url } },
     { sender, senderFrame: { ...sender.mainFrame, url: 'https://example.com/' } },
+    { sender, senderFrame: { ...sender.mainFrame, url: 'sandkasten-preview://preview/token-1' } },
     { sender: { ...sender, isDestroyed: () => true }, senderFrame: sender.mainFrame },
   ];
   for (const [index, event] of events.entries()) {

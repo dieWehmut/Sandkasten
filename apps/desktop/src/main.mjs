@@ -1,10 +1,28 @@
-﻿import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session as electronSession, shell, Tray } from 'electron';
+﻿import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, protocol, session as electronSession, shell, Tray } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resolveVerifiedDistribution } from './distribution.mjs';
-import { prepareDistribution, resolveApiBaseUrl } from './config-override.mjs';
-import { applyContentSecurityPolicy, applyNavigationPolicy, applyWindowChromePolicy, createContentSecurityPolicy, createWindowOptions, APP_ICON_PATH } from './navigation.mjs';
+import {
+  normalizeDesktopApiBaseUrl,
+  prepareDistribution,
+  readStoredApiBaseUrl,
+  resolveApiBaseUrl,
+  updateDistributionContentSecurityPolicy,
+  writeStoredApiBaseUrl,
+} from './config-override.mjs';
+import {
+  applyContentSecurityPolicy,
+  applyNavigationPolicy,
+  applyWindowChromePolicy,
+  createContentSecurityPolicy,
+  createPreviewProtocolHandler,
+  createPreviewStore,
+  createWindowOptions,
+  registerPreviewScheme,
+  APP_ICON_PATH,
+  PREVIEW_SCHEME,
+} from './navigation.mjs';
 import { registerDesktopIpc, registerWindowChromeIpc, resolveInitialWorkspace, IPC_CHANNELS } from './ipc.mjs';
 import { createLocalRunner } from './local-runner.mjs';
 import { createIsolatedRunner } from './isolated-runner.mjs';
@@ -22,6 +40,10 @@ import { createTrayProbe } from './tray-probe.mjs';
 import { registerTrustedIpc } from './ipc-trust.mjs';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// Must run before app.whenReady(); the preview scheme is standard and secure but
+// deliberately keeps Content-Security-Policy enforcement enabled.
+registerPreviewScheme(protocol);
 
 // Closing the window hides it into the tray so a running job keeps going; only
 // the tray quit (or the OS asking the app to exit) tears the app down.
@@ -56,14 +78,47 @@ async function start() {
     appRoot,
     resourcesPath: app.isPackaged ? process.resourcesPath : undefined,
   });
-  const apiBaseUrl = resolveApiBaseUrl();
-  const contentSecurityPolicy = createContentSecurityPolicy({ apiBaseUrl });
-  applyContentSecurityPolicy({ session: electronSession.defaultSession, policy: contentSecurityPolicy });
+  const environmentApiBaseUrl = resolveApiBaseUrl();
+  const apiEndpointFile = path.join(app.getPath('userData'), 'api-endpoint.json');
+  let storedApiBaseUrl = await readStoredApiBaseUrl(apiEndpointFile);
+  let contentSecurityPolicy = createContentSecurityPolicy({
+    apiBaseUrl: resolveApiBaseUrl(process.env, storedApiBaseUrl),
+  });
+  applyContentSecurityPolicy({
+    session: electronSession.defaultSession,
+    policy: () => contentSecurityPolicy,
+  });
   const activeDistribution = await prepareDistribution(distribution, {
-    apiBaseUrl,
+    apiBaseUrl: environmentApiBaseUrl,
     stageRoot: app.getPath('userData'),
     contentSecurityPolicy,
   });
+  const preview = createPreviewStore();
+  protocol.handle(PREVIEW_SCHEME, createPreviewProtocolHandler(preview));
+
+  // The renderer mirrors its saved endpoint override here. Changing it rewrites
+  // the staged meta tag and swaps the live provider; the renderer reloads so
+  // the new document (and response header) carries the updated connect-src.
+  let endpointUpdate = Promise.resolve();
+  const apiEndpoint = {
+    set(value) {
+      const update = endpointUpdate.then(async () => {
+        const normalized = normalizeDesktopApiBaseUrl(value);
+        if (normalized === storedApiBaseUrl) {
+          return { changed: false, apiBaseUrl: resolveApiBaseUrl(process.env, storedApiBaseUrl) };
+        }
+        const nextApiBaseUrl = resolveApiBaseUrl(process.env, normalized);
+        const nextPolicy = createContentSecurityPolicy({ apiBaseUrl: nextApiBaseUrl });
+        await writeStoredApiBaseUrl(apiEndpointFile, normalized);
+        await updateDistributionContentSecurityPolicy(activeDistribution, nextPolicy);
+        storedApiBaseUrl = normalized;
+        contentSecurityPolicy = nextPolicy;
+        return { changed: true, apiBaseUrl: nextApiBaseUrl };
+      });
+      endpointUpdate = update.catch(() => {});
+      return update;
+    },
+  };
 
   const session = createWorkspaceSession({
     storeFile: path.join(app.getPath('userData'), 'workspace.json'),
@@ -83,7 +138,7 @@ async function start() {
   const getWindowForContents = (contents) => BrowserWindow.fromWebContents(contents);
   const trustedRegistration = { ipcMain, bundledIndex, getWindowForContents };
   registerTrustedIpc(trustedRegistration, (trustedIpc) => (
-    registerDesktopIpc({ ipcMain: trustedIpc, dialog, runner, isolated, session, getWindow: focusedWindow })
+    registerDesktopIpc({ ipcMain: trustedIpc, dialog, runner, isolated, session, getWindow: focusedWindow, preview, apiEndpoint })
   ));
   const terminal = createTerminalHost({
     spawn: spawnPty,

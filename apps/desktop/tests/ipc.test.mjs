@@ -328,3 +328,49 @@ test('the initial workspace honours the environment override before the stored f
     /not found/,
   );
 });
+
+test('preview and endpoint IPC forward narrow validated requests to main-process services', async () => {
+  const handlers = new Map();
+  const calls = [];
+  registerDesktopIpc({
+    ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) },
+    dialog: {},
+    runner: {},
+    session: {},
+    preview: {
+      show: (html) => { calls.push(['show', html]); return 'sandkasten-preview://preview/token-1'; },
+      release: (url) => { calls.push(['release', url]); return true; },
+    },
+    apiEndpoint: {
+      set: async (value) => {
+        calls.push(['endpoint', value]);
+        return { changed: true, apiBaseUrl: 'https://team.example.com' };
+      },
+    },
+  });
+  const invoke = (channel, ...args) => handlers.get(channel)({ senderFrame: {} }, ...args);
+  assert.equal(await invoke(IPC_CHANNELS.previewShow, '<h1>Preview</h1>'), 'sandkasten-preview://preview/token-1');
+  assert.equal(await invoke(IPC_CHANNELS.previewRelease, 'sandkasten-preview://preview/token-1'), true);
+  assert.deepEqual(await invoke(IPC_CHANNELS.apiEndpointSet, 'https://team.example.com'), {
+    changed: true,
+    apiBaseUrl: 'https://team.example.com',
+  });
+  assert.deepEqual(calls, [
+    ['show', '<h1>Preview</h1>'],
+    ['release', 'sandkasten-preview://preview/token-1'],
+    ['endpoint', 'https://team.example.com'],
+  ]);
+  await assert.rejects(() => invoke(IPC_CHANNELS.previewShow, 42), /string/);
+  await assert.rejects(() => invoke(IPC_CHANNELS.previewRelease, null), /string/);
+  await assert.rejects(() => invoke(IPC_CHANNELS.apiEndpointSet, null), /string/);
+
+  const unavailable = new Map();
+  registerDesktopIpc({
+    ipcMain: { handle: (channel, handler) => unavailable.set(channel, handler) },
+    dialog: {}, runner: {}, session: {},
+  });
+  const invokeUnavailable = (channel, ...args) => unavailable.get(channel)({ senderFrame: {} }, ...args);
+  await assert.rejects(() => invokeUnavailable(IPC_CHANNELS.previewShow, '<h1>x</h1>'), /unavailable/i);
+  assert.equal(await invokeUnavailable(IPC_CHANNELS.previewRelease, 'sandkasten-preview://preview/token-1'), false);
+  await assert.rejects(() => invokeUnavailable(IPC_CHANNELS.apiEndpointSet, ''), /unavailable/i);
+});

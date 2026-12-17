@@ -292,10 +292,27 @@ function openSetupFromSettings(): void {
 // Saving a new endpoint updates the stored override and reloads the runtime
 // list, because the previous runtimes came from the old origin. Browser storage
 // is resolved inside saveConfiguredApiBaseUrl so a throwing localStorage getter
-// still reaches its in-memory fallback.
-function saveApiEndpoint(value: string): void {
+// still reaches its in-memory fallback. In the desktop app the main process
+// updates the CSP first; a changed origin requires one reload so the document
+// carries the new connect-src.
+async function syncDesktopApiEndpoint(): Promise<boolean> {
+  if (!bridge?.apiEndpoint) return true;
+  try {
+    const result = await bridge.apiEndpoint.set(configuredApiBaseUrl.value);
+    if (result.changed) {
+      window.location.reload();
+      return false;
+    }
+  } catch {
+    // Keep the local runtime usable if the main process cannot update its policy.
+  }
+  return true;
+}
+
+async function saveApiEndpoint(value: string): Promise<void> {
   configuredApiBaseUrl.value = saveConfiguredApiBaseUrl(undefined, value);
   apiEndpointOpen.value = false;
+  if (!(await syncDesktopApiEndpoint())) return;
   runnerLoaded.value = false;
   loadRunnerOnce();
 }
@@ -983,7 +1000,15 @@ watch([theme.theme, colorScheme.colorScheme, appearance.colors], () => { void ne
 if (terminal) watch([terminal.shown, ide.panelVisible, setupWelcome.isGuideOpen, settingsOpen], () => syncTerminalFocus(), { flush: 'post' });
 
 onMounted(() => {
-  if (!setupWelcome.isGuideOpen.value) loadRunnerOnce();
+  if (bridge?.apiEndpoint) {
+    // Let the main process bring the CSP in line with the stored override before
+    // the first API request, otherwise a saved remote endpoint would be blocked.
+    void syncDesktopApiEndpoint().then((ready) => {
+      if (ready && !setupWelcome.isGuideOpen.value) loadRunnerOnce();
+    });
+  } else if (!setupWelcome.isGuideOpen.value) {
+    loadRunnerOnce();
+  }
   window.addEventListener('keydown', onKeydown);
   window.addEventListener('focusin', syncTerminalFocus);
   window.addEventListener('focusout', syncTerminalFocus);

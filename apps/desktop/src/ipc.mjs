@@ -42,6 +42,9 @@ export const IPC_CHANNELS = {
   isolatedStop: 'sandkasten:isolated:stop',
   chromeSetTheme: 'sandkasten:chrome:set-theme',
   chromeShowMenu: 'sandkasten:chrome:show-menu',
+  previewShow: 'sandkasten:preview:show',
+  previewRelease: 'sandkasten:preview:release',
+  apiEndpointSet: 'sandkasten:api:set-endpoint',
   terminalProfiles: 'sandkasten:terminal:profiles',
   terminalCreate: 'sandkasten:terminal:create',
   terminalAttach: 'sandkasten:terminal:attach',
@@ -145,7 +148,7 @@ export function registerWindowChromeIpc({ ipcMain, Menu, getWindowForContents, b
   });
 }
 
-export function registerDesktopIpc({ ipcMain, dialog, runner, isolated, session, getWindow }) {
+export function registerDesktopIpc({ ipcMain, dialog, runner, isolated, session, getWindow, preview, apiEndpoint }) {
   ipcMain.handle(IPC_CHANNELS.workspaceOpenFolder, async () => {
     const options = {
       title: 'Open workspace folder',
@@ -259,6 +262,28 @@ export function registerDesktopIpc({ ipcMain, dialog, runner, isolated, session,
   ipcMain.handle(IPC_CHANNELS.isolatedStop, async (_event, jobId) => (
     isolated ? isolated.stop(assertString(jobId, 'jobId')) : false
   ));
+
+  // Previews are generated in the renderer but served by the main process from
+  // a dedicated scheme so they never inherit the workbench CSP.
+  ipcMain.handle(IPC_CHANNELS.previewShow, async (_event, html) => {
+    if (!preview) throw new Error('The desktop preview transport is unavailable.');
+    if (typeof html !== 'string') throw new Error('preview HTML must be a string');
+    return preview.show(html);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.previewRelease, async (_event, url) => {
+    if (!preview) return false;
+    if (typeof url !== 'string') throw new Error('preview URL must be a string');
+    return preview.release(url);
+  });
+
+  // The endpoint override lives in renderer storage; the main process mirrors
+  // it so the CSP and staged meta tag can allow the configured API origin.
+  ipcMain.handle(IPC_CHANNELS.apiEndpointSet, async (_event, value) => {
+    if (!apiEndpoint) throw new Error('API endpoint updates are unavailable.');
+    if (typeof value !== 'string') throw new Error('the API endpoint must be a string');
+    return apiEndpoint.set(value);
+  });
 
   return IPC_CHANNELS;
 }

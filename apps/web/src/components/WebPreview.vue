@@ -1,14 +1,52 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { RefreshCw } from '@lucide/vue';
 import { isolatedPreviewHtml, type WebPreviewDocument } from '../editor/preview';
 import { useTranslation } from '../i18n/useTranslation';
+import { desktopBridge } from '../services/desktopBridge';
 
 const props = defineProps<{ document: WebPreviewDocument }>();
 const t = useTranslation();
 const width = ref('responsive');
 const revision = ref(0);
 const html = computed(() => isolatedPreviewHtml(props.document.html));
+// Hosted pages keep the sandboxed srcdoc frame. Electron cannot use srcdoc:
+// the preview would inherit the workbench CSP (no inline scripts/eval/blob
+// images), so its main process serves the same document from the isolated
+// preview scheme with its own policy instead.
+const previewTransport = desktopBridge()?.preview;
+const desktopPreviewUrl = ref('');
+const frameAttributes = computed(() => (
+  previewTransport ? { src: desktopPreviewUrl.value } : { srcdoc: html.value }
+));
+let disposed = false;
+let activeUrl = '';
+let requestId = 0;
+
+async function publishDesktopPreview(): Promise<void> {
+  if (!previewTransport) return;
+  const current = ++requestId;
+  try {
+    const url = await previewTransport.show(html.value);
+    if (disposed || current !== requestId) {
+      await previewTransport.release(url).catch(() => {});
+      return;
+    }
+    const previous = activeUrl;
+    activeUrl = url;
+    desktopPreviewUrl.value = url;
+    if (previous && previous !== url) await previewTransport.release(previous).catch(() => {});
+  } catch {
+    if (!disposed && current === requestId) desktopPreviewUrl.value = '';
+  }
+}
+
+watch([html, revision], () => { void publishDesktopPreview(); }, { immediate: true });
+onBeforeUnmount(() => {
+  disposed = true;
+  requestId += 1;
+  if (previewTransport && activeUrl) void previewTransport.release(activeUrl).catch(() => {});
+});
 </script>
 
 <template>
@@ -23,7 +61,7 @@ const html = computed(() => isolatedPreviewHtml(props.document.html));
       <button type="button" :aria-label="t('preview.refresh')" :title="t('preview.refresh')" @click="revision++"><RefreshCw :size="16" aria-hidden="true" /></button>
     </div>
     <div class="web-preview__viewport">
-      <iframe :key="revision" :srcdoc="html" sandbox="allow-scripts" referrerpolicy="no-referrer" :title="t('preview.frame')" :style="{ width: width === 'responsive' ? '100%' : `${width}px` }" />
+      <iframe :key="revision" v-bind="frameAttributes" sandbox="allow-scripts" referrerpolicy="no-referrer" :title="t('preview.frame')" :style="{ width: width === 'responsive' ? '100%' : `${width}px` }" />
     </div>
   </section>
 </template>

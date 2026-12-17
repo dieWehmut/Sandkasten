@@ -29,6 +29,9 @@ const CHANNELS = {
   isolatedStop: 'sandkasten:isolated:stop',
   chromeSetTheme: 'sandkasten:chrome:set-theme',
   chromeShowMenu: 'sandkasten:chrome:show-menu',
+  previewShow: 'sandkasten:preview:show',
+  previewRelease: 'sandkasten:preview:release',
+  apiEndpointSet: 'sandkasten:api:set-endpoint',
   terminalProfiles: 'sandkasten:terminal:profiles',
   terminalCreate: 'sandkasten:terminal:create',
   terminalAttach: 'sandkasten:terminal:attach',
@@ -59,6 +62,13 @@ contextBridge.exposeInMainWorld('sandkastenDesktop', {
     integrated: true,
     setTheme: (theme) => ipcRenderer.invoke(CHANNELS.chromeSetTheme, theme),
     showMenu: (request) => ipcRenderer.invoke(CHANNELS.chromeShowMenu, request),
+  },
+  preview: {
+    show: (html) => ipcRenderer.invoke(CHANNELS.previewShow, html),
+    release: (url) => ipcRenderer.invoke(CHANNELS.previewRelease, url),
+  },
+  apiEndpoint: {
+    set: (value) => ipcRenderer.invoke(CHANNELS.apiEndpointSet, value),
   },
   terminal: {
     profiles: () => ipcRenderer.invoke(CHANNELS.terminalProfiles),

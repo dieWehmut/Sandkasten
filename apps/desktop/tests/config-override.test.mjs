@@ -4,7 +4,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { injectContentSecurityPolicy, prepareDistribution } from '../src/config-override.mjs';
+import {
+  injectContentSecurityPolicy,
+  normalizeDesktopApiBaseUrl,
+  prepareDistribution,
+  readStoredApiBaseUrl,
+  replaceContentSecurityPolicyMeta,
+  resolveApiBaseUrl,
+  updateDistributionContentSecurityPolicy,
+  writeStoredApiBaseUrl,
+} from '../src/config-override.mjs';
+import { createContentSecurityPolicy } from '../src/navigation.mjs';
 
 async function createSource() {
   const source = await mkdtemp(path.join(tmpdir(), 'sandkasten-desktop-dist-'));
@@ -100,6 +110,72 @@ test('a content security policy alone stages a copy with the injected document',
       () => prepareDistribution(source, { apiBaseUrl: '', stageRoot, contentSecurityPolicy: 7 }),
       /Content-Security-Policy string/,
     );
+  } finally {
+    await rm(source, { recursive: true, force: true });
+    await rm(stageRoot, { recursive: true, force: true });
+  }
+});
+
+test('a saved desktop endpoint is normalized, persisted, and outranks the environment', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'sandkasten-desktop-endpoint-'));
+  const file = path.join(directory, 'api-endpoint.json');
+  try {
+    assert.equal(await readStoredApiBaseUrl(file), '');
+    assert.equal(normalizeDesktopApiBaseUrl('  https://team.example.com/api/ '), 'https://team.example.com/api');
+    assert.equal(normalizeDesktopApiBaseUrl(''), '');
+    for (const invalid of ['ftp://example.com', 'javascript:alert(1)', 'https://example.com\n/api', 'not a url', 42]) {
+      assert.throws(() => normalizeDesktopApiBaseUrl(invalid), /API base URL/i);
+    }
+
+    assert.equal(resolveApiBaseUrl({ SANDKASTEN_API_BASE_URL: 'http://127.0.0.1:9000/' }), 'http://127.0.0.1:9000');
+    assert.equal(resolveApiBaseUrl({ SANDKASTEN_API_BASE_URL: 'http://env.example.com/' }, 'https://team.example.com/api/'), 'https://team.example.com/api');
+    assert.equal(resolveApiBaseUrl({}, 'not-a-url'), '');
+    assert.equal(resolveApiBaseUrl({ SANDKASTEN_API_BASE_URL: 7 }, ''), '');
+
+    assert.equal(await writeStoredApiBaseUrl(file, 'https://team.example.com/api/'), 'https://team.example.com/api');
+    assert.equal(await readStoredApiBaseUrl(file), 'https://team.example.com/api');
+    assert.equal(await writeStoredApiBaseUrl(file, ''), '');
+    assert.equal(await readStoredApiBaseUrl(file), '');
+
+    await writeFile(file, '{broken');
+    assert.equal(await readStoredApiBaseUrl(file), '');
+    await writeFile(file, JSON.stringify({ apiBaseUrl: 'ftp://invalid.example' }));
+    assert.equal(await readStoredApiBaseUrl(file), '');
+    await assert.rejects(() => writeStoredApiBaseUrl('', 'https://team.example.com'), /store path/i);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('changing the desktop endpoint rewrites the staged CSP meta tag', async () => {
+  const source = await createSource();
+  const html = '<!doctype html><html><head><script src="./config.js"></script></head><body></body></html>';
+  await writeFile(path.join(source, 'index.html'), html);
+  const stageRoot = await mkdtemp(path.join(tmpdir(), 'sandkasten-desktop-stage-'));
+  try {
+    const initialPolicy = createContentSecurityPolicy({ apiBaseUrl: 'https://first.example.com' });
+    const staged = await prepareDistribution(source, { apiBaseUrl: '', stageRoot, contentSecurityPolicy: initialPolicy });
+    const stagedIndex = path.join(staged, 'index.html');
+    assert.match(await readFile(stagedIndex, 'utf8'), /connect-src [^"]*https:\/\/first\.example\.com/);
+
+    const nextPolicy = createContentSecurityPolicy({ apiBaseUrl: 'https://second.example.com/api' });
+    assert.equal(await updateDistributionContentSecurityPolicy(staged, nextPolicy), stagedIndex);
+    const updated = await readFile(stagedIndex, 'utf8');
+    const escaped = nextPolicy.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+    assert.ok(updated.includes(`content="${escaped}"`));
+    assert.doesNotMatch(updated, /first\.example\.com/);
+    assert.equal((updated.match(/http-equiv="Content-Security-Policy"/g) ?? []).length, 1, 'the meta tag is replaced, not duplicated');
+    assert.doesNotMatch(updated, /second\.example\.com\/api/, 'only the endpoint origin enters connect-src');
+    assert.equal(await readFile(path.join(source, 'index.html'), 'utf8'), html, 'the shared distribution stays untouched');
+
+    // A document without the injected tag receives one instead of silently
+    // losing the policy.
+    const injected = replaceContentSecurityPolicyMeta('<html><head></head></html>', nextPolicy);
+    assert.ok(injected.includes('http-equiv="Content-Security-Policy"'));
+    assert.throws(() => replaceContentSecurityPolicyMeta(42, nextPolicy), /must be text/);
+    assert.throws(() => replaceContentSecurityPolicyMeta(html, '  '), /Content-Security-Policy string/);
+    await assert.rejects(() => updateDistributionContentSecurityPolicy('', nextPolicy), /distribution directory/);
+    await assert.rejects(() => updateDistributionContentSecurityPolicy(staged, 'default-src\n<script>'), /markup or newlines/);
   } finally {
     await rm(source, { recursive: true, force: true });
     await rm(stageRoot, { recursive: true, force: true });

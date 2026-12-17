@@ -122,6 +122,22 @@ export interface WindowChromeBridge {
   showMenu(request: WindowMenuRequest): Promise<void>;
 }
 
+/** Desktop previews are served from the main process on an isolated scheme. */
+export interface PreviewBridge {
+  show(html: string): Promise<string>;
+  release(url: string): Promise<boolean | void>;
+}
+
+export interface ApiEndpointUpdate {
+  changed: boolean;
+  apiBaseUrl: string;
+}
+
+/** Mirrors the renderer's API override into the desktop CSP. */
+export interface ApiEndpointBridge {
+  set(value: string): Promise<ApiEndpointUpdate>;
+}
+
 export interface TerminalProfile {
   id: string;
   label: string;
@@ -215,6 +231,8 @@ export interface DesktopBridge {
   onMenuCommand(handler: (command: string) => void): void;
   windowChrome?: WindowChromeBridge;
   terminal?: TerminalBridge;
+  preview?: PreviewBridge;
+  apiEndpoint?: ApiEndpointBridge;
 }
 
 const requiredWorkspaceMethods = [

@@ -1,9 +1,57 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { mount } from '@vue/test-utils';
-import { describe, expect, test } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { isolatedPreviewHtml, webPreviewDocument } from '../src/editor/preview';
 import OutputTabs from '../src/components/OutputTabs.vue';
+import type { DesktopBridge, WorkspaceRepositoryStatus } from '../src/services/desktopBridge';
+
+type BridgeHost = Window & typeof globalThis & { sandkastenDesktop?: unknown };
+
+afterEach(() => {
+  delete (window as BridgeHost).sandkastenDesktop;
+});
+
+function desktopBridgeWithPreview(preview: NonNullable<DesktopBridge['preview']>): DesktopBridge {
+  const repositoryStatus = vi.fn(async (): Promise<WorkspaceRepositoryStatus> => ({
+    isRepository: false, branch: '', changes: [], stagedCount: 0, history: [],
+  }));
+  return {
+    platform: 'linux',
+    versions: { chrome: 'test', electron: 'test' },
+    workspace: {
+      openFolder: vi.fn(async () => null),
+      root: vi.fn(async () => null),
+      list: vi.fn(async () => []),
+      read: vi.fn(async () => ''),
+      write: vi.fn(async () => undefined),
+      create: vi.fn(async () => undefined),
+      createFolder: vi.fn(async () => ({ path: '' })),
+      remove: vi.fn(async () => undefined),
+      search: vi.fn(async () => ({
+        query: '', caseSensitive: false, files: [], fileCount: 0, matchCount: 0, truncated: false,
+      })),
+      status: repositoryStatus,
+      stage: repositoryStatus,
+      commit: repositoryStatus,
+    },
+    runner: {
+      detect: vi.fn(async () => []),
+      run: vi.fn(async (request) => ({
+        jobId: request.jobId,
+        status: 'JOB_STATUS_SUCCEEDED',
+        language: request.language,
+        stdout: '',
+        stderr: '',
+        stdoutEncoding: 'utf8',
+        stderrEncoding: 'utf8',
+      })),
+      stop: vi.fn(async () => true),
+    },
+    onMenuCommand: vi.fn(),
+    preview,
+  };
+}
 
 describe('web development preview', () => {
   test('updates HTML and CSS from the active buffer before running a job', async () => {
@@ -36,6 +84,30 @@ describe('web development preview', () => {
     expect(isolatedPreviewHtml('<script>test()</script>')).toContain("connect-src 'none'");
     expect(isolatedPreviewHtml('<h1>Test</h1>')).toMatch(/^<meta http-equiv="Content-Security-Policy"/);
     expect(webPreviewDocument('css', '</style><script>test()</script>')?.html).toContain('<\\/style><script>');
+  });
+
+  test('routes desktop previews through the isolated preview transport instead of srcdoc', async () => {
+    let sequence = 0;
+    const show = vi.fn(async (_html: string) => `sandkasten-preview://preview/token-${++sequence}`);
+    const release = vi.fn(async (_url: string) => true);
+    (window as BridgeHost).sandkastenDesktop = desktopBridgeWithPreview({ show, release });
+    const wrapper = mount(OutputTabs, { props: { language: 'html', source: '<h1>Desktop</h1>' } });
+    await wrapper.get('[data-action="select-output-preview"]').trigger('click');
+    await flushPromises();
+    const frame = wrapper.get('iframe');
+    expect(show).toHaveBeenCalledWith(expect.stringContaining('<h1>Desktop</h1>'));
+    expect(frame.attributes('src')).toBe('sandkasten-preview://preview/token-1');
+    expect(frame.attributes('srcdoc')).toBeUndefined();
+    expect(frame.attributes('sandbox')).toBe('allow-scripts');
+
+    await wrapper.setProps({ source: '<h1>Changed</h1>' });
+    await flushPromises();
+    expect(show).toHaveBeenCalledTimes(2);
+    expect(wrapper.get('iframe').attributes('src')).toBe('sandkasten-preview://preview/token-2');
+    expect(release).toHaveBeenCalledWith('sandkasten-preview://preview/token-1');
+
+    wrapper.unmount();
+    expect(release).toHaveBeenCalledWith('sandkasten-preview://preview/token-2');
   });
 
   test('lays out its toolbar like the reference browser pane', () => {

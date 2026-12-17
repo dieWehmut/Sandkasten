@@ -4,6 +4,7 @@ import App from '../src/App.vue';
 import { LOCALE_STORAGE_KEY } from '../src/i18n/locale';
 import { SETUP_WELCOME_STORAGE_KEY } from '../src/composables/useSetupWelcome';
 import { API_ENDPOINT_STORAGE_KEY } from '../src/services/apiEndpoint';
+import type { DesktopBridge, WorkspaceRepositoryStatus } from '../src/services/desktopBridge';
 
 const api = vi.hoisted(() => ({
   loadRuntimes: vi.fn(),
@@ -153,6 +154,72 @@ describe('App setup and locale integration', () => {
       expect(wrapper.get('[data-testid="runtime-mode-notice"]').text()).toContain('Editor-only static mode');
     } finally {
       wrapper.unmount();
+    }
+  });
+
+  test('mirrors desktop endpoint changes into the main CSP bridge before loading runtimes', async () => {
+    window.localStorage.setItem(SETUP_WELCOME_STORAGE_KEY, 'true');
+    window.localStorage.removeItem(API_ENDPOINT_STORAGE_KEY);
+    globalThis.SANDKASTEN_CONFIG = { apiBaseUrl: '' };
+    api.loadRuntimes.mockResolvedValue([]);
+    const endpointSet = vi.fn(async (value: string) => ({ changed: false, apiBaseUrl: value }));
+    const repositoryStatus = vi.fn(async (): Promise<WorkspaceRepositoryStatus> => ({
+      isRepository: false, branch: '', changes: [], stagedCount: 0, history: [],
+    }));
+    const bridge: DesktopBridge = {
+      platform: 'linux',
+      versions: { chrome: 'test', electron: 'test' },
+      onMenuCommand: vi.fn(),
+      apiEndpoint: { set: endpointSet },
+      workspace: {
+        openFolder: vi.fn(async () => null),
+        root: vi.fn(async () => null),
+        list: vi.fn(async () => []),
+        read: vi.fn(async () => ''),
+        write: vi.fn(async () => undefined),
+        create: vi.fn(async () => undefined),
+        createFolder: vi.fn(async () => ({ path: '' })),
+        remove: vi.fn(async () => undefined),
+        search: vi.fn(async () => ({
+          query: '', caseSensitive: false, files: [], fileCount: 0, matchCount: 0, truncated: false,
+        })),
+        status: repositoryStatus,
+        stage: repositoryStatus,
+        commit: repositoryStatus,
+      },
+      runner: {
+        detect: vi.fn(async () => []),
+        run: vi.fn(async (request) => ({
+          jobId: request.jobId,
+          status: 'JOB_STATUS_SUCCEEDED',
+          language: request.language,
+          stdout: '',
+          stderr: '',
+          stdoutEncoding: 'utf8',
+          stderrEncoding: 'utf8',
+        })),
+        stop: vi.fn(async () => true),
+      },
+    };
+    (window as unknown as { sandkastenDesktop?: DesktopBridge }).sandkastenDesktop = bridge;
+    const wrapper = mount(App, { attachTo: document.body });
+    try {
+      await flushPromises();
+      // The stored override is synced before the first runtime request.
+      expect(endpointSet).toHaveBeenCalledWith('');
+      expect(api.loadRuntimes).toHaveBeenCalledTimes(1);
+
+      await wrapper.get('[data-action="open-settings"]').trigger('click');
+      await wrapper.get('[data-section="connection"]').trigger('click');
+      await wrapper.get('[data-action="open-api-endpoint"]').trigger('click');
+      await wrapper.get('[data-testid="api-endpoint-input"]').setValue('https://team.example.com/');
+      await wrapper.get('[data-testid="api-endpoint-form"]').trigger('submit');
+      await flushPromises();
+      expect(endpointSet).toHaveBeenLastCalledWith('https://team.example.com');
+      expect(api.loadRuntimes).toHaveBeenCalledTimes(2);
+    } finally {
+      wrapper.unmount();
+      delete (window as unknown as { sandkastenDesktop?: DesktopBridge }).sandkastenDesktop;
     }
   });
 

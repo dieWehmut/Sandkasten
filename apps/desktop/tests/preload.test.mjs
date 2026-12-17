@@ -79,6 +79,29 @@ test('terminal bridge supports attach and removable subscriptions without exposi
   assert.equal(listeners.size, 0);
 });
 
+test('preview and endpoint bridge methods forward only their narrow payloads', async () => {
+  let bridge;
+  const calls = [];
+  runInNewContext(read('preload.cjs'), {
+    process: { platform: 'linux', versions: { chrome: 'test', electron: 'test' } },
+    require(name) {
+      assert.equal(name, 'electron');
+      return {
+        contextBridge: { exposeInMainWorld: (_key, value) => { bridge = value; } },
+        ipcRenderer: { invoke: async (...args) => { calls.push(args); return true; }, on: () => {} },
+      };
+    },
+  });
+  await bridge.preview.show('<h1>Preview</h1>');
+  await bridge.preview.release('sandkasten-preview://preview/token-1');
+  await bridge.apiEndpoint.set('https://team.example.com');
+  assert.deepEqual(calls, [
+    [IPC_CHANNELS.previewShow, '<h1>Preview</h1>'],
+    [IPC_CHANNELS.previewRelease, 'sandkasten-preview://preview/token-1'],
+    [IPC_CHANNELS.apiEndpointSet, 'https://team.example.com'],
+  ]);
+});
+
 test('the sandbox exposes only narrow promise-based window chrome operations', async () => {
   let bridge;
   const calls = [];
