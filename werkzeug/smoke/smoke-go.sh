@@ -105,6 +105,8 @@ fi
 
 printf 'Starting runner...\n'
 rm -rf "$RUNNER_WORK_DIR"
+# Local smoke uses host toolchains; no provisioned rootfs asset exists, so the
+# explicit local-only downgrade avoids pointing LAEUFER_ROOTFS at an empty dir.
 DATABASE_URL="$DB_URL" \
 LAEUFER_RUNNER_ID=smoke-go \
 LAEUFER_WORK_DIR="$RUNNER_WORK_DIR" \

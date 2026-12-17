@@ -128,6 +128,8 @@ PRUNE_BUILDKIT_ALL=1 make docker-clean
 Current assumptions:
 
 - Checked-in Go protobuf/gRPC bindings are generated from `vertrag/`; run `./werkzeug/development/gen-proto.sh` after contract changes.
+- Production runners require a populated toolchain rootfs (`LAEUFER_ROOTFS`, root-owned `0755`) containing the language toolchains, shared libraries, and precreated `/workspace`, `/tmp`, `/proc`, `/dev`, and `/.sandkasten-empty` directories. `werkzeug/rootfs/prepare-rootfs.sh --source / --target /opt/sandkasten/rootfs` provisions it from the deployed host toolchains or runner image; `werkzeug/deploy.sh` runs it automatically and Kubernetes runs it in the `prepare-rootfs` initContainer before mounting `/opt/sandkasten/rootfs` read-only.
+- The local Compose runner has no rootfs asset and explicitly sets `LAEUFER_REQUIRE_ROOTFS=0`; its named volume only stores runner state, so existing volumes do not need a rootfs directory. Do not use that downgrade on production runner nodes.
 - The runner image includes Go plus toolchains/interpreters for Assembly, Bash/Shell, C, Cangjie, Clojure, CSS/PostCSS, C++, C#, Coq, Crystal, Dart, Elixir, Erlang, F#, Fortran, GDScript/Godot, Gleam, GNU Octave, Graphviz DOT, Haskell, HTML, Java, JavaScript, Julia, Kotlin, LaTeX/Tectonic plus Poppler SVG conversion, Lean4, Lua, Markdown/Mermaid, MDX, Mojo, Next.js, Nextflow, Nim, OCaml, Pascal/Free Pascal, Perl, PHP, Prolog, Python, QML/Qt, R, Racket, Ruby, Rust, Scala, SCSS/Sass, SQL/SQLite, Swift, Tailwind CSS, TypeScript, TSX/React, Typst, V, Vue 3, WDL, and Zig execution.
 - Bare-metal or systemd runners must provide the same runtime commands on `LAEUFER_RUNTIME_PATH`. Document renderers also need globally resolvable Node packages under `NODE_PATH`, a warmed Gleam Hex cache at `/opt/sandkasten/gleam-cache`, a Tectonic bundle/cache usable with `tectonic --only-cached`, and `pdftocairo` from Poppler for LaTeX SVG output.
 - Replace the `v0.0.0` placeholder in both the API and runner manifests with the same published version, such as `v0.1.0`. Do not deploy mutable tags such as `latest` or `dev`, or upgrade only one of the images.
@@ -332,6 +334,8 @@ kubectl apply -k einsatz/k8s
 ```
 
 6. The `sandkasten-migrate` Job loads `speicher/schema.sql` through a generated ConfigMap. The bootstrap runs in one transaction with an advisory lock. A completed v1 Job cannot be replayed against the same database because its schema objects already exist. Start from an empty database, or restore and separately apply versioned migrations after taking a backup. See [Database operations](database-operations.md).
+
+The runner DaemonSet keeps the fail-closed `LAEUFER_REQUIRE_ROOTFS=1` setting. Its `prepare-rootfs` initContainer runs `prepare-rootfs.sh` from the runner image to populate the node's `/opt/sandkasten/rootfs` hostPath with the image toolchains, libraries, and precreated sandbox mount directories (`root:root`, `0755`). The main container mounts that prepared rootfs read-only at `/opt/sandkasten/rootfs`; the runner's state volume at `/var/lib/sandkasten/laeufer` no longer contains a rootfs, so upgrading with an existing host volume does not leave it missing.
 
 ## Kubernetes Components
 

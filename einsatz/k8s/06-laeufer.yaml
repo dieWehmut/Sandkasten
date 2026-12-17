@@ -31,12 +31,17 @@ spec:
           image: ghcr.io/diewehmut/sandkasten-laeufer:v0.0.0
           imagePullPolicy: Always
           command:
-            - /bin/sh
-            - -c
-            - install -d -o root -g root -m 0755 /var/lib/sandkasten/laeufer/rootfs
+            - /bin/bash
+            - /usr/local/lib/sandkasten/prepare-rootfs.sh
+            - --source
+            - /
+            - --target
+            - /opt/sandkasten/rootfs
+          securityContext:
+            runAsUser: 0
           volumeMounts:
-            - name: work
-              mountPath: /var/lib/sandkasten/laeufer
+            - name: rootfs
+              mountPath: /opt/sandkasten/rootfs
       containers:
         - name: laeufer
           image: ghcr.io/diewehmut/sandkasten-laeufer:v0.0.0
@@ -81,6 +86,9 @@ spec:
           volumeMounts:
             - name: work
               mountPath: /var/lib/sandkasten/laeufer
+            - name: rootfs
+              mountPath: /opt/sandkasten/rootfs
+              readOnly: true
             - name: cgroup
               mountPath: /sys/fs/cgroup
             - name: modules
@@ -99,6 +107,10 @@ spec:
         - name: work
           hostPath:
             path: /var/lib/sandkasten/laeufer
+            type: DirectoryOrCreate
+        - name: rootfs
+          hostPath:
+            path: /opt/sandkasten/rootfs
             type: DirectoryOrCreate
         - name: cgroup
           hostPath:

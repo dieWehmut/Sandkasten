@@ -36,6 +36,7 @@ STATE_DIR="/var/lib/sandkasten"
 API_STATE_DIR="${STATE_DIR}/api"
 LAEUFER_STATE_DIR="${STATE_DIR}/laeufer"
 OPT_DIR="/opt/sandkasten"
+LAEUFER_ROOTFS_DIR="${OPT_DIR}/rootfs"
 SYSTEMD_DIR="/etc/systemd/system"
 API_ENV="${ETC_DIR}/api.env"
 LAEUFER_ENV="${ETC_DIR}/laeufer.env"
@@ -973,10 +974,23 @@ ensure_user_dirs() {
     ok "已创建用户 ${API_USER}"
   fi
   mkdir -p "${ETC_DIR}" "${API_STATE_DIR}" "${LAEUFER_STATE_DIR}" \
-    "${LAEUFER_STATE_DIR}/sandbox" "${LAEUFER_STATE_DIR}/rootfs" "${OPT_DIR}"
+    "${LAEUFER_STATE_DIR}/sandbox" "${OPT_DIR}"
   chown -R "${API_USER}:${API_GROUP}" "${API_STATE_DIR}"
-  chown root:root "${LAEUFER_STATE_DIR}/rootfs"
-  chmod 0755 "${STATE_DIR}" "${LAEUFER_STATE_DIR}/rootfs"
+  chmod 0755 "${STATE_DIR}" "${LAEUFER_STATE_DIR}"
+}
+
+#========================================================
+# 运行器 rootfs / Runner rootfs
+#========================================================
+prepare_runner_rootfs() {
+  title "准备运行器只读 rootfs"
+  local script="${REPO_ROOT}/werkzeug/rootfs/prepare-rootfs.sh"
+  [[ -f "$script" ]] || die "未找到 rootfs 准备脚本: ${script}"
+  info "从宿主机工具链填充 ${LAEUFER_ROOTFS_DIR} (root:root 0755) ..."
+  if ! bash "$script" --source / --target "${LAEUFER_ROOTFS_DIR}"; then
+    die "运行器 rootfs 准备失败: ${LAEUFER_ROOTFS_DIR}"
+  fi
+  ok "rootfs 已准备: ${LAEUFER_ROOTFS_DIR}"
 }
 
 #========================================================
@@ -1008,7 +1022,8 @@ ENV
 DATABASE_URL=${db_url}
 LAEUFER_WORK_DIR=${LAEUFER_STATE_DIR}
 LAEUFER_SANDBOX_ROOT=${LAEUFER_STATE_DIR}/sandbox
-LAEUFER_ROOTFS=${LAEUFER_STATE_DIR}/rootfs
+LAEUFER_ROOTFS=${LAEUFER_ROOTFS_DIR}
+LAEUFER_REQUIRE_ROOTFS=1
 LAEUFER_POLL_INTERVAL_MS=1000
 LAEUFER_LEASE_TTL_MS=60000
 LAEUFER_CGROUP_ROOT=/sys/fs/cgroup
@@ -1319,6 +1334,7 @@ run_install() {
   ensure_postgres
   ensure_user_dirs
   build_binaries
+  prepare_runner_rootfs
   write_env_files
   install_systemd_units
   # WebUI installs serve the staged frontend through the managed Nginx site
@@ -1342,6 +1358,7 @@ reconfigure_languages() {
   choose_mirror
   select_languages
   install_selected_toolchains
+  prepare_runner_rootfs
   write_env_files
   if ! restart_services sandkasten-api.service sandkasten-laeufer.service; then return 1; fi
   ok "语言配置已更新并重启服务。"

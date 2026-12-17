@@ -8,6 +8,9 @@
 !vertrag/**
 !wurzelwerk/
 !wurzelwerk/**
+!werkzeug/
+!werkzeug/rootfs/
+!werkzeug/rootfs/**
 
 laeufer/target/
 laeufer/**/target/

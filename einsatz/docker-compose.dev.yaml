@@ -49,7 +49,10 @@ services:
       DATABASE_URL: postgres://sandkasten:sandkasten@postgres:5432/sandkasten?sslmode=disable
       LAEUFER_RUNNER_ID: docker-dev
       LAEUFER_WORK_DIR: /var/lib/sandkasten/laeufer
-      LAEUFER_ROOTFS: /var/lib/sandkasten/laeufer/rootfs
+      # Dev Compose has no provisioned toolchain rootfs asset. Use the explicit
+      # local downgrade instead of pointing LAEUFER_ROOTFS at an empty volume
+      # directory; production deployments keep the fail-closed rootfs requirement.
+      LAEUFER_REQUIRE_ROOTFS: "0"
       LAEUFER_POLL_INTERVAL_MS: "1000"
       LAEUFER_LEASE_TTL_MS: "60000"
       LAEUFER_MAX_ARCHIVE_BYTES: "67108864"

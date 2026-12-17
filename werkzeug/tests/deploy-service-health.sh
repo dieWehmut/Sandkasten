@@ -45,6 +45,7 @@ SANDKASTEN_SOURCE_ONLY=1 source "$ROOT/werkzeug/deploy.sh"
 choose_mirror() { :; }
 select_languages() { :; }
 install_selected_toolchains() { :; }
+prepare_runner_rootfs() { :; }
 write_env_files() { :; }
 
 reset_events

@@ -6,11 +6,16 @@ function deployment(path) {
   return readFileSync(new URL(`../../einsatz/${path}`, import.meta.url), 'utf8');
 }
 
+const config = deployment('k8s/01-config.yaml');
 const api = deployment('k8s/04-api.yaml');
 const runner = deployment('k8s/06-laeufer.yaml');
 const postgres = deployment('k8s/03-postgres.yaml');
 const migration = deployment('k8s/07-migrate.yaml');
+const compose = deployment('docker-compose.dev.yaml');
+const dockerfile = deployment('docker/laeufer.Dockerfile');
 const guide = readFileSync(new URL('../../handbuch/deployment.md', import.meta.url), 'utf8');
+const rootfsScript = readFileSync(new URL('../../werkzeug/rootfs/prepare-rootfs.sh', import.meta.url), 'utf8');
+const deploy = readFileSync(new URL('../../werkzeug/deploy.sh', import.meta.url), 'utf8');
 
 test('production images use immutable version placeholders and a consistent pull policy', () => {
   for (const [manifest, image] of [
@@ -26,8 +31,7 @@ test('production images use immutable version placeholders and a consistent pull
   }
 });
 
-test('API health probes use the existing HTTP endpoint, including during startup', () => {
-  for (const probe of ['startupProbe', 'readinessProbe', 'livenessProbe']) {
+test('API health probes use the existing HTTP endpoint, including during startup', () => {  for (const probe of ['startupProbe', 'readinessProbe', 'livenessProbe']) {
     assert.match(api, new RegExp(`${probe}:\\n\\s+httpGet:\\n\\s+path: /healthz\\n\\s+port: http`));
   }
 });
@@ -62,6 +66,35 @@ test('the deployment guide includes health, upgrade, backup, and recovery comman
   assert.match(guide, /pg_restore -U "\$POSTGRES_USER" -d "\$POSTGRES_DB"/);
   assert.match(guide, /--clean --if-exists --no-owner --no-privileges --exit-on-error/);
   assert.match(guide, /restore the pre-upgrade backup/);
+});
+
+test('production runners require a provisioned rootfs instead of an empty directory', () => {
+  assert.match(config, /LAEUFER_ROOTFS: "\/opt\/sandkasten\/rootfs"/);
+  assert.match(config, /LAEUFER_REQUIRE_ROOTFS: "1"/);
+  assert.match(runner, /\/usr\/local\/lib\/sandkasten\/prepare-rootfs\.sh/);
+  assert.match(runner, /--target\n\s+- \/opt\/sandkasten\/rootfs/);
+  assert.match(runner, /mountPath: \/opt\/sandkasten\/rootfs\n\s+readOnly: true/);
+  assert.match(runner, /path: \/opt\/sandkasten\/rootfs\n\s+type: DirectoryOrCreate/);
+  assert.match(dockerfile, /COPY werkzeug\/rootfs\/prepare-rootfs\.sh \/usr\/local\/lib\/sandkasten\/prepare-rootfs\.sh/);
+  assert.doesNotMatch(dockerfile, /ENV LAEUFER_ROOTFS=/);
+});
+
+test('local Compose explicitly downgrades rootfs requirement without an empty rootfs path', () => {
+  assert.match(compose, /LAEUFER_REQUIRE_ROOTFS: "0"/);
+  assert.doesNotMatch(compose, /LAEUFER_ROOTFS:/);
+  assert.doesNotMatch(compose, /sandkasten-laeufer:\/var\/lib\/sandkasten\/laeufer\/rootfs/);
+});
+
+test('rootfs provisioning script precreates sandbox mount points and deploy uses it', () => {
+  for (const path of ['/workspace', '/tmp', '/proc', '/dev', '/.sandkasten-empty']) {
+    assert.ok(rootfsScript.includes(`"$target${path}"`), `script should create ${path}`);
+  }
+  assert.match(rootfsScript, /--source/);
+  assert.match(rootfsScript, /--target/);
+  assert.match(deploy, /LAEUFER_ROOTFS_DIR="\$\{OPT_DIR\}\/rootfs"/);
+  assert.match(deploy, /prepare_runner_rootfs/);
+  assert.match(deploy, /LAEUFER_ROOTFS=\$\{LAEUFER_ROOTFS_DIR\}/);
+  assert.match(deploy, /LAEUFER_REQUIRE_ROOTFS=1/);
 });
 
 function runbookSection(name, nextName) {

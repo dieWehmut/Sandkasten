@@ -261,16 +261,22 @@ RUN apt-get update && \
     rm -f /tmp/gleam.tar.gz /tmp/v_linux.zip /tmp/typst.tar.xz /tmp/tectonic.tar.gz /tmp/zig.tar.xz /tmp/julia.tar.gz /tmp/dart-sdk.zip /tmp/dart.sha256sum /tmp/dotnet-install.sh /tmp/pixi-install.sh /tmp/lean.tar.zst /tmp/swift.tar.gz /tmp/cangjie.tar.gz && \
     rm -rf /tmp/gleam-cache /tmp/gleam-warm /tmp/tectonic-cache /tmp/tectonic-warm && \
     rm -rf /var/lib/apt/lists/* && \
-    mkdir -p /var/lib/sandkasten/laeufer/rootfs /opt/sandkasten/wurzelwerk && \
-    chown root:root /var/lib/sandkasten/laeufer /var/lib/sandkasten/laeufer/rootfs /opt/sandkasten/wurzelwerk && \
-    chmod 0755 /var/lib/sandkasten/laeufer /var/lib/sandkasten/laeufer/rootfs /opt/sandkasten/wurzelwerk
+    mkdir -p /var/lib/sandkasten/laeufer /opt/sandkasten/wurzelwerk && \
+    chown root:root /var/lib/sandkasten/laeufer /opt/sandkasten/wurzelwerk && \
+    chmod 0755 /var/lib/sandkasten/laeufer /opt/sandkasten/wurzelwerk
 
 COPY --from=build /out-laeufer /usr/local/bin/laeufer
 COPY wurzelwerk /opt/sandkasten/wurzelwerk
+COPY werkzeug/rootfs/prepare-rootfs.sh /usr/local/lib/sandkasten/prepare-rootfs.sh
 
+RUN chmod 0755 /usr/local/lib/sandkasten/prepare-rootfs.sh
+
+# Production Kubernetes provisions /opt/sandkasten/rootfs from this image in
+# its initContainer and mounts it read-only. Do not point LAEUFER_ROOTFS at an
+# empty directory here; the local Compose runner explicitly uses the
+# LAEUFER_REQUIRE_ROOTFS=0 downgrade because it has no rootfs asset.
 ENV CANGJIE_HOME=/opt/cangjie
 ENV LAEUFER_WORK_DIR=/var/lib/sandkasten/laeufer
-ENV LAEUFER_ROOTFS=/var/lib/sandkasten/laeufer/rootfs
 ENV PATH=/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin
 ENV LAEUFER_RUNTIME_PATH=/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin
 ENV NODE_PATH=/usr/local/lib/node_modules
