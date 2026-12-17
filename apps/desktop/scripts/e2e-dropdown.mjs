@@ -12,7 +12,7 @@ async function openDropdown(page, selector) {
 async function closeDropdown(root) {
   if (await root.locator('[data-dropdown-trigger]').getAttribute('aria-expanded') === 'true') {
     await root.locator('[role="listbox"]').press('Escape');
-    await root.locator('[role="listbox"]').waitFor({ state: 'detached' });
+    await root.locator('[role="listbox"]').waitFor({ state: 'hidden' });
   }
 }
 
@@ -37,7 +37,7 @@ export async function selectDropdown(page, selector, value) {
     await row.waitFor({ state: 'visible' });
     assert.notEqual(await row.getAttribute('aria-disabled'), 'true', `${value} must be enabled`);
     await row.click();
-    await root.locator('[role="listbox"]').waitFor({ state: 'detached' });
+    await root.locator('[role="listbox"]').waitFor({ state: 'hidden' });
   } finally {
     await closeDropdown(root);
   }
